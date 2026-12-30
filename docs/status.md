@@ -2,7 +2,7 @@
 
 進捗の正（Single Source of Truth）。セッション開始時に確認し、フェーズや作業が進んだら更新する。
 
-**最終更新**: 2026-08-21
+**最終更新**: 2026-12-30
 
 ---
 
@@ -11,9 +11,9 @@
 | 項目 | 状態 |
 |------|------|
 | フェーズ | **Phase 5 完了**。Phase 6（拡張）は明示依頼まで着手しない |
-| コード | `web/` に Next.js 16。ログインから麻雀グループ・ルール・大会・試合・ポイント補正まで実セッション / 実 RLS。計算は `web/src/lib/domain/`（Vitest が [calc-cases.md](calc-cases.md) と 1 対 1）。共通 UI は `web/src/components/ui/`。`MatchForm` / `RuleForm` は内部ブロック分割。CI に `web` job（lint / tsc / format / vitest）と `e2e` job（Playwright が [e2e-cases.md](e2e-cases.md) と 1 対 1）。`db` job は既存。GitHub Actions（`db` / `web` / `e2e`）は緑。見た目の正は [ui-spec.md](ui-spec.md)。試合入力の行順は 素点 → 順位 → 基本 pt。0 でよい行（トビ・祝儀等）は空欄表示（プレースホルダ 0）。計算の意図は [overview.md](overview.md)。ローカル Supabase 起動済み（Studio `http://127.0.0.1:54323`）。`web/.env.local` は接続情報と退会用の service role。スキーマ / RLS / RPC / `handle_new_user` の migration あり。生成型は `web/src/lib/supabase/database.types.ts`。`supabase test db` が緑。DB ケースの正は [test-cases.md](test-cases.md)。ドメインの日本語は **麻雀グループ**（表・パス・カラムは `community` のまま）。OAuth は [tech-stack.md](tech-stack.md#認証)。本番 Supabase Cloud は Tokyo の `our-mahjong-history`（`hmkyrdkqqjmomggekxbj`）。schema / RLS / RPC / `handle_new_user` を `db push` 済み。メール確認あり。Google / LINE 有効（LINE は Custom OAuth2 / Manual）。本番アプリは [our-mahjong-history.vercel.app](https://our-mahjong-history.vercel.app)。ユーザーが本番を動かして OK |
+| コード | `web/` に Next.js 16。ログインから麻雀グループ・ルール・大会・試合・ポイント補正まで実セッション / 実 RLS。計算は `web/src/lib/domain/`（Vitest が [calc-cases.md](calc-cases.md) と 1 対 1）。共通 UI は `web/src/components/ui/`。`MatchForm` / `RuleForm` は内部ブロック分割。CI に `web` job（lint / tsc / format / vitest）と `e2e` job（Playwright が [e2e-cases.md](e2e-cases.md) と 1 対 1）。`db` job は既存。GitHub Actions（`db` / `web` / `e2e`）は緑。見た目の正は [ui-spec.md](ui-spec.md)。試合入力の行順は 素点 → 順位 → 基本 pt。0 でよい行（トビ・祝儀等）は空欄表示（プレースホルダ 0）。計算の意図は [overview.md](overview.md)。ローカル Supabase は `supabase start` で起動する。`web/.env.local` は接続情報と退会用の service role。スキーマ / RLS / RPC / `handle_new_user` の migration あり。生成型は `web/src/lib/supabase/database.types.ts`。`supabase test db` が緑。DB ケースの正は [test-cases.md](test-cases.md)。ドメインの日本語は **麻雀グループ**（表・パス・カラムは `community` のまま）。OAuth は [tech-stack.md](tech-stack.md#認証)。本番 Supabase Cloud は Tokyo の `our-mahjong-history`（`hmkyrdkqqjmomggekxbj`）。schema / RLS / RPC / `handle_new_user` を `db push` 済み。メール確認あり。Google / LINE 有効（LINE は Custom OAuth2 / Manual）。本番アプリは [our-mahjong-history.vercel.app](https://our-mahjong-history.vercel.app)。ユーザーが本番を動かして OK |
 | Git | 公開 [rabut001/our-mahjong-history](https://github.com/rabut001/our-mahjong-history)（`main`） |
-| 次のアクション | （なし。005 完了。Phase 6 は明示依頼まで着手しない） |
+| 次のアクション | [007 どの AI でも管理できるようにする](changes/007-multi-ai/) を Cursor + Grok で確認。そのあと、ブランチ `docs/security-audit` を `main` から rebase してセキュリティ監査を再開する。Phase 6 は明示依頼まで着手しない |
 
 ## ブロッカー
 

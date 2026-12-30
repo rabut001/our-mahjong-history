@@ -63,7 +63,7 @@
 
 ### マイグレーション
 
-- SQL ファイルとして `supabase/migrations/` に管理（Phase 3 で作成）
+- SQL ファイルとして `supabase/migrations/` に管理
 - スキーマ変更は必ず migration 経由。Dashboard からの直接変更は避ける
 
 ---
@@ -122,9 +122,12 @@ LINE の Custom OAuth2（Manual endpoints。本番 Dashboard。Auto-discovery �
 
 | ファイル | 役割 |
 |----------|------|
-| `.devcontainer/Dockerfile` | Node 24 開発イメージ。git / Docker CLI / supabase CLI **2.114.0** / GitHub CLI **2.97.0** |
+| `.devcontainer/Dockerfile` | Node 24 開発イメージ。git / Docker CLI / supabase CLI **2.114.0** / GitHub CLI **2.97.0** / Playwright（chromium）の OS ライブラリ。ユーザーは `node` |
 | `.devcontainer/docker-compose.yml` | Dev Container とホスト CLI で共有。`docker.sock`、`network_mode: host` |
-| `.devcontainer/devcontainer.json` | Cursor 用。上記 compose の `app` サービスを参照 |
+| `.devcontainer/init-env.sh` | ホストで `.devcontainer/.env` を書く（`LOCAL_WORKSPACE_FOLDER` / `DOCKER_GID`） |
+| `.devcontainer/devcontainer.json` | Dev Container 用（Cursor / VS Code）。上記 compose の `app` サービスを参照 |
+| `scripts/in-container.sh` | ホストからコンテナの中でコマンドを実行する |
+| `scripts/check.sh` | CI と同じ検証を手元で実行する（`web` / `db` / `e2e` / `all`） |
 | `.github/workflows/ci.yml` | `db` job: start → lint / advisors / auth.uid → test db → PostgREST。`web` job: `web/` で lint / `tsc --noEmit` / `format:check` / vitest。`e2e` job: start → Playwright（正は [e2e-cases.md](e2e-cases.md)） |
 
 Phase 0 で `supabase init` まで行う。`supabase start` は Phase 3-1。本番は Vercel + Supabase Cloud。ローカルでは Storage / Realtime / Vector / Edge Runtime を切る（写真は MVP 外）。
@@ -168,7 +171,7 @@ Phase 0 で `supabase init` まで行う。`supabase start` は Phase 3-1。本�
 
 ### テスト
 
-アクセス制御の正は RLS。検証は本物の Postgres（RLS 有効）に対して行う。Supabase クライアントのモックでは権限を担保しない。DB ケースの正は [test-cases.md](test-cases.md)（3-3 で作成）。計算ケースの正は [calc-cases.md](calc-cases.md)。画面 E2E の正は [e2e-cases.md](e2e-cases.md)。層とタイミングは [tasks.md の Phase 4](tasks.md#phase-4-mvp-実装)。
+アクセス制御の正は RLS。検証は本物の Postgres（RLS 有効）に対して行う。Supabase クライアントのモックでは権限を担保しない。DB ケースの正は [test-cases.md](test-cases.md)。計算ケースの正は [calc-cases.md](calc-cases.md)。画面 E2E の正は [e2e-cases.md](e2e-cases.md)。層とタイミングは [tasks.md の Phase 4](tasks.md#phase-4-mvp-実装)。
 
 | 層 | ツール | 用途 | 時期 |
 |----|--------|------|------|
@@ -185,19 +188,22 @@ CI: `.github/workflows/ci.yml`。`db` job は手元と同じ入口（`supabase s
 
 ---
 
-## ディレクトリ構成（予定）
-
-Phase 0 の前提として確定。`supabase/tests/` は Phase 3。`web/src/lib/domain/` は 4-1 済み、`components/ui/` の寄せは 4-2 済み、`lib/data/` は 4-3 済み。
+## ディレクトリ構成
 
 ```
 our-mahjong-history/            # リポジトリ名（Our Mahjong History）
-├── AGENTS.md
+├── AGENTS.md                 # AI 向け共通ルールの正
 ├── docs/
-├── .cursor/rules/
+├── scripts/                  # in-container.sh / check.sh
+├── chat-exports/             # 会話の個人保管用。開発の参照には使わない
+├── .agents/skills/           # AI 共通のスキル
+├── .claude/skills/           # Claude Code 用。共通分は .agents/ へのリンク
+├── .cursor/skills/           # Cursor 用（export-chat）
 ├── .devcontainer/
 │   ├── Dockerfile
 │   ├── docker-compose.yml
 │   ├── devcontainer.json
+│   ├── init-env.sh           # ホストで .env を書く
 │   ├── supabase-alias.sh     # alias supabase=ラッパー
 │   └── supabase-workdir.sh   # --workdir を付けて公式 CLI を呼ぶ
 ├── .github/workflows/ci.yml  # db / web / e2e
@@ -206,18 +212,17 @@ our-mahjong-history/            # リポジトリ名（Our Mahjong History）
 │   │   ├── app/              # ルート。読む・並べるだけ
 │   │   ├── proxy.ts          # 未ログインはログインへ（cookie セッション更新）
 │   │   ├── components/       # 見た目。計算も fetch もしない。共通は `ui/`
-│   │   ├── lib/
-│   │   │   ├── domain/       # 純関数。React / Supabase / mock に依存しない
-│   │   │   ├── data/         # RSC / Server Action と DB 型の変換
-│   │   │   └── supabase/     # クライアントと生成型 `database.types.ts`
-│   │   └── mock/             # フィクスチャと薄い list/get。接続が進んだら消す
+│   │   └── lib/
+│   │       ├── domain/       # 純関数。React / Supabase に依存しない
+│   │       ├── data/         # RSC / Server Action と DB 型の変換
+│   │       └── supabase/     # クライアントと生成型 `database.types.ts`
 │   ├── e2e/                  # Playwright（正は docs/e2e-cases.md）
 │   ├── eslint-rules/         # ローカル ESLint（死んだ type="button"）
 │   └── package.json
 └── supabase/
     ├── config.toml
     ├── ci/                   # Advisors 除外ラッパー、auth.uid() 静的検査
-    ├── migrations/           # Phase 3-4
+    ├── migrations/
     └── tests/                # pgTAP。ファイル名は *_test.sql
 ```
 

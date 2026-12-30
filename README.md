@@ -18,16 +18,17 @@
 
 ## ローカル開発
 
-ホストに Node.js は置きません。Cursor で **Reopen in Container** するか、`.devcontainer/docker-compose.yml` の `app` サービスに入ります。
+ホストに Node.js は置きません。コマンドは開発コンテナの中で動かします。
 
 ```bash
-supabase start
-cd web
-cp .env.example .env.local   # supabase status の URL / anon キー / service_role を入れる
-npm run dev
+bash scripts/in-container.sh 'supabase start'
+cp web/.env.example web/.env.local   # supabase status の URL / anon キー / service_role を入れる
+bash scripts/in-container.sh 'cd web && npm ci && npm run dev'
 ```
 
 http://localhost:3000
+
+Cursor / VS Code なら **Reopen in Container** でも使えます。変更の検証は `bash scripts/check.sh web`（`db` / `e2e` / `all`）です。
 
 手順の正は [docs/development.md](docs/development.md) です。
 
@@ -35,4 +36,4 @@ http://localhost:3000
 
 - [docs/overview.md](docs/overview.md) — ドメイン
 - [docs/status.md](docs/status.md) — 進捗
-- [AGENTS.md](AGENTS.md) — 開発時の入口
+- [AGENTS.md](AGENTS.md) — 開発時の入口（AI エージェント向けルールの正）
