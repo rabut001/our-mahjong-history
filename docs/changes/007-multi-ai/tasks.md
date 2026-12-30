@@ -14,4 +14,4 @@
 
 - [x] `scripts/check.sh` の `web` / `db` / `e2e`（`db` と `e2e` はリポジトリのコピーと別の DB で実施）
 - [x] Claude Code: 共通ルールとスキル 2 つが読み込まれる
-- [ ] Cursor + Grok: 共通ルールが読み込まれ、`expose-lan` と `export-chat` が使える（ユーザー確認）
+- [x] Cursor + Grok: 共通ルールが読み込まれ、`expose-lan` と `export-chat` が使える（ユーザー確認）

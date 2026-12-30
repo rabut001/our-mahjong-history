@@ -23,4 +23,4 @@ Phase 0〜5 の記録は [tasks.md](../tasks.md)。以降の修正・改善は�
 | 004 | [004-tournament-remove-participant](004-tournament-remove-participant/) | 完了 | 大会の参加者とゲストの「外す」が動かない |
 | 005 | [005-profile-logout](005-profile-logout/) | 完了 | プロフィール編集にログアウト |
 | 006 | [006-devcontainer-non-root](006-devcontainer-non-root/) | 完了 | 開発コンテナを一般ユーザーで動かす |
-| 007 | [007-multi-ai](007-multi-ai/) | 確認待ち | どの AI でも管理できるようにする |
+| 007 | [007-multi-ai](007-multi-ai/) | 完了 | どの AI でも管理できるようにする |
