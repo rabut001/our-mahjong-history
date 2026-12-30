@@ -3,7 +3,8 @@
   "dockerComposeFile": "docker-compose.yml",
   "service": "app",
   "workspaceFolder": "/workspace",
-  "initializeCommand": "printf 'LOCAL_WORKSPACE_FOLDER=%s\\n' '${localWorkspaceFolder}' > '${localWorkspaceFolder}/.devcontainer/.env'",
+  "initializeCommand": "bash .devcontainer/init-env.sh",
+  "remoteUser": "node",
   "containerEnv": {
     "LOCAL_WORKSPACE_FOLDER": "${localWorkspaceFolder}"
   },
