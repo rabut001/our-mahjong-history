@@ -40,6 +40,9 @@ playwright-report/
 .temp
 .supabase
 
+# claude code（個人設定）
+.claude/settings.local.json
+
 # ide
 .idea/
 *.swp

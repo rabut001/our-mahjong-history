@@ -6,6 +6,11 @@ services:
       context: ..
       dockerfile: .devcontainer/Dockerfile
       # supabase の alias はイメージの /etc/profile.d/omh-supabase.sh
+    # root で動かすと、ホスト側に root 所有のファイルができて git や編集ができなくなる
+    user: node
+    # docker.sock を使うため、ホストの docker グループの番号を渡す（.devcontainer/init-env.sh が .env に書く）
+    group_add:
+    - ${DOCKER_GID:?DOCKER_GID is required. Run bash .devcontainer/init-env.sh on the host}
     working_dir: /workspace
     volumes:
     - ..:/workspace
@@ -14,7 +19,6 @@ services:
     - ${LOCAL_WORKSPACE_FOLDER:?LOCAL_WORKSPACE_FOLDER is required}:${LOCAL_WORKSPACE_FOLDER}
     network_mode: host
     environment:
-      NODE_ENV: development
       WATCHPACK_POLLING: "true"
       CHOKIDAR_USEPOLLING: "true"
       LOCAL_WORKSPACE_FOLDER: ${LOCAL_WORKSPACE_FOLDER:-}

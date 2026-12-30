@@ -3,7 +3,7 @@
 ## 基本方針
 
 - **小さく区切って確認しながら進める**（1 機能 ≒ 1 セッション）
-- Cursor のコード生成を活用し、スコープを狭く保つ
+- AI エージェントのコード生成を活用し、スコープを狭く保つ
 - 各フェーズ完了時に動作確認またはドキュメントレビューを行う
 - フェーズを飛ばさず、依存関係に従って順に進める
 
@@ -29,7 +29,7 @@ Phase 6: 拡張（MVP 後）
 
 ### Phase 0: プロジェクト土台
 
-**目的**: Cursor が一貫したコードを生成できる環境を整える
+**目的**: AI エージェントが一貫したコードを生成できる環境を整える
 
 ホストに Node.js は置かない。実行は Docker（Dev Container または `docker compose`）上で行う。フェーズ番号は 0〜6 のまま、作業だけ 0-1 / 0-2 に分ける。
 
@@ -39,7 +39,7 @@ Phase 6: 拡張（MVP 後）
 | 0-2 初期化 | コンテナ内の `web/` に Next.js（App Router）+ TypeScript + Tailwind CSS |
 | 設定 | ESLint / Prettier、環境変数テンプレート |
 | プロジェクト名 | `web/package.json` の `name` は `our-mahjong-history`。UI 表示名は「俺たちの雀歴」 |
-| Cursor Rules | `.cursor/rules/` にコーディング規約を配置 |
+| AI 向けルール | [AGENTS.md](../AGENTS.md) にコーディング規約を配置 |
 | ドキュメント | 本ドキュメント群のメンテナンス |
 
 **成果物**:
@@ -209,14 +209,14 @@ Phase 6: 拡張（MVP 後）
 
 ---
 
-## Cursor 活用のコツ
+## AI エージェント活用のコツ
 
 1. **1 タスク = 1 会話**: 「対局一覧ページだけ」「RLS だけ」などスコープを狭くする
 2. **要件を先に文章化**: チャット冒頭に「技術スタック」「やること」「やらないこと」を書く
-3. **ドキュメントを参照させる**: `@docs/overview.md` 等を明示的に指定する
+3. **ドキュメントを参照させる**: `docs/overview.md` 等を明示的に指定する
 4. **生成後は必ず動作確認**: エラーが出たら同セッション内で修正を依頼する
 5. **DB 変更は migration で**: テーブル追加時は SQL ファイル化を明示する
-6. **npm はコンテナ内で**: ホストに Node はない。Dev Container 内、または `docker compose -f .devcontainer/docker-compose.yml exec app`
+6. **npm はコンテナ内で**: ホストに Node はない。Dev Container 内、またはホストから `bash scripts/in-container.sh '<コマンド>'`
 
 ---
 
@@ -229,12 +229,12 @@ Phase 6: 拡張（MVP 後）
 | MVP 後の修正・改善 | `docs/changes/<NNN-slug>/`。一覧は [changes/README.md](changes/README.md) |
 | ドメイン変更時 | [docs/overview.md](overview.md) |
 | ER 変更時 | [docs/er.md](er.md) |
-| DB / RLS のテストケース変更時 | [docs/test-cases.md](test-cases.md)（Phase 3-3 で作成） |
-| ポイント計算ケース変更時 | `docs/calc-cases.md`（Phase 4-1 で作成） |
+| DB / RLS のテストケース変更時 | [docs/test-cases.md](test-cases.md) |
+| ポイント計算ケース変更時 | [docs/calc-cases.md](calc-cases.md) |
 | 画面 E2E のテストケース変更時 | [docs/e2e-cases.md](e2e-cases.md) |
-| モック確定時 | `docs/ui-spec.md`（新規作成） |
+| UI 変更時 | [docs/ui-spec.md](ui-spec.md) |
 | 技術選定変更時 | [docs/tech-stack.md](tech-stack.md) |
-| コーディング規約追加時 | `.cursor/rules/` |
+| コーディング規約・AI 向けルール追加時 | [AGENTS.md](../AGENTS.md) |
 
 進捗の正は [docs/status.md](status.md)。本ファイルはフェーズの定義（静的）のみを記載する。
 
@@ -246,14 +246,21 @@ Phase 6: 拡張（MVP 後）
 
 | 方法 | 使い方 |
 |------|--------|
-| **Dev Container（主）** | Cursor で「Reopen in Container」。以降の `npm` / `supabase` はそのまま実行 |
-| **docker compose（副）** | `docker compose -f .devcontainer/docker-compose.yml up -d` のあと `docker compose -f .devcontainer/docker-compose.yml exec app bash` |
+| **Dev Container** | Cursor / VS Code で「Reopen in Container」。以降の `npm` / `supabase` はそのまま実行 |
+| **ホストから実行** | `bash scripts/in-container.sh '<コマンド>'`。エディタに依存しない。コンテナが止まっていれば起動し、`supabase` もラッパーを通る。例: `bash scripts/in-container.sh 'cd web && npm run dev'` |
+| **docker compose** | 初回だけホストで `bash .devcontainer/init-env.sh`。`docker compose -f .devcontainer/docker-compose.yml up -d` のあと `docker compose -f .devcontainer/docker-compose.yml exec app bash` |
 
 Dev Container は `.devcontainer/docker-compose.yml` を参照する（[ci-cd-study](https://github.com/rabut001/ci-cd-study) のひな形に合わせる）。`network_mode: host` のため、Next.js はホストのポートで直接届く。PC のブラウザは `http://localhost:3000`。同一 LAN のスマホから見る手順は [同一 LAN のスマホから見る](#同一-lan-のスマホから見る)。
 
-コンテナの作業ディレクトリは `/workspace`（リポジトリルートを bind mount）。Next.js は `/workspace/web`。ホットリロード用に polling を有効化する。`node_modules` 用の名前付き volume は作らない。コンテナユーザーは root。
+コンテナの作業ディレクトリは `/workspace`（リポジトリルートを bind mount）。Next.js は `/workspace/web`。ホットリロード用に polling を有効化する。`node_modules` 用の名前付き volume は作らない。コンテナユーザーは `node`（UID 1000）。root で動かすとホスト側に root 所有のファイルができ、コンテナの外から git や編集ができなくなる。apt は使えないため、OS パッケージは Dockerfile に足す。
 
-`docker.sock` をマウントし、コンテナからホスト Docker を操作する（個人のローカル開発用）。`supabase start` はホスト Docker 上で公式スタックを起動する。CLI の bind はホスト実パスと一致させる（`alias supabase=...` が `.devcontainer/supabase-workdir.sh` を呼び、本体 `/usr/local/bin/supabase --workdir "$LOCAL_WORKSPACE_FOLDER"` を実行する）。Cursor は Reopen 時に `.devcontainer/.env` を書く。
+`docker.sock` をマウントし、コンテナからホスト Docker を操作する（個人のローカル開発用）。`supabase start` はホスト Docker 上で公式スタックを起動する。CLI の bind はホスト実パスと一致させる（`alias supabase=...` が `.devcontainer/supabase-workdir.sh` を呼び、本体 `/usr/local/bin/supabase --workdir "$LOCAL_WORKSPACE_FOLDER"` を実行する）。`docker.sock` はホストの docker グループの番号（`DOCKER_GID`）をコンテナに渡して使う。
+
+`.devcontainer/.env`（git 管理外）は `.devcontainer/init-env.sh` がホストで書く（`LOCAL_WORKSPACE_FOLDER` と `DOCKER_GID`）。Dev Container は起動時に自動で実行する。`scripts/in-container.sh` も、無ければ実行する。`docker compose` を直接使うときは手で実行する。
+
+`.devcontainer/` を変えたあとは、Dev Container なら Rebuild、それ以外は `docker compose -f .devcontainer/docker-compose.yml up -d --build` で作り直す。`web/node_modules` は Dev Container の作成時に入る。それ以外は `bash scripts/in-container.sh 'cd web && npm ci'`（`scripts/check.sh` は無ければ自動で入れる）。
+
+`NODE_ENV` はコンテナに設定しない。`next dev` / `next build` が自分で決める（`development` に固定すると `npm run build` が失敗する）。
 
 ローカル Supabase（3-1）:
 
@@ -266,7 +273,20 @@ Dev Container は `.devcontainer/docker-compose.yml` を参照する（[ci-cd-st
 | テスト | `supabase test db`（ファイル名は `*_test.sql`）。静的検査は `supabase db lint` / `supabase db advisors` / grants 補完 / `auth.uid()` 検査（方針は 3-2） |
 | 未使用サービス | Storage / Realtime / Vector / Edge Runtime は切ってある |
 
-`web/.env.local` は URL と anon キーのみ。ログインとトップは実セッションに接続済み。
+`web/.env.local`（git 管理外）は URL、anon キー、退会用の service role。変数の一覧は [tech-stack.md](tech-stack.md#環境変数)。
+
+### 検証
+
+CI と同じ内容を手元で実行する。ホストからでもコンテナの中からでも同じ。
+
+| コマンド | 内容 |
+|----------|------|
+| `bash scripts/check.sh web` | lint / 型 / 体裁 / Vitest |
+| `bash scripts/check.sh db` | DB の静的検査 / pgTAP / PostgREST。先に `supabase start` |
+| `bash scripts/check.sh e2e` | Playwright。先に `supabase start`。ローカル DB にテスト用の行が残る |
+| `bash scripts/check.sh all` | 上の 3 つ |
+
+中身を変えるときは `.github/workflows/ci.yml` と揃える。e2e だけは起動方法が違う（CI はビルド済み、手元は開発サーバ）。
 
 ### 同一 LAN のスマホから見る
 
@@ -311,4 +331,4 @@ powershell -ExecutionPolicy Bypass -File .devcontainer/unexpose-lan.ps1
 - 認証セッション: `@supabase/ssr`（cookie）
 - 利用者の Auth 削除だけは Supabase Auth Admin（Server Action から service role）
 
-アクセス制御の検証は本物の Postgres（RLS 有効）に対して行う。Supabase クライアントのモックでは権限を担保しない。ケースの正は [test-cases.md](test-cases.md)（3-3 で作成）。層とタイミングは [tasks.md のテスト方針](tasks.md#テスト方針)。
+アクセス制御の検証は本物の Postgres（RLS 有効）に対して行う。Supabase クライアントのモックでは権限を担保しない。ケースの正は [test-cases.md](test-cases.md)。層とタイミングは [tasks.md のテスト方針](tasks.md#テスト方針)。

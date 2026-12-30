@@ -10,7 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         curl \
         docker.io \
         git \
-    && git config --global --add safe.directory /workspace \
+    && git config --system --add safe.directory /workspace \
     && rm -rf /var/lib/apt/lists/*
 
 # WSL + bind mount でも Next.js のホットリロードが効くようにする
@@ -39,9 +39,16 @@ RUN mkdir -p /usr/local/libexec
 COPY .devcontainer/supabase-workdir.sh /usr/local/libexec/omh-supabase.sh
 COPY .devcontainer/supabase-alias.sh /etc/profile.d/omh-supabase.sh
 RUN chmod +x /usr/local/libexec/omh-supabase.sh \
-    && printf '\n. /etc/profile.d/omh-supabase.sh\n' >> /etc/bash.bashrc \
-    && printf '\n. /etc/profile.d/omh-supabase.sh\n' >> /root/.bashrc
+    && printf '\n. /etc/profile.d/omh-supabase.sh\n' >> /etc/bash.bashrc
 ENV BASH_ENV=/etc/profile.d/omh-supabase.sh
+
+# Playwright（chromium）の OS ライブラリ。一般ユーザーでは後から入れられないためイメージに含める。
+# web/package-lock.json の @playwright/test と揃える。
+ARG PLAYWRIGHT_VERSION=1.62.1
+RUN npx --yes "playwright@${PLAYWRIGHT_VERSION}" install-deps chromium \
+    && rm -rf /var/lib/apt/lists/* /root/.npm
+
+USER node
 
 # デフォルトは sleep 無限などではなく、compose の command で上書きする想定
 CMD ["bash"]
