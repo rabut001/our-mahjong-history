@@ -22,7 +22,7 @@
 - **更新**: Server Action 内で Supabase クライアントを呼ぶ（薄いラッパー）
 - RLS だけでは循環する更新（麻雀グループの作成・参加、退会など）と、途中で失敗すると中途半端な状態が残る更新（試合とポイントの補正の保存、大会の削除）は、同じ経路で `supabase.rpc`（[Postgres 関数](er.md#関数)）を呼ぶ
 - 認証セッションは `@supabase/ssr`（cookie）
-- 利用者の Auth の削除だけは Supabase Auth Admin（Server Action から service role）
+- 利用者の Auth の削除だけは Supabase Auth Admin（Server Action から、管理用のキー `SUPABASE_SERVICE_ROLE_KEY` で呼ぶ）
 
 ## DB の変更
 
@@ -144,7 +144,7 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 
 ローカル: `web/.env.local`（git 管理外）。本番: Vercel の Production。検証用: Vercel の Preview のうち `staging` ブランチだけ。ほかの Preview には入れない。本番の値を Preview に入れない。変えたら、再デプロイするまで効かない。
 
-鍵は、本番も検証用も新しい形式（publishable / secret）を使う。変数の名前は古い形式（anon / service_role）のころのまま。古い形式は 2027 年の初めに廃止の予定（[文書](https://supabase.com/docs/guides/api/api-keys)）。
+鍵は、本番も検証用も新しい形式（publishable / secret）を使う。変数の名前は古い形式（anon / service_role）のころのまま。本番の古い形式の鍵は 2027-01-01 に無効にしたので、入れても 401 になる。古い形式は Supabase が 2027 年の初めに廃止する予定（[文書](https://supabase.com/docs/guides/api/api-keys)）。使い続けるのは、ローカルの `supabase status` の鍵だけ。
 
 | 変数 | 置き場 | 用途 |
 |------|--------|------|
