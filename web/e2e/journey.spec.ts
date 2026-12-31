@@ -3,6 +3,7 @@ import { e2eDisplayName } from "./env";
 import {
   expectHeading,
   goBack,
+  headingTimeout,
   loginAsE2eUser,
   openCommunity,
   sectionLink,
@@ -77,8 +78,13 @@ test.describe.serial("E-12〜E-18 麻雀グループから試合まで", () => {
     await sectionLink(page, "ルール", "追加").click();
     await expectHeading(page, "ルールを追加");
     await page.getByRole("link", { name: "新規作成" }).click();
+    // 選択とフォームは見出しが同じ。移り終わる前に「戻る」を押さないよう URL で待つ
+    await expect(page).toHaveURL(/\/rules\/form(\?|$)/, {
+      timeout: headingTimeout,
+    });
     await expectHeading(page, "ルールを追加");
     await goBack(page);
+    await expect(page).toHaveURL(/\/rules(\?|$)/, { timeout: headingTimeout });
     await expectHeading(page, "ルールを追加");
     await goBack(page);
     await expectHeading(page, "大会を作成");
@@ -117,8 +123,15 @@ test.describe.serial("E-12〜E-18 麻雀グループから試合まで", () => {
     await sectionLink(page, "ルール", "追加").click();
     await expectHeading(page, "ルールを追加");
     await page.getByRole("link", { name: "新規作成" }).click();
+    // 選択とフォームは見出しが同じ。移り終わる前に「戻る」を押さないよう URL で待つ
+    await expect(page).toHaveURL(/\/rules\/new\/form(\?|$)/, {
+      timeout: headingTimeout,
+    });
     await expectHeading(page, "ルールを追加");
     await goBack(page);
+    await expect(page).toHaveURL(/\/rules\/new(\?|$)/, {
+      timeout: headingTimeout,
+    });
     await expectHeading(page, "ルールを追加");
     await goBack(page);
     await expectHeading(page, "大会を編集");

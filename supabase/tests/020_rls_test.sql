@@ -44,22 +44,6 @@ SELECT is(
   'M-02b'
 );
 SELECT ok(
-  NOT has_table_privilege('anon', 'public.activity_logs', 'SELECT')
-  AND NOT has_table_privilege('authenticated', 'public.activity_logs', 'SELECT')
-  AND NOT has_table_privilege('anon', 'public.activity_logs', 'INSERT')
-  AND NOT has_table_privilege('authenticated', 'public.activity_logs', 'INSERT')
-  AND NOT has_table_privilege('anon', 'public.activity_logs', 'UPDATE')
-  AND NOT has_table_privilege('authenticated', 'public.activity_logs', 'UPDATE')
-  AND NOT has_table_privilege('anon', 'public.activity_logs', 'DELETE')
-  AND NOT has_table_privilege('authenticated', 'public.activity_logs', 'DELETE'),
-  'M-03'
-);
-SELECT ok(
-  NOT has_function_privilege('anon', 'private.trg_append_activity_log()', 'EXECUTE')
-  AND NOT has_function_privilege('authenticated', 'private.trg_append_activity_log()', 'EXECUTE'),
-  'M-04'
-);
-SELECT ok(
   NOT EXISTS (
     SELECT 1 FROM information_schema.columns
     WHERE table_schema = 'public' AND table_name = 'activity_logs' AND column_name = 'community_id'
@@ -160,21 +144,6 @@ SELECT throws_ok(
      VALUES ('community', 'c0000000-0000-4000-8000-000000000001', 'insert', 'b0000000-0000-4000-8000-000000000001')$q$,
   '42501', NULL, 'R-anon-logs insert'
 );
-SELECT ok(
-  NOT EXISTS (
-    SELECT 1
-    FROM unnest(ARRAY[
-      'profiles', 'communities', 'community_memberships', 'community_rules',
-      'community_invite_codes', 'tournaments', 'tournament_rules',
-      'tournament_participants', 'tournament_point_adjustments',
-      'matches', 'match_results', 'activity_logs'
-    ]) t(rel)
-    CROSS JOIN unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE']) p(priv)
-    WHERE has_table_privilege('anon', format('public.%s', t.rel), p.priv)
-  ),
-  'M-05'
-);
-SELECT throws_ok('SELECT public.create_community(''x'')', '42501', NULL, 'M-05 rpc');
 RESET ROLE;
 
 -- profiles

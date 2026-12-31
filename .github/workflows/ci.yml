@@ -1,6 +1,6 @@
 # 手元では scripts/check.sh が同じ内容を実行する。片方を変えたらもう片方も直す。
 # changes job: ドキュメントだけの変更なら下の 3 つを飛ばす（判定は scripts/docs-only.sh）
-# db job: supabase start → lint / advisors / auth.uid 静的検査 → test db → PostgREST
+# db job: supabase start → lint / advisors / 権限 / auth.uid の静的検査 → test db → PostgREST
 # web job: web/ の lint / tsc / format / vitest（Supabase は起動しない）
 # e2e job: supabase start → Playwright（docs/e2e-cases.md）
 name: CI
@@ -74,6 +74,9 @@ jobs:
 
       - name: Security advisors
         run: bash supabase/ci/run-security-advisors.sh
+
+      - name: Check privileges
+        run: bash supabase/ci/check-grants.sh
 
       - name: Check DEFINER functions use auth.uid
         run: bash supabase/ci/check-definer-auth-uid.sh

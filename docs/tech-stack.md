@@ -27,6 +27,7 @@
 ## DB の変更
 
 - スキーマの変更は、必ず `supabase/migrations/` の SQL で行う。Dashboard から直接変えない
+- 表・シーケンス・関数を足す・消すときと、権限を変えるときは、`supabase/ci/check-grants.sql` の一覧も直す（[権限の付け方](er.md#権限の付け方)）
 - 変えたら型を作り直す: `supabase gen types typescript --local > web/src/lib/supabase/database.types.ts`
 
 ---
@@ -82,7 +83,7 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 | 層 | ツール | 用途 |
 |----|--------|------|
 | DB / RLS（主） | pgTAP（`supabase test db`。`supabase/tests/*_test.sql`） | [test-cases.md](test-cases.md)。権限行列、制約、関数。成功より、他グループ・未ログイン・墓石・未所属が失敗することを厚くする |
-| DB 静的検査 | `supabase db lint` / `db advisors` / grants 補完 / `auth.uid()` 検査 | 型、RLS 付け忘れ、`search_path`、DEFINER の EXECUTE、本人取得。[DB の静的検査](#db-の静的検査) |
+| DB 静的検査 | `supabase db lint` / `db advisors` / 権限の検査 / `auth.uid()` 検査 | 型、RLS 付け忘れ、`search_path`、表と関数の権限、本人取得。[DB の静的検査](#db-の静的検査) |
 | PostgREST（副） | ローカル Auth の JWT + anon キー | [test-cases.md](test-cases.md) の `P-*`。GRANT・RPC 公開 |
 | アプリ単体 | Vitest | ポイント計算・順位・整形（[calc-cases.md](calc-cases.md)）と、バリデーションなどの純関数（ケースの文書は持たない）。権限には使わない |
 | アプリ静的検査 | ESLint / `tsc` / Prettier | 型と体裁。有効な `type="button"` に `onClick` が無いものを落とす |
@@ -105,20 +106,21 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 
 ### DB の静的検査
 
-権限の正は pgTAP。静的検査は **定義の形**（付け忘れ・公開範囲）を早く落とすためのもので、pgTAP の代わりにしない。
+誰がどの行を読み書きできるか（RLS と関数の動き）の正は pgTAP。どのロールに何の権限を付けるか（GRANT）の正は `check-grants.sql` の一覧。静的検査は **定義の形**（付け忘れ・公開範囲）を見るもので、pgTAP の代わりにしない。
 
 | コマンド | 見ること | 見ないこと |
 |----------|----------|------------|
 | `supabase db lint` | 型、未使用変数、`EXECUTE` の連結（インジェクション） | RLS、`auth.uid()`、引数名、GRANT |
-| `supabase db advisors --type security`（`run-security-advisors.sh`） | RLS 未設定、`search_path` 未固定など | 0028 / 0029。CLI では `pgrst.db_schemas` が空のため出ない |
-| `check-definer-grants.sh` | 0028 / 0029 相当。DEFINER 関数を `anon` / `authenticated` が `EXECUTE` できないか | `auth.uid()`、引数名 |
+| `supabase db advisors --type security`（`run-security-advisors.sh`） | RLS 未設定、`search_path` 未固定など | 0028 / 0029（DEFINER 関数の公開）。`check-grants.sh` が見る |
+| `check-grants.sh` | `public` / `private` のスキーマ・表・列・シーケンス・関数の権限と、既定の権限が、許可の一覧と完全に一致するか。`PUBLIC` / `anon` / `authenticated` / `service_role` を見る | RLS、関数の中身、ほかのスキーマ |
 | `check-definer-auth-uid.sh` | DEFINER 関数がユーザー ID を引数に取らず、本体で `auth.uid()` を使うか（trigger は対象外） | 呼んだあと無視する誤用 |
 
-スクリプトと許可リスト（`allowlist.json`）は `supabase/ci/`。
+スクリプトは `supabase/ci/`。
 
-- `anon` が呼べる DEFINER 関数（0028）は、例外なく落とす
-- `authenticated` が呼べる DEFINER 関数（0029）は、許可リスト `advisor0029Functions` にあるものだけ通す。意図して公開する関数を作ったときだけ足す
-- `auth.uid()` の検査は、新しい関数も自動で対象になる。例外は `authUidExclude` に書く
+- `check-grants.sh` は、一覧に無い権限があっても、一覧にある権限が無くても落とす。`--linked` を付けると、同じ検査を本番に対して行う（[反映の手順](development.md#本番への-migration-の反映)）
+- 権限の一覧に `anon` と `PUBLIC` の表・関数の行を足さない。未ログインはすべて不可
+- 一覧で `EXECUTE (DEFINER)` を `authenticated` に付けるのは、意図して公開する関数だけ
+- `auth.uid()` の検査は、新しい関数も自動で対象になる。例外は `allowlist.json` の `authUidExclude` に書く
 
 ---
 

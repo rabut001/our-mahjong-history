@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Security Advisors を JSON で取り、業務 RPC に対する 0029 だけ除外して落とす。
-# 0028（anon が DEFINER を呼べる）は除外しない。
+# Security Advisors を JSON で取り、指摘があれば落とす。
+# 0028 / 0029（anon / authenticated が DEFINER を呼べる）は check-grants.sh が見るので除く。
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -21,15 +21,14 @@ if [[ "$status" -ne 0 ]]; then
 fi
 cat "$tmp.err" >&2
 
-set +e
-node --input-type=module - "$root/supabase/ci/allowlist.json" "$tmp" <<'EOF'
+node --input-type=module - "$tmp" <<'EOF'
 import fs from "node:fs";
 
-const allowlistPath = process.argv[2];
-const stdoutPath = process.argv[3];
-const allow = new Set(
-  JSON.parse(fs.readFileSync(allowlistPath, "utf8")).advisor0029Functions,
-);
+const stdoutPath = process.argv[2];
+const coveredByCheckGrants = new Set([
+  "anon_security_definer_function_executable",
+  "authenticated_security_definer_function_executable",
+]);
 const raw = fs.readFileSync(stdoutPath, "utf8");
 const start = raw.lastIndexOf('{"results"');
 if (start === -1) {
@@ -39,27 +38,7 @@ if (start === -1) {
 }
 const payload = JSON.parse(raw.slice(start));
 const results = Array.isArray(payload.results) ? payload.results : [];
-
-function isAllowed0029(item) {
-  if (item.name !== "authenticated_security_definer_function_executable") {
-    return false;
-  }
-  const fn = item.metadata?.name;
-  return typeof fn === "string" && allow.has(fn);
-}
-
-const kept = [];
-const skipped = [];
-for (const item of results) {
-  if (isAllowed0029(item)) skipped.push(item);
-  else kept.push(item);
-}
-
-if (skipped.length > 0) {
-  console.error(
-    `advisors: 0029 を許可リストで除外 (${skipped.map((i) => i.metadata?.name).join(", ")})`,
-  );
-}
+const kept = results.filter((item) => !coveredByCheckGrants.has(item.name));
 
 if (kept.length === 0) {
   console.log("advisors: security WARN/ERROR なし");
@@ -76,12 +55,3 @@ for (const item of kept) {
 }
 process.exit(1);
 EOF
-json_status=$?
-
-bash "$root/supabase/ci/check-definer-grants.sh"
-grants_status=$?
-set -e
-
-if [[ "$json_status" -ne 0 || "$grants_status" -ne 0 ]]; then
-  exit 1
-fi
