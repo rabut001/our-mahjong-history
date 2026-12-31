@@ -1,53 +1,32 @@
 # 010 タスク
 
-進捗の正は [status.md](../../status.md)。作業の正は本ファイル。論点は [kickoff.md](kickoff.md)、事実は [notes.md](notes.md)。
-
-1 段ずつ PR を分け、動くことを確かめてから次へ進む。
+進捗の正は [status.md](../../status.md)。作業の正は本ファイル。決定は [kickoff.md](kickoff.md)、事実は [notes.md](notes.md)。
 
 ## 0 準備
 
-- [ ] [009](../009-auth-form-ssr/) と [011](../011-withdraw-auth-delete/) が `main` に入っている
-- [ ] [notes.md](notes.md) の版と脆弱性の件数を取り直す
-- [ ] [kickoff.md](kickoff.md) の A〜G をユーザーと決め、結論を書く
-- [ ] [notes.md の未確認](notes.md#未確認のこと) のうち、設計に効くものを確かめる。Vercel の設定はユーザーに見てもらう
-- [ ] [status.md](../../status.md) の「次のアクション」をこのフォルダへ
+- [ ] [019](../019-fix-npm-vulnerabilities/) と [020](../020-single-version-source/) が `main` に入っている
+- [ ] [kickoff.md の据え置くもの](kickoff.md#据え置くもの) を最新の版で見直す。ESLint 10 と TypeScript 6.0 は、一時フォルダで入れて lint と型検査を試す
 
-## 1 今ある脆弱性を直す
+## 1 設定
 
-- [ ] コンテナの中で `npm audit fix`。`--force` は使わない
-- [ ] `bash scripts/check.sh web` と `e2e`。CI の合格後にマージ
+- [ ] `.github/dependabot.yml`: 対象、頻度、待つ日数、PR の分け方、据え置き（理由と解除の条件をコメントで書く）
+- [ ] 確認する曜日を決める（ユーザー）
+- [ ] 据え置くものを [status.md](../../status.md#予定) に載せる
 
-## 2 自動更新の土台
+## 2 文書
 
-- [ ] CI で開発コンテナのイメージをビルドする（Dockerfile の更新を確かめるため）
-- [ ] 文書から版の数字を外す
-- [ ] GitHub Actions を Node.js 20 の警告が出ない版へ上げる
-- [ ] `@types/node` を Node.js の版に合わせる
+- [ ] [development.md](../../development.md): 更新 PR の扱い方（見るところ、1 件ずつ入れて次を rebase すること、失敗したとき、見送るとき、本番で問題が出たときの戻し方）
+- [ ] [tech-stack.md](../../tech-stack.md): 使う道具と対象
+- [ ] [AGENTS.md](../../../AGENTS.md): PR の作成の決まりに、Dependabot が作る PR の例外を書く
 
 ## 3 更新 PR
 
-- [ ] Dependabot alerts を有効にする（GitHub の設定。ユーザーの了承後）
-- [ ] 選んだ道具の設定を足す。一緒に上げるものを束ねる（[notes の表](notes.md#版を指定している場所)）
-- [ ] 複数のファイルにある版が、1 つの PR で同時に変わることを確かめる
-- [ ] この段階では自動マージしない。何件か人がマージして様子を見る
+- [ ] GitHub の設定で Dependabot alerts と security updates を有効にする（ユーザーの了承後）
+- [ ] この変更の状態を「作業中」のまま PR を出し、マージする（設定は `main` に入ってから動くため。[例外](../../development.md#pr-は完了の状態で出す)）
 
-## 4 自動マージ
+## 4 マージ後の確認
 
-- [ ] 合意した範囲だけ有効にする。方法は merge commit
-- [ ] 対象外の更新が、自動でマージされないことを確かめる
-- [ ] 本番で問題が出たときの戻し方を [development.md](../../development.md) に書く
-
-## 5 Claude Code による修正
-
-- [ ] 認証情報を登録する（ユーザーが行う。値をチャットやファイルに書かない）
-- [ ] CI が失敗した更新 PR だけで動く処理を足す（[安全のために守ること](kickoff.md#安全のために守ること)）
-- [ ] わざと失敗する更新で確かめる: 修正が push される、CI が動き直す、上限の回数で止まる、自動ではマージされない
-- [ ] 触ってはいけないファイルを変えたとき、止まることを確かめる
-- [ ] フォークの PR では動かないことを確かめる
-
-## 6 完了
-
-- [ ] [AGENTS.md](../../../AGENTS.md) の「コミット・push・PR の作成・マージは、ユーザーが明示的に依頼した場合のみ」に、この仕組みの例外を書く
-- [ ] [development.md](../../development.md) と [tech-stack.md](../../tech-stack.md) に、運用と使う道具を書く
-- [ ] 監査の再開時に、`docs/security/scope.md` へこの仕組みを加えることを [status.md](../../status.md) に残す
+- [ ] 最初の更新 PR が、決めた分け方で届く。据え置いたものは届かない
+- [ ] 更新 PR で `db` / `web` / `e2e` が動く。Supabase CLI の更新では、新しい版で検証されている
+- [ ] 1 件マージし、本番へデプロイされる
 - [ ] この変更の状態を「完了」にする
