@@ -15,7 +15,7 @@
 | `handle_new_user` → `profiles` | `supabase test db`（既存 F-signup-01 / 02） | **不要**。UI 変更は trigger に出ない |
 | メール登録・ログイン・パスワード再設定 | `supabase start` の Auth に HTTP する | 本ファイルの A-*。pgTAP にはしない |
 | 再設定メールの本文・リンク | 同上 + 54324 でメールを見る | A-recover-* |
-| Google / LINE | ローカルは無効（[tech-stack.md](../../tech-stack.md#認証)） | **不可** |
+| Google / LINE | ローカルは無効（[tech-stack.md](../../auth.md)） | **不可** |
 | 本番の確認メール | ローカルは `enable_confirmations = false` のまま | **不可**（本番の手動） |
 | 画面の文言・2 ステップ廃止・確認欄 | Next.js | **不可**（e2e-cases / 目視） |
 | パスワード不一致のクライアント止め | ブラウザ | **不可** |

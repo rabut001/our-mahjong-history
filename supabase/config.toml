@@ -330,7 +330,7 @@ max_frequency = "5s"
 # `discord`, `facebook`, `github`, `gitlab`, `google`, `keycloak`, `linkedin_oidc`, `notion`, `twitch`,
 # `twitter`, `x`, `slack`, `spotify`, `workos`, `zoom`.
 # Google は標準プロバイダ。ローカルでは無効（クレデンシャル不要）。本番は Phase 5。
-# LINE は標準に無い。Custom OIDC（identifier `custom:line`）は docs/tech-stack.md。
+# LINE は標準に無い。Custom OAuth2（identifier `custom:line`）は docs/auth.md。
 [auth.external.google]
 enabled = false
 client_id = ""

@@ -24,8 +24,8 @@
 
 | 種類 | ファイル |
 |------|----------|
-| 画面 | [ui-spec.md の認証](../../ui-spec.md#認証) |
-| 認証の実装 | [tech-stack.md の認証](../../tech-stack.md#認証) |
+| 画面 | [ui-spec.md の認証](../../ui/auth.md) |
+| 認証の実装 | [tech-stack.md の認証](../../auth.md) |
 | 画面 E2E | [e2e-cases.md](../../e2e-cases.md)（E-01〜E-06） |
 | CLI / ローカル Auth | [auth-tests.md](auth-tests.md)（CI に載せない） |
 

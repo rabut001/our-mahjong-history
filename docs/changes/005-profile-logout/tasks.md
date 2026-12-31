@@ -1,6 +1,6 @@
 # 005 タスク
 
-進捗の正は [status.md](../../status.md)。作業の正は本ファイル。画面の正は [ui-spec.md](../../ui-spec.md)。
+進捗の正は [status.md](../../status.md)。作業の正は本ファイル。画面の正は [ui-spec.md](../../ui/README.md)。
 
 ログアウトは押さない。E-10 は見出しとボタンが見えることまで。
 

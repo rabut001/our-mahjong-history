@@ -20,7 +20,7 @@
 | 種類 | ファイル |
 |------|----------|
 | 共通ルール・置き場所 | [AGENTS.md](../../../AGENTS.md) |
-| 開発環境・検証 | [development.md](../../development.md#ローカル開発環境) |
+| 開発環境・検証 | [development.md](../../environment.md) |
 | 構成 | [tech-stack.md](../../tech-stack.md#ディレクトリ構成) |
 
 開発コンテナの一般ユーザー化は [006](../006-devcontainer-non-root/)。

@@ -9,7 +9,7 @@ description: >-
 
 # 会話を chat-exports に出す
 
-個人保管用の生ログ。プロジェクトの正（overview / ui-spec 等）ではない。過去の `chat-exports/` は書き換えない。
+個人保管用の生ログ。プロジェクトの正（`docs/` の文書）ではない。過去の `chat-exports/` は書き換えない。
 
 出力先は **`chat-exports/`**（`chart-exports` ではない）。形式の正は既存の `chat-exports/*/transcript.md`。
 

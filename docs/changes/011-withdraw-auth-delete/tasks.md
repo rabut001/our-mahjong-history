@@ -12,7 +12,7 @@
 ## 1 仕様（実装より前）
 
 - [x] [overview.md の退会](../../overview.md#退会墓石) に、Auth の削除に失敗したときの動作を書く
-- [x] [ui-spec.md](../../ui-spec.md) に、退会が完了していない人のトップを書く
+- [x] [ui-spec.md](../../ui/README.md) に、退会が完了していない人のトップを書く
 - [x] [er.md](../../er.md) と [test-cases.md](../../test-cases.md) に、残った Auth の片付けを書く
 
 ## 2 実装

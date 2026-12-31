@@ -53,6 +53,11 @@ jobs:
         with:
           node-version: "24"
 
+      # supabase が使うポート（config.toml）は、Linux が外向きの通信に自動で割り当てる範囲に入っている。
+      # イメージの取得などに先に使われると supabase start が失敗するので、割り当てから外す。
+      - name: Reserve Supabase ports
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+
       - name: Start Supabase
         run: supabase start
 
@@ -130,6 +135,12 @@ jobs:
           node-version: "24"
           cache: npm
           cache-dependency-path: web/package-lock.json
+
+      # supabase が使うポート（config.toml）は、Linux が外向きの通信に自動で割り当てる範囲に入っている。
+      # イメージの取得などに先に使われると supabase start が失敗するので、割り当てから外す。
+      - name: Reserve Supabase ports
+        working-directory: .
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
 
       - name: Start Supabase
         working-directory: .

@@ -1,6 +1,6 @@
 # 詳細タスク
 
-進捗の正は [status.md](status.md)。本ファイルは **Phase 0〜5** の具体タスク（完了記録）。以降は [changes/](changes/) に書く。
+Phase 0〜5 の具体タスク（完了記録）。今の開発には使わない（[アーカイブについて](README.md)）。
 
 ## Phase 0: プロジェクト土台
 
@@ -34,7 +34,7 @@
 
 ### キックオフ仕分け（2026-08-15）
 
-出典は [overview.md](overview.md) / [development.md](development.md) / [tech-stack.md](tech-stack.md)。分類の誤りがあれば次セッション前に直す。
+出典は [overview.md](../overview.md) / [development.md](../development.md) / [tech-stack.md](../tech-stack.md)。分類の誤りがあれば次セッション前に直す。
 
 #### 決まっていること（再確認しない）
 
@@ -90,7 +90,7 @@ Phase 1 と Phase 2 の切り分け:
 | ポイント計算式の細部 | 入力項目と方針は Phase 1。式の具体化はモック〜実装 |
 | `docs/ui-spec.md` の作成 | Phase 2 の成果物 |
 
-最新の一覧は [1-6 の引き渡し](#16-クローズ)。
+最新の一覧は [1-6 の引き渡し](#1-6-クローズ)。
 
 #### 触らない（MVP 外 / 後のフェーズ）
 
@@ -105,7 +105,7 @@ Phase 1 と Phase 2 の切り分け:
 
 - [x] 決まっていること / Phase 1 で決めること / Phase 2 送り / MVP 外 を仕分け
 - [x] 本ファイルに Phase 1 タスクを記載
-- [x] [status.md](status.md) を Phase 1 着手に更新
+- [x] [status.md](../status.md) を Phase 1 着手に更新
 
 ### 1-1 ドメイン骨格
 
@@ -113,26 +113,26 @@ Phase 1 と Phase 2 の切り分け:
 - [x] 保存 vs 計算（ポイントは自動計算＋手入力を保存。試合順位は基本ポイントから保存時計算。大会サマリーは 1-3）
 - [x] プレイヤーの指し方（メンバー + ゲスト表示名。名寄せしない）
 - [x] 大会参加者と試合プレイヤーの関係（試合プレイヤー ⊆ 大会参加者）
-- [x] 上記を [overview.md](overview.md) に残す（詳細属性は 1-4）
+- [x] 上記を [overview.md](../overview.md) に残す（詳細属性は 1-4）
 
 ### 1-2 ルールスコープ
 
 - [x] 麻雀グループの既定（複数・テンプレート）を大会作成時にコピー。大会は複数ルール併用可
 - [x] 第一級項目（人数、持ち点・返し、オカ同着、ウマ一式、トビ有無、焼き鳥有無、その他ポイント1〜5、レート）
-- [x] 使用中の大会ルールは修正不可。変更は新規登録。決定を [overview.md](overview.md) に残す
+- [x] 使用中の大会ルールは修正不可。変更は新規登録。決定を [overview.md](../overview.md) に残す
 
 ### 1-3 大会サマリーの集計方針
 
 - [x] 試合ポイント合計が正。大会修正ポイントはタイトル 1〜5 を大会、値 1〜5 を参加者へ。最終値は都度集計
 - [x] 対象は 1 試合以上出場者。同ポイントは同位で次を飛ばす（1, 2, 2, 4）。UX は Phase 2
-- [x] 決定を [overview.md](overview.md) に残す
+- [x] 決定を [overview.md](../overview.md) に残す
 
 ### 1-4 ER 詳細
 
 - [x] 属性、必須、制約、点数とポイントの持ち方
 - [x] ER 図（Mermaid 想定。SQL は書かない）
 - [x] Phase 3 が migration に落とせる粒度にする
-- [x] [er.md](er.md) に独立して残す（概要は [overview.md](overview.md)）
+- [x] [er.md](../er.md) に独立して残す（概要は [overview.md](../overview.md)）
 
 ### 1-5 RLS 方針
 
@@ -142,18 +142,18 @@ Phase 1 と Phase 2 の切り分け:
 - [x] 麻雀グループ削除（明示削除は空のときだけ。最後の 1 人の離脱は麻雀グループごと消す）
 - [x] 操作ログ（監査テーブル。UI 非表示。**trigger で INSERT**。アプリロールはすべて不可。community_id なし）
 - [x] 退会は墓石（`profiles` は残す。匿名化 + 全離脱 + Auth 削除。ゲスト載せ替えなし）
-- [x] 方針をドキュメントに残す（policy SQL は Phase 3）。[overview.md](overview.md) / [er.md](er.md)（SELECT / INSERT / UPDATE / DELETE の判定経路）
+- [x] 方針をドキュメントに残す（policy SQL は Phase 3）。[overview.md](../overview.md) / [er.md](../er.md)（SELECT / INSERT / UPDATE / DELETE の判定経路）
 
 ### 1-6 クローズ
 
-- [x] [overview.md](overview.md) をドメインの正として更新
-- [x] [development.md](development.md) の検討事項チェックを更新
+- [x] [overview.md](../overview.md) をドメインの正として更新
+- [x] [development.md](../development.md) の検討事項チェックを更新
 - [x] Phase 2 への引き渡しメモ（決めたデータ方針 / モックで決める UX）
-- [x] [status.md](status.md) を Phase 1 完了・次は Phase 2 に更新（ユーザーレビュー後）
+- [x] [status.md](../status.md) を Phase 1 完了・次は Phase 2 に更新（ユーザーレビュー後）
 
 #### Phase 2 への引き渡し
 
-ドメインの正は [overview.md](overview.md)。属性・制約・RLS 判定は [er.md](er.md)。モックでデータ方針は変えない。
+ドメインの正は [overview.md](../overview.md)。属性・制約・RLS 判定は [er.md](../er.md)。モックでデータ方針は変えない。
 
 **決めたデータ方針（モックで変えない）**
 
@@ -208,7 +208,7 @@ Phase 1 と Phase 2 の切り分け:
 
 ### キックオフ仕分け（2026-08-16）
 
-出典は [1-6 の引き渡し](#phase-2-への引き渡し) / [development.md](development.md)。データ方針は [overview.md](overview.md)。
+出典は [1-6 の引き渡し](#phase-2-への引き渡し) / [development.md](../development.md)。データ方針は [overview.md](../overview.md)。
 
 #### 決まっていること（再確認しない）
 
@@ -281,7 +281,7 @@ Phase 1 と Phase 2 の切り分け:
 ### 2-0 キックオフ + 麻雀グループ一覧
 
 - [x] 本ファイルに Phase 2 タスクを記載
-- [x] [status.md](status.md) を Phase 2 着手に更新
+- [x] [status.md](../status.md) を Phase 2 着手に更新
 - [x] ダミーデータ（1 つの麻雀グループ、大会複数、三麻/四麻混在）
 - [x] 共通ヘッダー（戻る＋タイトル）。ブランド色は入れない
 - [x] 麻雀グループ一覧のワイヤー（375px）
@@ -304,7 +304,7 @@ Phase 1 と Phase 2 の切り分け:
 
 - [x] 試合作成 / 編集（プレイヤー、点数、ポイント計算の見せ方、試合個別ポイント）
 - [x] 1 画面 vs ステップ、計算フィードバックを決める
-- [x] 入力フローを一緒に踏む。要所で実機確認（同一 LAN の手順は [development.md](development.md#同一-lan-のスマホから見る)）
+- [x] 入力フローを一緒に踏む。要所で実機確認（同一 LAN の手順は [development.md](../environment.md#同一-lan-のスマホから見る)）
 
 見せ方（仮）: **1 画面の表（四麻）**。列＝**家**（東家・南家・西家・北家）＋参加者。行＝素点 → 基本pt → 順位 → ウマ（ルールでありのとき）→ ルールに応じた入力（トビは素点 0 以下、焼き鳥・名称付きその他、試合個別は「行を追加」最大3）→ 合計pt → レート → 反映pt。ポイントは **pt** と略す。順位は基本ptの高い順。上家取りは家の順（東→南→西→北）。素点同点かつオカ手動のときはオカ行は出さず、1位の基本ptを手入力。計算ボタン・画面遷移なし。保存しない。実機確認はユーザー。
 
@@ -353,9 +353,9 @@ Phase 1 と Phase 2 の切り分け:
 
 - [x] `docs/ui-spec.md` を作成（画面遷移・コンポーネント・デザイントークン）
 - [x] 基本フローの外の論点（空状態・警告・誤操作防止）は方針だけ ui-spec に残す
-- [x] [status.md](status.md) を Phase 2 完了・次は Phase 3 に更新（ユーザーレビュー後）
+- [x] [status.md](../status.md) を Phase 2 完了・次は Phase 3 に更新（ユーザーレビュー後）
 
-UI の正は [ui-spec.md](ui-spec.md)。見た目の正は `web/` のモック。ドメインは [overview.md](overview.md)。
+UI の正は [ui-spec.md](../ui/README.md)。見た目の正は `web/` のモック。ドメインは [overview.md](../overview.md)。
 
 #### Phase 3 / 4 への引き渡し
 
@@ -378,7 +378,7 @@ UI の正は [ui-spec.md](ui-spec.md)。見た目の正は `web/` のモック�
 - 関数名（3-3: `create_community` / `join_community` / `leave_community` / `withdraw_account`）
 - pgTAP（主）と薄い PostgREST。CI で lint / Advisors / `auth.uid()` 検査と `supabase test db`
 - Auth はメールを正。OAuth プロバイダの確定は 3-7（ローカル必須にしない）
-- テストケースの正は [test-cases.md](test-cases.md)（3-3 で作成。実装の pgTAP より先）
+- テストケースの正は [test-cases.md](../test-cases.md)（3-3 で作成。実装の pgTAP より先）
 - DB 静的検査は `supabase db lint` と `supabase db advisors`（方針は 3-2）
 
 **Phase 4 で触る**
@@ -400,7 +400,7 @@ UI の正は [ui-spec.md](ui-spec.md)。見た目の正は `web/` のモック�
 
 ### キックオフ仕分け（2026-08-18）
 
-出典は [2-8 の引き渡し](#phase-3--4-への引き渡し) / [development.md](development.md) / [er.md](er.md)。権限の正は [overview.md の権限モデル](overview.md#権限モデルphase-1-5) と [er.md の RLS 方針](er.md#rls-方針)。
+出典は [2-8 の引き渡し](#phase-3--4-への引き渡し) / [development.md](../development.md) / [er.md](../er.md)。権限の正は [overview.md の権限モデル](../overview.md#権限モデル) と [er.md の RLS 方針](../er.md#rls-方針)。
 
 #### 決まっていること（再確認しない）
 
@@ -411,7 +411,7 @@ UI の正は [ui-spec.md](ui-spec.md)。見た目の正は `web/` のモック�
 | ログイン〜一覧 | Phase 4-3。本番の `LoginForm` と `/communities` を実セッションに接続する（その前に 4-1 / 4-2） |
 | 権限の正 | RLS 一点。所属メンバーなら配下を閲覧・編集。作成・参加・退会は関数 |
 | テストの正 | 本物の Postgres（RLS 有効）。クライアントのモックでは権限を担保しない |
-| ケースの正 | [test-cases.md](test-cases.md)（3-3 で一括作成。制約・RLS・関数） |
+| ケースの正 | [test-cases.md](../test-cases.md)（3-3 で一括作成。制約・RLS・関数） |
 | 主テスト | pgTAP。`supabase/tests/`。`supabase test db`。ケース ID と 1 対 1 |
 | 副テスト | JWT + anon キーで PostgREST を薄く叩く（GRANT・RPC 公開） |
 | 画面 E2E | Phase 3 ではやらない。権限行列の再実装にも使わない |
@@ -454,12 +454,12 @@ UI の正は [ui-spec.md](ui-spec.md)。見た目の正は `web/` のモック�
 - [x] テスト層（pgTAP 主、PostgREST 副、画面 E2E は後）
 - [x] テストケースは `docs/test-cases.md` に独立。実装より前（3-3）に一括作成
 - [x] 本ファイルに Phase 3 タスクを記載
-- [x] [development.md](development.md) / [tech-stack.md](tech-stack.md) / [ui-spec.md](ui-spec.md) の引き渡しを更新
-- [x] [status.md](status.md) を Phase 3 着手に更新
+- [x] [development.md](../development.md) / [tech-stack.md](../tech-stack.md) / [ui-spec.md](../ui/README.md) の引き渡しを更新
+- [x] [status.md](../status.md) を Phase 3 着手に更新
 
 #### テスト方針
 
-権限仕様の正は [er.md の RLS 方針](er.md#rls-方針)。断言するケースの正は [test-cases.md](test-cases.md)（3-3 で作成）。pgTAP はケース ID を実行するだけ。成功より **他グループ・未ログイン・墓石・未所属が失敗すること** を厚くする。
+権限仕様の正は [er.md の RLS 方針](../er.md#rls-方針)。断言するケースの正は [test-cases.md](../test-cases.md)（3-3 で作成）。pgTAP はケース ID を実行するだけ。成功より **他グループ・未ログイン・墓石・未所属が失敗すること** を厚くする。
 
 **関連資料の作成タイミング**
 
@@ -470,7 +470,7 @@ UI の正は [ui-spec.md](ui-spec.md)。見た目の正は `web/` のモック�
 | 本節（層・アクター・入口） | 3-0 済み | 方針 | ケース ID の列挙 |
 | ランナー | 3-1 | 空の pgTAP が緑。CI | 業務ケースの SQL |
 | Advisor / Lint 方針 | **3-2** | `db lint` / `db advisors` の役割、CI、除外、自前静的チェック | 業務関数の SQL |
-| [test-cases.md](test-cases.md) | **3-3** | 制約・RLS・関数・メタテストの全ケース。関数名。日本語の表 | migration / policy / 関数の SQL |
+| [test-cases.md](../test-cases.md) | **3-3** | 制約・RLS・関数・メタテストの全ケース。関数名。日本語の表 | migration / policy / 関数の SQL |
 | 制約の pgTAP | 3-4 | `test-cases.md` の制約 ID を実装 | ケースの新規発明 |
 | RLS の pgTAP | 3-5 | 同・RLS ID | ケースの新規発明 |
 | 関数の pgTAP + PostgREST | 3-6 | 同・関数 ID | ケースの新規発明 |
@@ -560,7 +560,7 @@ CI は手元と同じ入口（`supabase start` のあと、静的検査 → `sup
 
 実装（スキーマ / RLS / 関数）より前に、断言するケースを全部書く。3-5 や 3-6 の冒頭には分割しない。
 
-- [x] [test-cases.md](test-cases.md) を新規作成（制約・RLS・関数・メタテストを一ファイル）
+- [x] [test-cases.md](../test-cases.md) を新規作成（制約・RLS・関数・メタテストを一ファイル）
 - [x] 形式は ID・テーブルまたは関数・操作・アクター・期待・er.md の根拠
 - [x] 関数名をここで決める（ケースが参照する）: `create_community` / `join_community` / `leave_community` / `withdraw_account`。ヘルパー `private.is_community_member`。除名はメンバーシップ直接 DELETE
 - [x] 招待コードの文字種・長さをケースが書ける粒度まで決める（10 文字 Crockford Base32、CHECK）
@@ -569,15 +569,15 @@ CI は手元と同じ入口（`supabase start` のあと、静的検査 → `sup
 
 ### 3-4 スキーマ
 
-- [x] [er.md](er.md) を migration SQL にする（テーブル、制約、FK、trigger。操作ログは `private.trg_append_activity_log`）
-- [x] [test-cases.md](test-cases.md) の制約 ID を pgTAP にする（空のときだけ削除、招待 UNIQUE、試合中ルールの修正不可、操作ログ trigger など）
+- [x] [er.md](../er.md) を migration SQL にする（テーブル、制約、FK、trigger。操作ログは `private.trg_append_activity_log`）
+- [x] [test-cases.md](../test-cases.md) の制約 ID を pgTAP にする（空のときだけ削除、招待 UNIQUE、試合中ルールの修正不可、操作ログ trigger など）
 - [x] このセッションでケースを増やさない。不足は `test-cases.md` を先に直す
 
 ### 3-5 RLS
 
 - [x] 所属判定ヘルパー（利用中プロフィール + `community_memberships`）
 - [x] 全業務テーブルの RLS policy（判定経路は er.md）
-- [x] [test-cases.md](test-cases.md) の RLS ID とメタテストを pgTAP にする
+- [x] [test-cases.md](../test-cases.md) の RLS ID とメタテストを pgTAP にする
 - [x] ポリシーと pgTAP を同じセッションで。落ちるテストから書いてよい
 - [x] このセッションでケースを増やさない。不足は `test-cases.md` を先に直す（ヘルパー GRANT は M-09 / M-09b に直した）
 
@@ -585,7 +585,7 @@ CI は手元と同じ入口（`supabase start` のあと、静的検査 → `sup
 
 - [x] 麻雀グループ作成・参加・離脱・退会（`create_community` / `join_community` / `leave_community` / `withdraw_account`）。除名は `community_memberships` 直接 DELETE
 - [x] `community_memberships` への直接 INSERT は認証ロールでは不可
-- [x] [test-cases.md](test-cases.md) の関数 ID を pgTAP にする
+- [x] [test-cases.md](../test-cases.md) の関数 ID を pgTAP にする
 - [x] 薄い PostgREST 通し（JWT + GRANT + RPC。`supabase/ci/postgrest-smoke.sh`）
 - [x] このセッションでケースを増やさない。不足は `test-cases.md` を先に直す
 
@@ -596,7 +596,7 @@ CI は手元と同じ入口（`supabase start` のあと、静的検査 → `sup
 - [x] メール Auth。登録時に `profiles` が付く trigger
 - [x] OAuth（Google / LINE）は設定と画面導線の前提まで。ローカル必須にしない
 - [x] `supabase gen types` → `web/` の型ファイルのみ（ページは触らない）
-- [x] [status.md](status.md) を Phase 3 完了・次は Phase 4-0 に更新（ユーザーレビュー後）
+- [x] [status.md](../status.md) を Phase 3 完了・次は Phase 4-0 に更新（ユーザーレビュー後）
 
 ## Phase 4: MVP 実装
 
@@ -610,7 +610,7 @@ CI は手元と同じ入口（`supabase start` のあと、静的検査 → `sup
 
 ### キックオフ仕分け（2026-08-18）
 
-出典は [3-7](#37-auth-と型) / [2-8 の引き渡し](#phase-3--4-への引き渡し) / 本セッションの方針確定。見た目の正は [ui-spec.md](ui-spec.md) と `web/` のモック。計算の意図は [overview.md](overview.md)。権限の正は [test-cases.md](test-cases.md)。
+出典は [3-7](#3-7-auth-と型) / [2-8 の引き渡し](#phase-3--4-への引き渡し) / 本セッションの方針確定。見た目の正は [ui-spec.md](../ui/README.md) と `web/` のモック。計算の意図は [overview.md](../overview.md)。権限の正は [test-cases.md](../test-cases.md)。
 
 #### 決まっていること（再確認しない）
 
@@ -664,8 +664,8 @@ CI は手元と同じ入口（`supabase start` のあと、静的検査 → `sup
 - [x] テスト層と CI（`db` と `web` を分ける。Playwright 煙は 4-3）
 - [x] ディレクトリ契約（`lib/domain/` / `lib/data/` / `components/` / `mock/`）
 - [x] 本ファイルに Phase 4 タスクを記載
-- [x] [development.md](development.md) / [tech-stack.md](tech-stack.md) / [ui-spec.md](ui-spec.md) / [overview.md](overview.md) を更新
-- [x] [status.md](status.md) を Phase 4 着手・次は 4-1 に更新
+- [x] [development.md](../development.md) / [tech-stack.md](../tech-stack.md) / [ui-spec.md](../ui/README.md) / [overview.md](../overview.md) を更新
+- [x] [status.md](../status.md) を Phase 4 着手・次は 4-1 に更新
 
 #### コードの層
 
@@ -682,7 +682,7 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 
 #### テスト方針（Phase 4）
 
-権限の正は引き続き pgTAP。[test-cases.md](test-cases.md) は触らない（アプリ制約は「Phase 4 に送る」のまま）。計算は Phase 3 と同じく **ケースを先に書く**（4-1 の `docs/calc-cases.md`）。Vitest はケース ID を実行するだけ。
+権限の正は引き続き pgTAP。[test-cases.md](../test-cases.md) は触らない（アプリ制約は「Phase 4 に送る」のまま）。計算は Phase 3 と同じく **ケースを先に書く**（4-1 の `docs/calc-cases.md`）。Vitest はケース ID を実行するだけ。
 
 | 層 | 何を担保するか | 置き場所 | コマンド | CI |
 |----|----------------|----------|----------|-----|
@@ -690,14 +690,14 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 | B. PostgREST | GRANT・RPC | `supabase/ci/postgrest-smoke.sh` | 同スクリプト | 既存 `db` job |
 | C. Vitest | ポイント・順位・整形・バリデーション | `web/src/lib/domain/` | `npm test` | `web` job |
 | D. 静的検査（アプリ） | lint / 型 / フォーマット。死んだ `type="button"` | `web/` | `npm run lint` / `tsc` / `format:check` | `web` job |
-| E. Playwright | [e2e-cases.md](e2e-cases.md)（通常画面の到達、各表に 1 行） | `web/e2e/` | `npm run test:e2e` | 別 job `e2e`（Supabase が要る） |
+| E. Playwright | [e2e-cases.md](../e2e-cases.md)（通常画面の到達、各表に 1 行） | `web/e2e/` | `npm run test:e2e` | 別 job `e2e`（Supabase が要る） |
 | 人 | 375px の見た目 | — | ブラウザ | CI にしない |
 
-`web` job は Docker の Supabase を起動しない。権限行列は画面テストにしない。画面 E2E の正は [e2e-cases.md](e2e-cases.md)。
+`web` job は Docker の Supabase を起動しない。権限行列は画面テストにしない。画面 E2E の正は [e2e-cases.md](../e2e-cases.md)。
 
 #### 計算ケース（4-1 で書く）
 
-正は [calc-cases.md](calc-cases.md)。意図は overview。特にウマ・オカの同着（上家取り / 折半 / 手動）と大会の 1, 2, 2, 4。試合順位は **素点**。現行実装が違えばケースに合わせて直す。SQL や画面テストは書かない。
+正は [calc-cases.md](../calc-cases.md)。意図は overview。特にウマ・オカの同着（上家取り / 折半 / 手動）と大会の 1, 2, 2, 4。試合順位は **素点**。現行実装が違えばケースに合わせて直す。SQL や画面テストは書かない。
 
 ### 4-1 ドメイン切り出し + Vitest + CI
 
@@ -709,12 +709,12 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 - 試合順位は素点。大会の最終順位・試合ポイント合計も `lib/domain/` に置く
 - オカ手動は 1 位同着のとき出場者全員の基本 pt を手入力
 
-- [x] [calc-cases.md](calc-cases.md) を新規作成（試合ポイント、同位、大会最終ポイント・最終順位、点数合計の警告判定）。overview と食い違う点があれば先に overview を直す
+- [x] [calc-cases.md](../calc-cases.md) を新規作成（試合ポイント、同位、大会最終ポイント・最終順位、点数合計の警告判定）。overview と食い違う点があれば先に overview を直す
 - [x] `web/src/lib/domain/` に純関数を移す（型、`match-points`、順位、大会サマリーの式、整形）。React / Supabase / mock に依存しない
 - [x] `mock/` はドメインを呼ぶアダプタに縮める。フォーム DTO は mock 神モジュールから外す
 - [x] Vitest。ケース ID と 1 対 1。このセッションでケースを増やさない。不足は `calc-cases.md` を先に直す
 - [x] CI に `web` job（`web/` で lint / `tsc --noEmit` / `format:check` / vitest）。`db` job は触らない
-- [x] [tech-stack.md](tech-stack.md) / [status.md](status.md) を更新
+- [x] [tech-stack.md](../tech-stack.md) / [status.md](../status.md) を更新
 
 ### 4-2 共通 UI の整理
 
@@ -725,20 +725,20 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 - [x] 重複クラスを `ui/classes.ts` に戻す（試合入力の行ラベルは `gridLabelClass`。共通 `labelClass` には混ぜない）
 - [x] 全ページの再分割はしない。大会作成と編集のルートは仕様どおり分ける
 - [x] 375px で試合入力とルールを踏む（ユーザー確認。LAN スマホ含む）
-- [x] [ui-spec.md](ui-spec.md) の部品一覧が実ファイルと食い違う点を直す
-- [x] [status.md](status.md) を更新
+- [x] [ui-spec.md](../ui/README.md) の部品一覧が実ファイルと食い違う点を直す
+- [x] [status.md](../status.md) を更新
 
 ### 4-3 Auth 接続 + Playwright 煙
 
 旧「4-0」。テスト専用画面は作らない。
 
-- [x] 未ログインはログインへ。メール `signInWithPassword`。Google / LINE の呼び出しは [tech-stack.md の認証](tech-stack.md#認証)
+- [x] 未ログインはログインへ。メール `signInWithPassword`。Google / LINE の呼び出しは [tech-stack.md の認証](../auth.md)
 - [x] `/auth/callback`。cookie セッション（`@supabase/ssr`）
 - [x] `/communities` を実セッション / 実 RLS の SELECT に繋ぐ（上部が自分、下部が所属麻雀グループ）
 - [x] トップとログインに使っていた mock を削除（または未接続画面だけ残す）
 - [x] Playwright 煙: ログインできる、自分の麻雀グループが見える。権限行列は踏まない
 - [x] CI に e2e job（ローカルスタックが要る）。`web` / `db` とは分ける
-- [x] [status.md](status.md) を更新
+- [x] [status.md](../status.md) を更新
 
 ### 4-4 麻雀グループ CRUD + 招待
 
@@ -747,7 +747,7 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 - [x] プロフィール編集と退会（`withdraw_account` + Auth Admin）
 - [x] その画面の空状態・エラー・バリデーション
 - [x] 使わなくなった mock を削除
-- [x] [status.md](status.md) を更新
+- [x] [status.md](../status.md) を更新
 
 ### 4-5 ルール設定
 
@@ -755,7 +755,7 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 - [x] 大会へのコピー選択。三麻 / 四麻の項目切り替え
 - [x] その画面の空状態・エラー・バリデーション
 - [x] 使わなくなった mock を削除
-- [x] [status.md](status.md) を更新
+- [x] [status.md](../status.md) を更新
 
 ### 4-6 大会 CRUD
 
@@ -763,7 +763,7 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 - [x] ゲスト同名の警告。ルール 0 件の大会は試合追加を無効化
 - [x] その画面の空状態・エラー・バリデーション
 - [x] 使わなくなった mock を削除
-- [x] [status.md](status.md) を更新
+- [x] [status.md](../status.md) を更新
 
 ### 4-7 試合 CRUD
 
@@ -775,7 +775,7 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 - [x] その画面の空状態・エラー・バリデーション
 - [x] 使わなくなった mock を削除
 - [x] 必要なら試合入力の Playwright 煙を足す
-- [x] [status.md](status.md) を更新
+- [x] [status.md](../status.md) を更新
 
 ### 4-8 大会サマリー
 
@@ -783,7 +783,7 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 - [x] 対象は 1 試合以上出場。同位は 1, 2, 2, 4（4-1 の関数）
 - [x] その画面の空状態・エラー・バリデーション
 - [x] 使わなくなった mock を削除
-- [x] [status.md](status.md) を更新
+- [x] [status.md](../status.md) を更新
 
 ### 4-9 仕上げ
 
@@ -792,13 +792,13 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 - [x] 横断のローディング、未入力エラーの穴
 - [x] 確認ダイアログのフォーカストラップ・背景スクロール固定（ui-spec）
 - [x] mock が残っていれば削除
-- [x] [status.md](status.md) を Phase 4 完了・次は Phase 5 に更新（ユーザーレビュー後）
+- [x] [status.md](../status.md) を Phase 4 完了・次は Phase 5 に更新（ユーザーレビュー後）
 
 ### e2e 強化
 
 観点は通常画面を一度表示する、各アプリ表に 1 行入る成功経路を通す。権限行列は踏まない。
 
-- [x] ケースの正は [e2e-cases.md](e2e-cases.md)
+- [x] ケースの正は [e2e-cases.md](../e2e-cases.md)
 - [x] Playwright をケース ID と 1 対 1 に差し替える
 - [x] global-setup の既定ルール seed を外す（画面経路が隠れないようにする）
 - [x] 有効な `type="button"` に `onClick` が無いものを lint で落とす
@@ -815,7 +815,7 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 
 ### キックオフ仕分け（2026-08-19）
 
-出典は [4-0 の引き渡し](#phase-5-に送るもの) / [development.md](development.md) / [tech-stack.md](tech-stack.md)。アカウント・方式は本セッションで確定。
+出典は [4-0 の引き渡し](#phase-5-に送るもの) / [development.md](../development.md) / [tech-stack.md](../tech-stack.md)。アカウント・方式は本セッションで確定。
 
 #### 決まっていること（再確認しない）
 
@@ -875,15 +875,15 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 - [x] 公開 GitHub、Google + LINE、メール確認あり、Vercel 既定 URL、確認はユーザー判断、を固定
 - [x] セッション分割（5-0〜5-4）
 - [x] 本ファイルに Phase 5 タスクを記載
-- [x] [development.md](development.md) / [tech-stack.md](tech-stack.md) を更新
-- [x] [status.md](status.md) を Phase 5 着手・次は 5-1 に更新
+- [x] [development.md](../development.md) / [tech-stack.md](../tech-stack.md) を更新
+- [x] [status.md](../status.md) を Phase 5 着手・次は 5-1 に更新
 
 ### 5-1 GitHub
 
 - [x] 公開リポジトリ `rabut001/our-mahjong-history` を作成
 - [x] `main` を push（`git` の設定は変えない）
 - [x] Actions（`db` / `web` / `e2e`）が緑
-- [x] [status.md](status.md) / [tech-stack.md](tech-stack.md) を更新
+- [x] [status.md](../status.md) / [tech-stack.md](../tech-stack.md) を更新
 
 ### 5-2 Supabase Cloud
 
@@ -892,9 +892,9 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 - [x] プロジェクト作成（Tokyo、`our-mahjong-history`、ref `hmkyrdkqqjmomggekxbj`）
 - [x] `supabase link` と migration 適用（`db push`。schema / RLS / functions / auth の 4 本）
 - [x] メール確認を ON（既定メール）
-- [x] Google（標準）と LINE（Custom OAuth2 / Manual、`custom:line`。エンドポイントは [tech-stack.md](tech-stack.md#認証)）
+- [x] Google（標準）と LINE（Custom OAuth2 / Manual、`custom:line`。エンドポイントは [tech-stack.md](../auth.md)）
 - [x] 既存クライアントのリダイレクトに `https://hmkyrdkqqjmomggekxbj.supabase.co/auth/v1/callback`
-- [x] [status.md](status.md) を更新
+- [x] [status.md](../status.md) を更新
 
 Site URL とアプリの `/auth/callback` は 5-3。
 
@@ -904,7 +904,7 @@ Site URL とアプリの `/auth/callback` は 5-3。
 - [x] 環境変数は Production のみ（`NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY`）。Preview には入れない（公開リポジトリのため）
 - [x] デプロイが通ること（https://our-mahjong-history.vercel.app ）
 - [x] Supabase の Site URL を `https://our-mahjong-history.vercel.app` にする。Redirect URLs に `https://our-mahjong-history.vercel.app/auth/callback` を足す
-- [x] [status.md](status.md) / [tech-stack.md](tech-stack.md) を更新
+- [x] [status.md](../status.md) / [tech-stack.md](../tech-stack.md) を更新
 
 OAuth シークレットは Vercel に置かない（Supabase Dashboard）。
 
@@ -913,9 +913,9 @@ OAuth シークレットは Vercel に置かない（Supabase Dashboard）。
 ケース一覧は作らない。新しい機能も足さない。
 
 - [x] ユーザーが本番 URL を動かして OK
-- [x] [status.md](status.md) を Phase 5 完了・次は Phase 6 に更新（ユーザー確認後）
+- [x] [status.md](../status.md) を Phase 5 完了・次は Phase 6 に更新（ユーザー確認後）
 
 ---
 
-Phase 5 まで完了。以降の修正は [changes/](changes/)。本ファイルには追記しない。
+Phase 5 まで完了。以降の修正は [changes/](../changes/)。本ファイルには追記しない。
 

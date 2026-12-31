@@ -10,8 +10,8 @@
 
 | 種類 | ファイル |
 |------|----------|
-| 開発環境 | [development.md のローカル開発環境](../../development.md#ローカル開発環境) |
-| 構成ファイル | [tech-stack.md のローカル開発](../../tech-stack.md#ローカル開発docker) |
+| 開発環境 | [development.md のローカル開発環境](../../environment.md) |
+| 構成ファイル | [tech-stack.md のローカル開発](../../environment.md#ファイル) |
 
 ## 作業文書
 

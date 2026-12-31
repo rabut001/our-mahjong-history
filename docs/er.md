@@ -1,8 +1,6 @@
 # 俺たちの雀歴 — ER 詳細
 
-Phase 1-4 / 1-5。Phase 3 の migration の前提。SQL は書かない。
-
-ドメイン（用語・保存方針・多重度・誰が何をできるか）の正は [overview.md](overview.md)。本ファイルは属性・制約・ER 図と、SELECT / INSERT / UPDATE / DELETE の判定経路。
+DB の仕様の正。属性・制約・ER 図、RLS の判定経路、関数。SQL は書かない。用語・多重度・誰が何をできるかの正は [overview.md](overview.md)。
 
 ---
 
@@ -65,9 +63,9 @@ erDiagram
 |------|--------|----|------|------------|
 | ID | `id` | UUID | ✓ | アプリ側の人の ID。生涯不変。`auth.users.id` とは別 |
 | Auth | `auth_user_id` | UUID | 条件 | ログイン中のみ。UNIQUE。Auth 削除時は NULL（墓石）。出鱈目な値は使わない |
-| 表示名 | `display_name` | 文字列 | ✓ | メンバーが大会に出るときの名前。退会後は「退会済みユーザ」。麻雀グループ別ニックネームは MVP 外。登録時は `handle_new_user` が `user_metadata.display_name` → `full_name` / `name` → メールの `@` より前。どれも無ければ失敗 |
+| 表示名 | `display_name` | 文字列 | ✓ | メンバーが大会に出るときの名前。退会後は「退会済みユーザ」。麻雀グループ別ニックネームは持たない。登録時は `handle_new_user` が `user_metadata.display_name` → `full_name` / `name` → メールの `@` より前。どれも無ければ失敗 |
 | コメント | `comment` | 文字列 | — | 自己紹介。空なら未設定。退会後は空にする |
-| アイコン | `avatar_url` | 文字列 | — | Google / LINE ログイン時に Auth の `user_metadata.avatar_url` または `picture` をコピー。メール登録は空。空なら頭文字を出す。アプリからのアップロードはしない。退会後は空 |
+| アイコン | `avatar_url` | 文字列 | — | Google / LINE ログイン時に Auth の `user_metadata.avatar_url` または `picture` をコピー（provider が `email` 以外のとき）。メール登録は空。アプリからのアップロードはしない。退会後は空 |
 | 退会日時 | `withdrawn_at` | timestamptz | — | 入っていれば墓石。ログイン不可 |
 | 作成日時 | `created_at` | timestamptz | ✓ | |
 | 更新日時 | `updated_at` | timestamptz | ✓ | 表示名・コメントの変更など |
@@ -98,7 +96,7 @@ erDiagram
 | 参加日時 | `joined_at` | timestamptz | ✓ | 作成日時を兼ねる。`created_at` / `updated_at` は持たない |
 
 - UNIQUE (`community_id`, `user_id`)
-- **役割カラムは持たない**（全員同等。Phase 1-5）
+- **役割カラムは持たない**（全員同等）
 - 退会・離脱・除名でこの行は消える。`profiles` は消さない（墓石または利用中のまま）
 
 ## ルール共通属性
@@ -130,7 +128,7 @@ erDiagram
 - UNIQUE (`community_id`, `name`) / UNIQUE (`tournament_id`, `name`)
 - 大会作成時、麻雀グループの既定を **値コピー** して大会ルールを作る。既定が 0 件なら大会ルールも 0 件で始まり、あとから追加できる
 - 試合は大会ルールを 1 つ必須とする。ルール 0 件の大会では試合を作れない
-- 1 件でも試合が紐づいた大会ルールは **修正不可**（Phase 3 の trigger）。未使用の大会ルールと麻雀グループの既定は修正できる
+- 1 件でも試合が紐づいた大会ルールは **修正不可**（trigger）。未使用の大会ルールと麻雀グループの既定は修正できる
 
 ## 麻雀大会 `tournaments`
 
@@ -145,7 +143,7 @@ erDiagram
 | 作成日時 | `created_at` | timestamptz | ✓ | |
 | 更新日時 | `updated_at` | timestamptz | ✓ | |
 
-最終順位・最終ポイントは **列にしない**（都度集計）。写真は MVP 外。
+最終順位・最終ポイントは **列にしない**（都度集計）。
 
 ## 大会参加者 `tournament_participants`
 
@@ -190,7 +188,7 @@ erDiagram
 | 使用ルール | `tournament_rule_id` | UUID | ✓ | FK → `tournament_rules`。**同じ大会の**ルールであること |
 | 試合個別ポイント1〜3のタイトル | `manual_points_1_title` … `manual_points_3_title` | 文字列 | — | この試合だけの手動枠。空ならその枠は未使用 |
 | コメント | `comment` | 文字列 | — | 試合単位。プレイヤーごとではない |
-| 作成日時 | `created_at` | timestamptz | ✓ | 試合一覧の並び。明示的な通し番号は持たない（並べ替え UI は Phase 2 以降で必要なら足す） |
+| 作成日時 | `created_at` | timestamptz | ✓ | 試合一覧の並び。明示的な通し番号は持たない |
 | 更新日時 | `updated_at` | timestamptz | ✓ | |
 
 ## 試合結果 `match_results`
@@ -217,8 +215,8 @@ erDiagram
 - UNIQUE (`match_id`, `seat`)
 - 1 試合の結果件数は、使用ルールの `player_count`（3 または 4）と一致（アプリ制約）
 - 三麻で `north` を使うことは不可（アプリ制約）
-- 点数合計が「持ち点 × 人数」と一致する **DB 制約は持たない**（変則や入力中を許容。画面の警告は Phase 2）
-- 内訳（基本ポイント + ウマ + トビ + 焼き鳥 + その他 + 試合個別）と `points` の関係（レートの掛け方を含む）は計算式とともに Phase 2〜4。ポイント合計のゼロサム制約は持たない
+- 点数合計が「持ち点 × 人数」と一致する **DB 制約は持たない**（変則や入力中を許容。[画面で警告する](ui/match.md#点数合計のずれ)）
+- 内訳（基本ポイント + ウマ + トビ + 焼き鳥 + その他 + 試合個別）と `points` の関係（レートの掛け方を含む）は [calc-cases.md](calc-cases.md)。ポイント合計のゼロサム制約は持たない
 
 ---
 
@@ -257,15 +255,14 @@ erDiagram
 - `community_id` は持たない（麻雀グループとの FK なし。対象は `entity_type` + `entity_id`）
 - 値の差分（変更前/後）は持たない
 - 子の変更は親キーに寄せる。既定ルール・招待・メンバーシップ → 麻雀グループ ID。大会ルール・参加者・修正ポイント → 大会 ID。試合結果 → 試合 ID
-- **書き手は trigger**。対象表の AFTER INSERT / UPDATE / DELETE が `private.trg_append_activity_log` で 1 行足す。アプリ（Server Action）も認証ロールも `activity_logs` へ直 INSERT しない
+- **書き手は trigger**（`private.trg_append_activity_log`）。対象は `profiles` と `activity_logs` を除くすべての業務表。アプリ（Server Action）も認証ロールも `activity_logs` へ直 INSERT しない
 - 操作者はセッションの `auth.uid()` に対応する利用中プロフィール。取れないとき（seed 等）は行を足さない
 - CASCADE や「最後の 1 人」で子がまとめて消えるときは、**起点の 1 操作だけ**残す（`pg_trigger_depth() > 1` では足さない）
 - RLS: アプリロール（`anon` / `authenticated`）は **SELECT / INSERT / UPDATE / DELETE すべて不可**。GRANT も出さない。開発者の確認は service role 等（RLS 外）。trigger はテーブル所有者として書く
-- 対象にしない表: `profiles`（プロフィール編集は監査しない）、`activity_logs` 自身
 - 麻雀グループや対象行を消してもログは残す（CASCADE しない）
 - `updated_at` は持たない（追記のみ）
 
-## 削除方針（Phase 3 の FK 用）
+## 削除方針
 
 基本は **RESTRICT**（参照が残っている間は親を消さない）。例外だけ CASCADE。
 
@@ -283,13 +280,13 @@ erDiagram
 
 ## RLS 方針
 
-Phase 3 の policy SQL の前提。要約は [overview.md の権限モデル](overview.md#権限モデルphase-1-5)。
+要約は [overview.md の権限モデル](overview.md#権限モデル)。
 
 麻雀グループ配下は **`community_memberships` まで辿って**、呼び出し人の **利用中** プロフィール（`withdrawn_at` 空、`auth_user_id` あり）の行があるかで判定する。`user_id` を持たない表も同じ。大会に出ていなくても、所属していれば配下は読める・書ける。
 
 **直接**: ユーザーセッションの Supabase クライアントによる `select` / `insert` / `update` / `delete`。
 
-**関数**: Server Action から `supabase.rpc`（Postgres の SECURITY DEFINER 関数）。独自 REST は使わない。
+**関数**: Server Action から `supabase.rpc`（[RPC](#rpc)）。
 
 「可」は、判定経路を満たせば直接操作してよい、の意味。追加条件があれば同じセルに書く。未ログインはすべて不可。墓石はログインできないので「呼び出し人のメンバーシップ」にはならない。
 
@@ -310,26 +307,52 @@ Phase 3 の policy SQL の前提。要約は [overview.md の権限モデル](ov
 
 `profiles` の SELECT (3) は、所属が切れたあとも対局の名前を出すため。
 
-所属判定は `private.is_community_member(community_id uuid)`（SECURITY DEFINER。`auth.uid()` で利用中プロフィールを取り、メンバーシップを見る）。各表の policy はこのヘルパーに寄せる。PostgreSQL では policy 式が呼び出し人権限で評価されるため、`authenticated` に `EXECUTE` を出す（Advisor 0029 の許可リスト）。`private` は PostgREST の `schemas` に出さないので RPC には出ない。`anon` には `EXECUTE` しない。
+---
 
-操作ログは `private.trg_append_activity_log`（trigger 関数。対象業務表の AFTER INSERT/UPDATE/DELETE）。`anon` / `authenticated` に EXECUTE しない。Advisor 0029 の対象外（trigger）。
+## 関数
 
-関数にまとめる操作（アプリからの RPC。呼び出し人 ID は引数にしない）:
+ユーザーの操作で呼ぶもの（RPC）と、DB の中だけで使うもの（`private`）がある。`search_path` はすべて固定する。公開範囲の検査は [tech-stack.md](tech-stack.md#db-の静的検査)。
 
-| 関数 | 内容 |
-|------|------|
-| `create_community(name, comment?)` | `communities` INSERT + 自分の `community_memberships` INSERT。戻りは麻雀グループ ID |
-| `join_community(code)` | 招待コードを検証し、自分の `community_memberships` INSERT。既所属なら何もしない。戻りは麻雀グループ ID |
-| `leave_community(community_id)` | 自分のメンバーシップを DELETE。最後の 1 人なら麻雀グループごと削除 |
-| `withdraw_account()` | 墓石（匿名化、`auth_user_id` NULL、`withdrawn_at`）。すべての麻雀グループから離脱（最後の 1 人なら麻雀グループ削除）。`auth.users` 削除は Server Action の Auth Admin（関数の外） |
+### RPC
 
-除名は RPC にしない。所属メンバーが `community_memberships` を直接 DELETE する。
+SECURITY DEFINER。Server Action から `supabase.rpc` で呼ぶ。`authenticated` だけが実行できる。呼び出し人のユーザー ID は引数に取らず、`auth.uid()` に対応する利用中プロフィールから決める。
+
+| 関数 | 戻り | 内容 |
+|------|------|------|
+| `create_community(name text, comment text 省略可)` | 麻雀グループ ID | `communities` と、自分の `community_memberships` を INSERT |
+| `join_community(code text)` | 麻雀グループ ID | 招待コードを正規化して照合し、自分の `community_memberships` を INSERT。既に所属していれば何もしない |
+| `leave_community(community_id uuid)` | なし | 自分のメンバーシップを DELETE。最後の 1 人なら麻雀グループごと消える |
+| `withdraw_account()` | なし | [墓石](#プロフィール-profiles)にし、すべての麻雀グループから離脱する（最後の 1 人なら麻雀グループごと消える）。`auth.users` は消さない |
+
+- 作成と参加を関数にするのは、所属で判定する RLS では、まだ所属していない人がメンバーシップを書けないため。`community_id` が分かれば INSERT できる policy も採らない。麻雀グループ ID を推測して、コードなしで参加できてしまう
+- 除名は関数にしない。所属メンバーが `community_memberships` を直接 DELETE する
+- 最後のメンバーシップが消えたら、trigger が麻雀グループごと消す。`leave_community`、`withdraw_account`、直接 DELETE のどれでも孤児を残さない
+
+**退会の流れ**
+
+1. Server Action が、ログイン中の本人として `withdraw_account` を呼ぶ。管理用のキー（service role）が無いときは、呼ばずに退会を始めない
+2. 続けて Auth Admin（service role）で `auth.users` を消す
+
+墓石にする処理は 1 の関数にまとめる。クライアントから複数の表を順に更新しない。
+
+2 に失敗しても、退会は完了として進める（墓石は元に戻せず、本人にできることも無い）。残った `auth.users` は、下の `private.delete_withdrawn_auth_users` か、本人が次にログインしたときの[案内](ui/community.md#トップcommunities)で消える。
+
+### DB の中だけで使う関数
+
+`private` スキーマは PostgREST の `schemas` に出さないので、API からは呼べない。主なものは次のとおり。`delete_withdrawn_auth_users` 以外は SECURITY DEFINER。このほかに、表の制約を守る trigger 関数などがある（`supabase/migrations/`）。
+
+| 関数 | 呼ばれ方 | 内容 |
+|------|----------|------|
+| `private.is_community_member(community_id uuid)` | RLS の policy | 呼び出し人の利用中プロフィールが、その麻雀グループに所属しているか。各表の policy はこれに寄せる。policy の式は呼び出し人の権限で評価されるため、`authenticated` には `EXECUTE` を出す（0029 の許可リスト）。`anon` には出さない |
+| `private.handle_new_user` | `auth.users` の INSERT の trigger | 利用中の `profiles` を 1 行作る |
+| `private.trg_append_activity_log` | 業務表の AFTER INSERT / UPDATE / DELETE の trigger | [操作ログ](#操作ログ-activity_logs)を 1 行足す。`anon` / `authenticated` に `EXECUTE` を出さない |
+| `private.delete_withdrawn_auth_users` | `pg_cron` のジョブ `delete-withdrawn-auth-users`。1 時間ごとに `postgres` として | `profiles.auth_user_id` から指されていない `auth.users` を消す。`anon` / `authenticated` に `EXECUTE` を出さない |
 
 ---
 
-## 扱わないもの（MVP）
+## 扱わないもの
 
-ドメイン側の一覧は [overview.md の MVP スコープ](overview.md#mvp-スコープ)。スキーマに載せないもの:
+ドメイン側の一覧は [overview.md の機能の範囲](overview.md#機能の範囲)。スキーマに載せないもの:
 
 - 局単位の記録、アガリ役・詳細な和了情報
 - 写真のアップロード

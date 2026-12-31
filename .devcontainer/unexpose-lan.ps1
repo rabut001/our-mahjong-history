@@ -1,5 +1,5 @@
 ﻿# expose-lan.ps1 が入れた portproxy とファイアウォール規則を外す。
-# 手順の正: docs/development.md 「同一 LAN のスマホから見る」
+# 手順の正: docs/environment.md 「同一 LAN のスマホから見る」
 # Windows PowerShell を管理者で開き、このファイルを実行する。
 # localhost の転送は触らない。
 

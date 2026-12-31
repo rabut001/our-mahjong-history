@@ -1,6 +1,6 @@
 # AI エージェント向けガイド
 
-**俺たちの雀歴**の開発支援時の入口ドキュメント。AI 向けの共通ルールの正は本ファイルだけ。新規セッションではまず本ファイルを読み、必要に応じてリンク先を参照すること。
+**俺たちの雀歴**の開発支援時の入口ドキュメント。AI 向けの共通ルールの正は本ファイルだけ。新規セッションではまず本ファイルを読み、[作業に関わる文書](#読む文書)だけを参照すること。
 
 ## プロジェクト名称
 
@@ -9,11 +9,11 @@
 | 日本語（UI・ドキュメント） | **俺たちの雀歴** | 画面タイトル、`<title>`、説明文 |
 | 英語（開発用識別子） | **Our Mahjong History** | リポジトリ名、`package.json` の `name`、コード内定数 |
 
-英語名の kebab-case: `our-mahjong-history`。詳細は [docs/tech-stack.md](docs/tech-stack.md#プロジェクト名称) を参照。
+英語名の kebab-case: `our-mahjong-history`。
 
 ## プロジェクト概要（要約）
 
-麻雀仲間の **麻雀グループ** 単位で、**麻雀大会** と **試合（半荘）** の記録を管理する Web アプリ「俺たちの雀歴」。複数ユーザーが所属する麻雀グループのデータを共有する。MVP は対局記録の登録・一覧・編集。
+麻雀仲間の **麻雀グループ** 単位で、**麻雀大会** と **試合（半荘）** の記録を管理する Web アプリ「俺たちの雀歴」。複数ユーザーが所属する麻雀グループのデータを共有する。本番で稼働中で、以降の開発は [docs/changes/](docs/changes/) で 1 件ずつ進める。
 
 ```
 麻雀グループ → 麻雀大会（複数） → 試合 / 半荘（複数）
@@ -28,33 +28,33 @@
 - UI・コード・ドキュメント・説明・提案に「金額」「賭け」「精算」「支払い」「円」などの語を使わない
 - 「レート」はポイント計算の係数であり、円単価・賭け金単価ではない
 
-## 読む順序
+## 読む文書
 
-1. 本ファイル（AGENTS.md）— 全体像と最重要ルール
-2. [docs/status.md](docs/status.md) — **現在のフェーズ・次のアクション**
-3. [docs/overview.md](docs/overview.md) — アプリ要件・ドメインモデル・用語定義
-4. [docs/development.md](docs/development.md) — 開発フェーズの定義・進め方・開発環境
-5. [docs/tech-stack.md](docs/tech-stack.md) — 言語・プラットフォーム・技術選定
+本ファイルと [docs/status.md](docs/status.md)（現在の状態・次のアクション）は必ず読む。ほかは、作業に関わるものだけを読む。
 
-`chat-exports/` は過去の会話の個人保管用。開発の参照には使わない。検索の対象からも外し、書き換えない。
+| 作業 | 読む文書 |
+|------|----------|
+| 変更を始める・終える | [docs/development.md](docs/development.md)（進め方・検証・本番への反映）、[docs/changes/README.md](docs/changes/README.md)（書式と一覧） |
+| 機能や仕様を考える | [docs/overview.md](docs/overview.md)（用語・保存と計算・機能の範囲・権限） |
+| 画面を変える | [docs/ui/README.md](docs/ui/README.md)（共通）と、変える画面のファイル |
+| 画面を足す・消す、画面の流れを変える | 上に加えて [docs/e2e-cases.md](docs/e2e-cases.md)（画面とルートの一覧、E2E のケース） |
+| ポイント計算を変える | [docs/calc-cases.md](docs/calc-cases.md)（式とケース） |
+| DB・RLS・関数を変える | [docs/er.md](docs/er.md)（表・制約・RLS・関数）、[docs/test-cases.md](docs/test-cases.md)（DB テストのケース） |
+| ログイン・登録・OAuth を変える | [docs/auth.md](docs/auth.md)、[docs/ui/auth.md](docs/ui/auth.md) |
+| コードの構成・テスト・CI・デプロイを変える | [docs/tech-stack.md](docs/tech-stack.md) |
+| 開発環境を作る・直す、スマホで確かめる | [docs/environment.md](docs/environment.md) |
 
-## ドキュメント一覧
+次の 2 つは過去の記録で、開発の参照には使わない。検索の対象からも外し、書き換えない。
 
-「更新する」は、その内容が変わったときに同じ作業の中で直すという意味。
+- `docs/archive/`: 当初の開発（Phase 0〜5）の管理文書
+- `chat-exports/`: 過去の会話の個人保管用
 
-| 用途 | ファイル | 更新する |
-|------|----------|----------|
-| **進捗・現在フェーズ** | [docs/status.md](docs/status.md) | フェーズや作業が進んだとき |
-| アプリ概要・ドメイン・MVP 範囲 | [docs/overview.md](docs/overview.md) | ドメインや用語が変わったとき |
-| ER（属性・制約・Mermaid） | [docs/er.md](docs/er.md) | 属性・制約が変わったとき |
-| 開発フェーズの定義・進め方・開発環境 | [docs/development.md](docs/development.md) | 進め方や開発環境が変わったとき |
-| 技術スタック・言語・プラットフォーム | [docs/tech-stack.md](docs/tech-stack.md) | 技術選定が変わったとき |
-| 具体タスク（Phase 0〜5） | [docs/tasks.md](docs/tasks.md) | しない（完了記録。追記しない） |
-| MVP 後の修正・改善 | [docs/changes/](docs/changes/) | 1 変更 = 1 フォルダ（`<NNN-slug>/`） |
-| DB / RLS テストケースの正 | [docs/test-cases.md](docs/test-cases.md) | DB テストケースが変わるとき（実装より前） |
-| ポイント計算ケースの正 | [docs/calc-cases.md](docs/calc-cases.md) | 計算ケースが変わるとき（実装より前） |
-| 画面 E2E テストケースの正 | [docs/e2e-cases.md](docs/e2e-cases.md) | E2E ケースが変わるとき。権限行列の代替にしない |
-| UI 仕様（画面・部品・トークン） | [docs/ui-spec.md](docs/ui-spec.md) | UI が変わったとき |
+## 文書の書き方
+
+- 内容が変わったら、同じ変更の中で文書も直す。`test-cases.md` / `calc-cases.md` / `e2e-cases.md` のケースは、実装より前に直す
+- 1 つの事実は 1 か所にだけ書き、ほかからはリンクする
+- コードを見れば分かることは書かない。書くのは、決めたこと、その理由、採らなかった案
+- 新しい文書を作ったら、上の表に足す
 
 ## スタック
 
@@ -71,19 +71,18 @@
 5. **ドメイン用語**: 「点数」= 半荘終了時の持ち点（素点）、「基本ポイント」= 点数にオカのみを反映したポイント、「ポイント」= ウマ・トビ・レート等を加味した合計（混同しない）
 6. **記録単位**: 局単位は不要。試合（半荘）単位のみ
 7. **セキュリティ**: Supabase RLS を必ず使用。麻雀グループのメンバーのみデータにアクセス可能。検証は本物の Postgres に対する自動テスト（pgTAP。`supabase test db`）。画面やクライアントのモックでは権限を担保しない
-8. **開発スタイル**: 小さく区切って確認しながら進める（1 機能 = 1 セッション推奨）
-9. **スコープ管理**: MVP 外（写真、統計、PC 最適化等。Phase 6）は明示的に依頼されるまで着手しない
+8. **開発スタイル**: 小さく区切って確認しながら進める。1 変更 = 1 フォルダ
+9. **スコープ管理**: 依頼のない機能は足さない。機能の追加は都度検討し、`docs/changes/` で合意してから着手する
 10. **開発実行環境**: ホストで Node / npm を実行しない。コンテナの中で動かす（[コマンドの実行](#コマンドの実行)）
 11. **データアクセス**: 独自 REST は作らない。読み取りは RSC→Supabase、更新は Server Action 内の Supabase 呼び出し
 12. **DB 変更**: migration SQL として管理する
 
 ## 作業指針
 
-- 実装前に [docs/overview.md](docs/overview.md) でドメインを確認する。DB / migration は [docs/er.md](docs/er.md)
 - 麻雀グループの表名・パス・カラムは `community` のまま（`communities` / `community_id`）。英語識別子は変えない
-- フェーズを飛ばさず、[docs/development.md](docs/development.md) の順序に従う
-- Phase 0〜5 のあとの具体タスクは [docs/changes/](docs/changes/)。Phase 6 とは混ぜない
+- 変更は [docs/development.md](docs/development.md#変更の進め方) の手順で進める
 - コミット・push・PR の作成・マージは、ユーザーが明示的に依頼した場合のみ行う
+- PR は、文書も含めて完了の状態にしてから 1 つ出す。完了を記録するためだけの PR は作らない（[手順と例外](docs/development.md#pr-は完了の状態で出す)）
 - `main` へ直接コミット・push しない（GitHub のルールで禁止）。`main` から作業ブランチを切り、PR 経由で入れる
 - PR は CI（`db` / `web` / `e2e`）がすべて通ってからマージする。ドキュメントだけの変更では自動で飛ばされ、合格として扱われる。方法は merge commit
 
@@ -96,7 +95,7 @@ bash scripts/in-container.sh 'cd web && npm run dev'
 bash scripts/in-container.sh 'supabase start'
 ```
 
-`docker compose exec app supabase …` と直接呼ばない（ホスト実パスを渡すラッパーを通らない）。環境の詳細は [docs/development.md](docs/development.md#ローカル開発環境)。
+`docker compose exec app supabase …` と直接呼ばない（ホスト実パスを渡すラッパーを通らない）。環境の詳細は [docs/environment.md](docs/environment.md)。
 
 ## 完了条件
 

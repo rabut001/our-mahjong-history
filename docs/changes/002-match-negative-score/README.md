@@ -10,7 +10,7 @@
 
 | 種類 | ファイル |
 |------|----------|
-| 画面 | [ui-spec.md の試合](../../ui-spec.md#試合) |
+| 画面 | [ui-spec.md の試合](../../ui/match.md) |
 | 計算 | [calc-cases.md](../../calc-cases.md)（Vitest と 1 対 1） |
 
 ## 作業文書

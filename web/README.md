@@ -9,6 +9,6 @@ bash scripts/in-container.sh 'cd web && npm run dev'
 bash scripts/check.sh web
 ```
 
-- 環境の作り方: [docs/development.md](../docs/development.md#ローカル開発環境)
+- 環境の作り方: [docs/environment.md](../docs/environment.md)
 - 構成と層の決まり: [docs/tech-stack.md](../docs/tech-stack.md#ディレクトリ構成)
 - 環境変数: [.env.example](.env.example) を `.env.local` にコピーして埋める

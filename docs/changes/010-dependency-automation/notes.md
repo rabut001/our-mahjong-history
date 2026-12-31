@@ -28,12 +28,12 @@
 | Next.js | 16.5.3 | `web/package.json` | `next` と `eslint-config-next` |
 | React | 19.2.8 | `web/package.json` | `react` と `react-dom` |
 | Node.js | 24 | `.devcontainer/Dockerfile` の `FROM`、`ci.yml` の `node-version` 3 か所、本番の Vercel（値は未確認） | すべて。`@types/node` は `^20` で、実行環境とずれている |
-| Supabase CLI | 2.114.0 | Dockerfile の `ARG`、`ci.yml` 2 か所、`docs/development.md`、`docs/tech-stack.md` 2 か所 | すべて |
+| Supabase CLI | 2.114.0 | Dockerfile の `ARG`、`ci.yml` 2 か所、`docs/environment.md` 2 か所、`docs/auth.md` | すべて |
 | Playwright | 1.62.1 | `web/package-lock.json`、Dockerfile の `ARG` | 両方 |
-| GitHub CLI | 2.97.0 | Dockerfile の `ARG`、`docs/tech-stack.md` | 両方 |
+| GitHub CLI | 2.97.0 | Dockerfile の `ARG`、`docs/environment.md` | 両方 |
 | GitHub Actions | `checkout@v4`、`setup-node@v4`、`supabase/setup-cli@v1` | `ci.yml` | 今の版は Node.js 20 向けで、CI に非推奨の警告が出ている |
 
-文書に版の数字を書いておくと、更新のたびに古くなる。文書からは数字を外し、Dockerfile と `ci.yml` を参照させる方がよい。ただし `docs/tech-stack.md` の LINE の行は「CLI 2.114.0 では `config.toml` に書けない」という制約の記録なので、消さずに、CLI を上げたとき今も当てはまるかを確かめる。
+文書に版の数字を書いておくと、更新のたびに古くなる。文書からは数字を外し、Dockerfile と `ci.yml` を参照させる方がよい。ただし `docs/auth.md` の LINE の行は「CLI 2.114.0 では `config.toml` に書けない」という制約の記録なので、消さずに、CLI を上げたとき今も当てはまるかを確かめる。
 
 ## CI で分からないこと
 
