@@ -1,7 +1,7 @@
 # 手元では scripts/check.sh が同じ内容を実行する。片方を変えたらもう片方も直す。
 # changes job: ドキュメントだけの変更なら下の 3 つを飛ばす（判定は scripts/docs-only.sh）
 # db job: supabase start → lint / advisors / 権限 / auth.uid の静的検査 → test db → PostgREST
-# web job: web/ の lint / tsc / format / vitest（Supabase は起動しない）
+# web job: web/ の lint / tsc / format / vitest と、据え置きの点検のテスト（Supabase は起動しない）
 # e2e job: supabase start → Playwright（docs/e2e-cases.md）
 name: CI
 
@@ -123,6 +123,11 @@ jobs:
 
       - name: Test
         run: npm test
+
+      # dependabot.yml の ignore が、点検できる書き方になっているかも見る
+      - name: Test held updates check
+        working-directory: .
+        run: node --test scripts/held-updates/held-updates.test.mjs
 
   e2e:
     needs: changes
