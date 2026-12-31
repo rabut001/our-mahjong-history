@@ -112,59 +112,20 @@ async function saveMatch(formData: FormData, matchId: string | null) {
   const calculated = calculateMatchPoints(scoreRows, rule);
   const comment = trimToNull(String(formData.get("comment") ?? ""));
 
-  const matchFields = {
+  // 試合と結果は 1 つのトランザクションで保存する。途中で失敗したら元のまま残る。
+  // 省略した引数は NULL で保存される
+  const { data: savedId, error } = await supabase.rpc("save_match", {
+    match_id: matchId ?? undefined,
     tournament_id: tournamentId,
     tournament_rule_id: ruleId,
-    comment,
-    manual_points_1_title: trimToNull(titles[0]),
-    manual_points_2_title: trimToNull(titles[1]),
-    manual_points_3_title: trimToNull(titles[2]),
-  };
-
-  let savedId = matchId;
-  if (matchId) {
-    const { error } = await supabase
-      .from("matches")
-      .update(matchFields)
-      .eq("id", matchId)
-      .eq("tournament_id", tournamentId);
-    if (error) {
-      return {
-        formError: publicErrorMessage(error, "試合を保存できませんでした。"),
-      };
-    }
-    const { error: deleteError } = await supabase
-      .from("match_results")
-      .delete()
-      .eq("match_id", matchId);
-    if (deleteError) {
-      return {
-        formError: publicErrorMessage(
-          deleteError,
-          "試合を保存できませんでした。",
-        ),
-      };
-    }
-  } else {
-    const { data, error } = await supabase
-      .from("matches")
-      .insert(matchFields)
-      .select("id")
-      .maybeSingle();
-    if (error || !data) {
-      return {
-        formError: publicErrorMessage(error, "試合を保存できませんでした。"),
-      };
-    }
-    savedId = data.id;
-  }
-
-  const { error: resultError } = await supabase.from("match_results").insert(
-    calculated.map((row) => {
+    comment: comment ?? undefined,
+    manual_points_1_title: trimToNull(titles[0]) ?? undefined,
+    manual_points_2_title: trimToNull(titles[1]) ?? undefined,
+    manual_points_3_title: trimToNull(titles[2]) ?? undefined,
+    results: calculated.map((row) => {
       const extras = pad5(row.otherPoints);
       const manuals = pad3(row.manualPoints);
       return {
-        match_id: savedId as string,
         tournament_participant_id: row.participantId,
         seat: row.seat,
         score: row.score,
@@ -184,13 +145,10 @@ async function saveMatch(formData: FormData, matchId: string | null) {
         rank: row.rank,
       };
     }),
-  );
-  if (resultError) {
+  });
+  if (error) {
     return {
-      formError: publicErrorMessage(
-        resultError,
-        "試合を保存できませんでした。",
-      ),
+      formError: publicErrorMessage(error, "試合を保存できませんでした。"),
     };
   }
 

@@ -20,7 +20,7 @@
 - 独自の REST / Route Handler による CRUD API は作らない。データ API は Supabase（PostgREST + RLS）
 - **読み取り**: React Server Components から Supabase クライアント
 - **更新**: Server Action 内で Supabase クライアントを呼ぶ（薄いラッパー）
-- RLS だけでは循環する更新（麻雀グループの作成・参加、退会など）は、同じ経路で `supabase.rpc`（[Postgres 関数](er.md#関数)）を呼ぶ
+- RLS だけでは循環する更新（麻雀グループの作成・参加、退会など）と、途中で失敗すると記録が欠ける更新（試合の保存）は、同じ経路で `supabase.rpc`（[Postgres 関数](er.md#関数)）を呼ぶ
 - 認証セッションは `@supabase/ssr`（cookie）
 - 利用者の Auth の削除だけは Supabase Auth Admin（Server Action から service role）
 
