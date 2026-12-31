@@ -2,7 +2,7 @@
 
 現在の状態と次のアクションの正。セッション開始時に確認し、作業が進んだら更新する。変更の一覧と状態は [changes/README.md](changes/README.md)。
 
-**最終更新**: 2026-12-31
+**最終更新**: 2027-01-01
 
 ---
 
@@ -12,21 +12,16 @@
 |------|------|
 | アプリ | 本番で稼働中（[our-mahjong-history.vercel.app](https://our-mahjong-history.vercel.app)）。当初の開発は完了。今ある機能は [overview.md](overview.md#機能の範囲) |
 | 本番 DB | migration の反映は手動。反映の状況は `supabase migration list --remote` で見る（[手順](development.md#本番への-migration-の反映)） |
+| 検証用の環境 | PR を `staging` に写して、DB とログインをマージ前に確かめる（[手順](development.md#検証用の環境で確かめる)） |
 | 作業中 | [022](changes/022-held-updates-check/) 据え置き中の版の点検。実装は終わり、[マージ後の確認](changes/022-held-updates-check/tasks.md#マージ後の確認)が残っている |
-| 次のアクション | [023](changes/023-staging-environment/)。並行して、022 のマージ後の確認。届いた更新 PR は[手順](development.md#依存の更新-pr)に沿って見る |
+| 次のアクション | セキュリティ監査の再開か 024 を[ユーザーが選ぶ](#ユーザーの確認待ち)。並行して、022 のマージ後の確認。届いた更新 PR は[手順](development.md#依存の更新-pr)に沿って見る |
 
 ## 予定
 
-この順で進める。
+順番は決めていない。
 
-1. [023](changes/023-staging-environment/): 検証用の環境。できたら、[マージ後に確かめる例外](development.md#pr-は完了の状態で出す)をなくす
-2. [024](changes/024-auto-merge-and-claude-fix/): 自動マージと Claude Code による修正。[010](changes/010-dependency-automation/) の様子を見て、始めるかを決める
-
-順番を決めていないもの:
-
-- [028](changes/028-node-26/): Node.js を 26 に上げる。急がない。推奨は 023 の後
-
-[セキュリティ監査の再開](#セキュリティ監査の再開)は 023 の後。024 とどちらを先にするかは、[ユーザーが決める](#ユーザーの確認待ち)。
+- [セキュリティ監査の再開](#セキュリティ監査の再開)と [024](changes/024-auto-merge-and-claude-fix/)（自動マージと Claude Code による修正）。どちらを先にするかは、[ユーザーが決める](#ユーザーの確認待ち)。024 は、[010](changes/010-dependency-automation/) の様子を見て、始めるかを決める
+- [028](changes/028-node-26/): Node.js を 26 に上げる。急がない
 
 ### 据え置き中の版
 
@@ -43,7 +38,7 @@
 
 ## ユーザーの確認待ち
 
-- 023 の後に、セキュリティ監査の再開と 024 のどちらを先にするか。推奨は監査の再開
+- セキュリティ監査の再開と 024 のどちらを先にするか。推奨は監査の再開
 
 ## ブロッカー
 

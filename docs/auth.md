@@ -4,13 +4,13 @@
 
 Supabase Auth を使う。
 
-- 方式: メール + OAuth（Google / LINE。メールを正。OAuth はローカル必須にしない。本番は両方有効）
+- 方式: メール + OAuth（Google / LINE。メールを正。OAuth はローカル必須にしない。本番と検証用は両方有効）
 - ほぼ全ページで認証必須（未認証はログインへリダイレクト）
 - 登録すると、DB の trigger が `profiles` を 1 行作る。表示名とアイコンの決まり方は [er.md](er.md#プロフィール-profiles)。メール登録は `signUp` の `options.data.display_name` で表示名を渡す
 
 ## OAuth
 
-ローカルでは有効化しない。クレデンシャルはコミットしない。本番は Supabase Cloud の Dashboard（Google は標準プロバイダ、LINE は Custom **OAuth2**（Manual）。Auto-discovery / OIDC は使わない。LINE の Web 用 ID トークンは HS256 で、Custom OIDC の ES256 検証に落ちる）。既存の Google / LINE クライアントのリダイレクト先は `https://hmkyrdkqqjmomggekxbj.supabase.co/auth/v1/callback`。
+ローカルでは有効化しない。クレデンシャルはコミットしない。本番は Supabase Cloud の Dashboard（Google は標準プロバイダ、LINE は Custom **OAuth2**（Manual）。Auto-discovery / OIDC は使わない。LINE の Web 用 ID トークンは HS256 で、Custom OIDC の ES256 検証に落ちる）。Google / LINE のクライアントは、本番と検証用で別のものを使う。リダイレクト先は、それぞれのプロジェクトの `https://<ref>.supabase.co/auth/v1/callback`（ref は [tech-stack.md](tech-stack.md#デプロイ)）。検証用は、Google Cloud のプロジェクトごと分け、公開ステータスは「テスト中」。LINE は本番と同じプロバイダーの別のチャネルで、「開発中」のまま公開しない（公開すると戻せない）。
 
 | 項目 | Google | LINE |
 |------|--------|------|
@@ -39,7 +39,7 @@ LINE の Custom OAuth2（Manual endpoints。本番 Dashboard。Auto-discovery �
 
 パスワード再設定は `resetPasswordForEmail`。`redirectTo` は `/auth/callback?next=/reset-password`（許可リストは既存の callback）。メールのリンクは `code` のことも、ハッシュでトークンが付くこともある。callback がセッションを付けてから `/reset-password` で `updateUser({ password })`。変更後と、再設定画面の戻るはログアウトしてからログインへ。
 
-メール確認: ローカルは `config.toml` の `enable_confirmations = false`。本番の Dashboard では確認あり（Supabase の既定メール。自前の SMTP は使わない）。
+メール確認: ローカルは `config.toml` の `enable_confirmations = false`。本番と検証用は確認あり。メールは自前の SMTP で送る（Supabase の標準のメールは、チームのアドレスにしか届かず、1 時間に 2 通まで）。検証用も本番と同じサーバーとアカウントで、差出人の名前だけ変える。
 
 ## リダイレクト
 
@@ -47,4 +47,23 @@ LINE の Custom OAuth2（Manual endpoints。本番 Dashboard。Auto-discovery �
 
 - コールバックパス: `/auth/callback`
 - ローカル: `http://127.0.0.1:3000/auth/callback`、`http://localhost:3000/auth/callback`（再設定は `?next=/reset-password` を付ける）
-- 本番: [https://our-mahjong-history.vercel.app/auth/callback](https://our-mahjong-history.vercel.app/auth/callback) を Dashboard の Site URL / Redirect URLs に足す。再設定も同じ callback（クエリ付きが弾かれるときだけ足す）
+- 本番: Dashboard で、`https://our-mahjong-history.vercel.app` を Site URL に、`/auth/callback` を付けたものを Redirect URLs に入れてある。再設定も同じ callback（クエリ付きが弾かれるときだけ足す）
+- 検証用: 本番と同じ形で、`https://our-mahjong-history-git-staging-rabut001s-projects.vercel.app` を入れてある。`staging` ブランチの固定の URL
+
+## 本番と検証用の設定を揃える
+
+片方の認証の設定を変えたら、もう片方も合わせる。`supabase config diff --remote=<ref>` で、Cloud の設定と `config.toml` の違いを読み取りだけで出せる。両方の結果を比べる。シークレットの値は出ないが、SMTP のアドレスは出るので、結果をリポジトリに置かない。
+
+違ってよいもの: Site URL、Redirect URLs、SMTP の差出人の名前、Google / LINE のクライアント ID とシークレット。
+
+それ以外は同じにする。特に見るもの（本番の値。2026-12-31）:
+
+| 項目 | 本番の値 |
+|------|----------|
+| メールでの登録 / メールの確認 | 有効 / 有効 |
+| パスワードの長さ・文字の種類 | `config.toml` と同じ（6 文字以上、指定なし） |
+| メールの再送の間隔 / 確認コードの桁数 | 60 秒 / 8 桁 |
+| 匿名ログイン、手動でのアカウントの連携 | 無効 |
+| Google | 有効。メールアドレスなしは不可 |
+
+Custom Providers（LINE）と、Google の「メールアドレスなし」などの一部の項目は、このコマンドでは比べられない。Dashboard を見比べる。LINE の値は[上の表](#oauth)。

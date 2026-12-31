@@ -22,6 +22,8 @@
 
 ## Vercel の環境変数
 
+（2027-01-01 追記）[023](../023-staging-environment/) で前提が変わった。検証用の値を、Preview の `staging` ブランチだけに入れている。更新 PR では、これまでどおり Preview を作らない。今の設定は [tech-stack.md](../../tech-stack.md#環境変数)。
+
 Supabase の 3 つの変数は **Production だけ**に入れる（[tech-stack.md](../../tech-stack.md#環境変数)）。2026-12-31 にユーザーが Dashboard で登録し直した。
 
 - Preview に入れない。入れると、マージ前の更新 PR のビルド中に、新しいパッケージから値を読める。そのためプレビューは Supabase につながらない
