@@ -144,11 +144,11 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 
 ローカル: `web/.env.local`（git 管理外）。本番: Vercel の Production。検証用: Vercel の Preview のうち `staging` ブランチだけ。ほかの Preview には入れない。本番の値を Preview に入れない。変えたら、再デプロイするまで効かない。
 
-検証用の鍵は新しい形式（publishable / secret）、本番は古い形式（anon / service_role）。古い形式は 2027 年の初めに廃止の予定（[文書](https://supabase.com/docs/guides/api/api-keys)）。変数の名前はどちらも同じ。
+鍵は、本番も検証用も新しい形式（publishable / secret）を使う。変数の名前は古い形式（anon / service_role）のころのまま。古い形式は 2027 年の初めに廃止の予定（[文書](https://supabase.com/docs/guides/api/api-keys)）。
 
 | 変数 | 置き場 | 用途 |
 |------|--------|------|
 | `NEXT_PUBLIC_SUPABASE_URL` | `web/.env.local` / Vercel | プロジェクト URL（ローカルは `http://127.0.0.1:25321`） |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | 同上 | 公開 anon キー |
-| `SUPABASE_SERVICE_ROLE_KEY` | 同上（サーバー専用。クライアントに出さない） | 退会時の Auth Admin。ローカルは `supabase status` の service_role |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | 同上 | 公開してよいキー。Vercel には publishable キー、ローカルは `supabase status` の anon キー |
+| `SUPABASE_SERVICE_ROLE_KEY` | 同上（サーバー専用。クライアントに出さない） | 退会時の Auth Admin。Vercel には secret キー、ローカルは `supabase status` の service_role |
 | Google client secret / LINE シークレット | **Supabase Dashboard**（Vercel には置かない） | OAuth。本番と検証用で別のもの。リポジトリに置かない |

@@ -54,7 +54,7 @@ LINE の Custom OAuth2（Manual endpoints。本番 Dashboard。Auto-discovery �
 
 片方の認証の設定を変えたら、もう片方も合わせる。`supabase config diff --remote=<ref>` で、Cloud の設定と `config.toml` の違いを読み取りだけで出せる。両方の結果を比べる。シークレットの値は出ないが、SMTP のアドレスは出るので、結果をリポジトリに置かない。
 
-違ってよいもの: Site URL、Redirect URLs、SMTP の差出人の名前、Google / LINE のクライアント ID とシークレット、API の鍵の形式。
+違ってよいもの: Site URL、Redirect URLs、SMTP の差出人の名前、Google / LINE のクライアント ID とシークレット。
 
 それ以外は同じにする。特に見るもの（本番の値。2026-12-31）:
 
