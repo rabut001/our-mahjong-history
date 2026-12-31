@@ -19,6 +19,6 @@
 
 ## 4 完了
 
-- [ ] PR。CI の合格後にマージ
-- [ ] 本番に migration を反映する（[手順](../../development.md#本番への-migration-の反映)）
-- [ ] この変更の状態を「完了」にする
+- [x] PR。CI の合格後にマージ
+- [x] 本番に migration を反映する（[手順](../../development.md#本番への-migration-の反映)）
+- [x] この変更の状態を「完了」にする

@@ -30,4 +30,4 @@ Phase 0〜5 の記録は [tasks.md](../tasks.md)。以降の修正・改善は�
 | 011 | [011-withdraw-auth-delete](011-withdraw-auth-delete/) | 完了 | 退会時に Auth の削除が失敗しても分からない |
 | 012 | [012-form-action-transition](012-form-action-transition/) | 完了 | ルール・試合・ポイント補正の送信中にボタンが無効にならない |
 | 013 | [013-skip-docs-only-ci](013-skip-docs-only-ci/) | 完了 | ドキュメントだけの変更で CI とデプロイを省く。プレビューを止める |
-| 014 | [014-keep-played-participants](014-keep-played-participants/) | 作業中 | 試合に出た人を大会から外すと試合結果が消える。外せないようにする |
+| 014 | [014-keep-played-participants](014-keep-played-participants/) | 完了 | 試合に出た人を大会から外すと試合結果が消える。外せないようにする |
