@@ -111,6 +111,8 @@ LINE:
 
 `web/vercel.json` の `ignoreCommand` は、`git clone --depth=10` を模した一時的なリポジトリで試した。別の PR への強制 push ではビルドする。`web/` に差分が無い commit を足したときはビルドせず、前の Preview が残る。アプリの中身は同じなので困らない。
 
+環境変数を入れた後の Redeploy は、同じ commit なので差分が無いと判断され、中止（Canceled）になった。最後に成功した commit と同じときは、必ずビルドするように直した。同じ commit で動くのは Redeploy のときだけ。本番でも、環境変数を変えた後の Redeploy が中止されなくなる。
+
 CLI と、作った検証用のプロジェクト:
 
 - リンクは本番のまま、`--remote=<ref>` だけで検証用につながる。リンクの無いフォルダからでもつながる。DB のパスワードも要らない

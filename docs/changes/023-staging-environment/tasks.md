@@ -33,9 +33,9 @@
 ## 3 Vercel の Preview
 
 - [ ] Preview の `staging` ブランチだけに、検証用の値を 3 つ入れる（ユーザー）。Production の値は変えない
-- [ ] 保護が Standard Protection になっていることを見る（ユーザー）
+- [x] 保護が効いていることを見る。ログインしていないと、Vercel のログインへ移る
 - [x] `web/vercel.json` で `staging` のデプロイを許す
-- [ ] `staging` に写す（ユーザーの了承を得てから）
+- [x] `staging` に写す（ユーザーの了承を得てから）
 
 ## 4 確認
 

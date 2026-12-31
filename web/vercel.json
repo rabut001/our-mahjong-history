@@ -8,5 +8,5 @@
       "staging": true
     }
   },
-  "ignoreCommand": "git diff --quiet \"$VERCEL_GIT_PREVIOUS_SHA\" HEAD -- . || exit 1"
+  "ignoreCommand": "[ \"$(git rev-parse HEAD)\" != \"$VERCEL_GIT_PREVIOUS_SHA\" ] && git diff --quiet \"$VERCEL_GIT_PREVIOUS_SHA\" HEAD -- . || exit 1"
 }
