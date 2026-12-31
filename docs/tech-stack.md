@@ -128,7 +128,7 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 
 | 変数 | 置き場 | 用途 |
 |------|--------|------|
-| `NEXT_PUBLIC_SUPABASE_URL` | `web/.env.local` / Vercel | プロジェクト URL（ローカルは `http://127.0.0.1:54321`） |
+| `NEXT_PUBLIC_SUPABASE_URL` | `web/.env.local` / Vercel | プロジェクト URL（ローカルは `http://127.0.0.1:25321`） |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | 同上 | 公開 anon キー |
 | `SUPABASE_SERVICE_ROLE_KEY` | 同上（サーバー専用。クライアントに出さない） | 退会時の Auth Admin。ローカルは `supabase status` の service_role |
 | Google client secret / LINE シークレット | **Supabase Dashboard**（Vercel には置かない） | 本番 OAuth。リポジトリに置かない |

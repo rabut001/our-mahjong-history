@@ -28,11 +28,13 @@ Dev Container は `.devcontainer/docker-compose.yml` を参照する（[ci-cd-st
 
 | 項目 | 値 |
 |------|-----|
-| Studio | http://127.0.0.1:54323 |
-| API | http://127.0.0.1:54321 |
-| DB | postgresql://postgres:postgres@127.0.0.1:54322/postgres |
+| Studio | http://127.0.0.1:25323 |
+| API | http://127.0.0.1:25321 |
+| DB | postgresql://postgres:postgres@127.0.0.1:25322/postgres |
 | CLI | 2.114.0（Dockerfile と CI でピン留め） |
 | 未使用サービス | Storage / Realtime / Vector / Edge Runtime は切ってある |
+
+ポートは 32768 より小さい番号にする。それ以上は Linux が外向きの通信に自動で割り当てる範囲で、先に使われると `supabase start` が失敗する（[025](changes/025-supabase-ports/)）。
 
 `web/.env.local`（git 管理外）は URL、anon キー、退会用の service role。変数の一覧は [tech-stack.md](tech-stack.md#環境変数)。
 

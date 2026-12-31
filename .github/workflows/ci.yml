@@ -53,13 +53,16 @@ jobs:
         with:
           node-version: "24"
 
-      # supabase が使うポート（config.toml）は、Linux が外向きの通信に自動で割り当てる範囲に入っている。
-      # イメージの取得などに先に使われると supabase start が失敗するので、割り当てから外す。
-      - name: Reserve Supabase ports
-        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
-
       - name: Start Supabase
         run: supabase start
+
+      # ポートの取り合いなどで起動に失敗したとき、原因が分かるように残す（docs/changes/025-supabase-ports/）
+      - name: Show port usage
+        if: failure()
+        run: |
+          sysctl net.ipv4.ip_local_port_range
+          sudo ss -tanp 'sport >= :25320 and sport <= :25329'
+          docker ps -a
 
       - name: Lint database functions
         run: supabase db lint --local --schema public --fail-on warning
@@ -136,15 +139,18 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
 
-      # supabase が使うポート（config.toml）は、Linux が外向きの通信に自動で割り当てる範囲に入っている。
-      # イメージの取得などに先に使われると supabase start が失敗するので、割り当てから外す。
-      - name: Reserve Supabase ports
-        working-directory: .
-        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
-
       - name: Start Supabase
         working-directory: .
         run: supabase start
+
+      # ポートの取り合いなどで起動に失敗したとき、原因が分かるように残す（docs/changes/025-supabase-ports/）
+      - name: Show port usage
+        if: failure()
+        working-directory: .
+        run: |
+          sysctl net.ipv4.ip_local_port_range
+          sudo ss -tanp 'sport >= :25320 and sport <= :25329'
+          docker ps -a
 
       - name: Write web env
         working-directory: .
