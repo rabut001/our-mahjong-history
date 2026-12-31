@@ -36,7 +36,7 @@
 | Supabase CLI 3 系 | コマンドの指定方法が変わり、本番への反映の手順も直す | [021](../021-supabase-cli-v3/) |
 | `@types/node` のメジャー | 実行環境の Node.js に合わせる | Node.js のメジャーを上げるとき |
 
-TypeScript 6.0 と ESLint 10 は据え置かない。どちらも[試して動いた](notes.md#eslint-10-と-typescript-60-を試した結果)。ESLint 10 は、対応範囲に含めていないプラグインが 2 つあり、入れると警告が出る。
+TypeScript 6.0 と ESLint 10 は据え置かない。どちらも[試して動いた](notes.md#eslint-10-と-typescript-60-を試した結果)。ESLint 10 は、対応範囲に含めていないプラグインが 3 つあり、入れると警告が出る。
 
 ## 採らなかった案
 
