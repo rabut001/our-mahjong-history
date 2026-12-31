@@ -288,6 +288,17 @@ CI と同じ内容を手元で実行する。ホストからでもコンテナ�
 
 中身を変えるときは `.github/workflows/ci.yml` と揃える。e2e だけは起動方法が違う（CI はビルド済み、手元は開発サーバ）。
 
+### 本番への migration の反映
+
+PR のマージでは反映されない。migration を含む PR をマージしたら、ユーザーの依頼を受けて次を行う。
+
+1. `supabase migration list --linked` で未反映の一覧を見る。ログインが切れていたら、ユーザーが `supabase login --no-browser` を実行する
+2. `supabase db push --linked --dry-run` で、反映される対象が想定どおりかを確かめる
+3. 既存のデータを消す・変える migration は、対象の行を先に SQL Editor で確かめる
+4. `supabase db push --linked` で反映し、もう一度 1 を実行して漏れがないことを確かめる
+
+アプリはマージで先にデプロイされる。反映前の DB で壊れる変更は、先に migration だけを反映できるように PR を分ける。
+
 ### 同一 LAN のスマホから見る
 
 WSL2 は NAT のため、PC の `localhost:3000` だけでは同一 Wi-Fi のスマホに届かない。公開は一時的にし、確認が終わったら戻す。
