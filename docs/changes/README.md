@@ -35,7 +35,7 @@
 | 016 | [016-atomic-match-save](016-atomic-match-save/) | 完了 | 試合の保存に失敗すると結果が消える。1 つのトランザクションで保存する |
 | 017 | [017-atomic-tournament-writes](017-atomic-tournament-writes/) | 完了 | 大会の削除とポイントの補正に失敗すると、中途半端な状態が残る。1 つのトランザクションにする |
 | 018 | [018-disable-agent-upgrade](018-disable-agent-upgrade/) | 完了 | 開発サーバを起動するたびに `web/AGENTS.md` が作られる |
-| 019 | [019-fix-npm-vulnerabilities](019-fix-npm-vulnerabilities/) | 未着手 | 今ある npm の脆弱性を直す |
+| 019 | [019-fix-npm-vulnerabilities](019-fix-npm-vulnerabilities/) | 完了 | 今ある npm の脆弱性を直す |
 | 020 | [020-single-version-source](020-single-version-source/) | 未着手 | Node.js、Supabase CLI、Playwright の版の指定を 1 か所に集める |
 | 021 | [021-supabase-cli-v3](021-supabase-cli-v3/) | 未着手 | Supabase CLI を 3 系に上げる |
 | 022 | [022-held-updates-check](022-held-updates-check/) | 未着手 | 据え置き中の版（TypeScript 7 など）を週 1 回点検し、忘れないようにする |
