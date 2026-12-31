@@ -58,6 +58,7 @@ CI と同じ内容を手元で実行する。ホストからでもコンテナ�
 | 開発コンテナを作り直せるか（CI は Dockerfile をビルドしない） | Playwright か Node.js の版が変わる |
 | Google / LINE のログイン、パスワード再設定メール、退会（E2E の対象外） | `@supabase/*` か `next` が上がる。マージ後に本番で見る |
 | サーバー側の描画エラー（ブラウザで描画し直すと合格する） | `next` か `react` が上がる。開発サーバのログを見る |
+| 本番に対する Supabase CLI のコマンド（CI はローカルの DB だけ） | Supabase CLI のメジャーが上がる。変更点を読み、[反映の手順](#本番への-migration-の反映)の 1・2・5 を実行する（本番は変わらない） |
 | ほかの更新 PR と一緒に入れたときに動くか | 続けて 2 件以上入れる。下の手順で防ぐ |
 
 ### 入れる
@@ -99,10 +100,12 @@ PR を閉じるだけにしない。理由が残らず、メジャーを閉じ�
 
 PR のマージでは反映されない。migration を含む PR をマージしたら、ユーザーの依頼を受けて次を行う。
 
-1. `supabase migration list --linked` で未反映の一覧を見る。ログインが切れていたら、ユーザーが `supabase login --no-browser` を実行する
-2. `supabase db push --linked --dry-run` で、反映される対象が想定どおりかを確かめる
+接続先を省くとローカルの DB が相手になり、エラーにもならない。本番に対して実行するときは `--remote` を最後に付け、出力の `Target:` が本番（`production`）になっていることを毎回見る。
+
+1. `supabase migration list --remote` で未反映の一覧を見る。ログインが切れていたら、ユーザーが `supabase login --no-browser` を実行する
+2. `supabase db push --dry-run --remote` で、反映される対象が想定どおりかを確かめる
 3. 既存のデータを消す・変える migration は、対象の行を先に SQL Editor で確かめる
-4. `supabase db push --linked` で反映し、もう一度 1 を実行して漏れがないことを確かめる
-5. `bash supabase/ci/check-grants.sh --linked` で、本番の権限が[許可の一覧](tech-stack.md#db-の静的検査)と一致することを確かめる。CI と同じ検査で、読み取りだけ。違いが出たら、そこで止めてユーザーに報告する。本番を直接直さず、原因を調べて migration で直す
+4. `supabase db push --remote` で反映し、もう一度 1 を実行して漏れがないことを確かめる。確認を求められ、既定の答えは「いいえ」。AI は確認に答えられないので `--yes` を付ける。付けてよいのは、ユーザーが 2 の結果で対象を見たうえで、反映を依頼した後だけ
+5. `bash supabase/ci/check-grants.sh --remote` で、本番の権限が[許可の一覧](tech-stack.md#db-の静的検査)と一致することを確かめる。CI と同じ検査で、読み取りだけ。違いが出たら、そこで止めてユーザーに報告する。本番を直接直さず、原因を調べて migration で直す
 
 アプリはマージで先にデプロイされる。反映前の DB で壊れる変更は、先に migration だけを反映できるように PR を分ける。

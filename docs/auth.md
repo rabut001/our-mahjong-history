@@ -16,7 +16,7 @@ Supabase Auth を使う。
 |------|--------|------|
 | 種別 | 標準プロバイダ | 標準に無い。Custom **OAuth2**（Manual） |
 | クライアント | `signInWithOAuth({ provider: 'google' })` | `signInWithOAuth({ provider: 'custom:line' })`。iPhone の自動ログイン失敗を避けるため、認可 URL に `disable_ios_auto_login=true` を付ける（Google には付けない） |
-| 設定場所 | `config.toml` の `[auth.external.google]`（`enabled = false`）。本番 Dashboard | 本番 Dashboard の Custom Providers。identifier は `custom:line`。種別は OAuth2 / Manual。CLI 2.114.0 の `config.toml` には書けない |
+| 設定場所 | `config.toml` の `[auth.external.google]`（`enabled = false`）。本番 Dashboard | 本番 Dashboard の Custom Providers。identifier は `custom:line`。種別は OAuth2 / Manual。`config.toml` には書けない（`[auth.third_party.custom]` は、ほかの発行元のトークンを受け入れる設定で、別のもの） |
 | シークレット | `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`（本番）。`client_id` は Google のクライアント ID | LINE チャネル ID / チャネルシークレット（Dashboard。リポジトリに置かない） |
 | メールなし | 不可（既定） | あり得る。Dashboard で email optional。表示名は `name` 必須。scopes は `openid profile`（空だと LINE が `INVALID_SCOPE`） |
 

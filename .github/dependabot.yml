@@ -76,11 +76,6 @@ updates:
       - dependency-name: typescript
         versions:
           - ">=6.1"
-      # 理由: 3 系はコマンドの指定方法が変わり、本番への反映の手順も直す必要がある
-      # 解除: docs/changes/021-supabase-cli-v3/ で 3 系に上げるとき
-      - dependency-name: supabase
-        update-types:
-          - version-update:semver-major
       # 理由: 実行環境の Node.js（package.json の engines.node）に合わせる
       # 解除: しない。Node.js のメジャーを上げるときに、手で一緒に上げる
       - dependency-name: "@types/node"
