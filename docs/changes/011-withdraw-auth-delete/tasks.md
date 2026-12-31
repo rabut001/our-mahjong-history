@@ -35,9 +35,9 @@
 
 ## 4 完了
 
-- [ ] この変更の状態を「完了」にし、[status.md](../../status.md) の「次のアクション」を次の作業へ
-- [ ] PR。CI（`db` / `web` / `e2e`）の合格後にマージ
-- [ ] 本番に migration を反映する（`db push`。ユーザーの依頼後）。**反映の前に**、消える対象を Supabase の SQL Editor で確かめる。退会した覚えのない人が出たら反映しない（2026-12-31 にユーザーが確認。0 件）
+- [x] この変更の状態を「完了」にし、[status.md](../../status.md) の「次のアクション」を次の作業へ
+- [x] PR。CI（`db` / `web` / `e2e`）の合格後にマージ
+- [x] 本番に migration を反映する（`db push`。ユーザーの依頼後）。**反映の前に**、消える対象を Supabase の SQL Editor で確かめる。退会した覚えのない人が出たら反映しない（2026-12-31 にユーザーが確認。0 件）。反映漏れだった [004](../004-tournament-remove-participant/) の `20260821010000_participant_match_results_cascade.sql` も一緒に反映した
 
 ```sql
 select u.id, u.created_at, u.last_sign_in_at
