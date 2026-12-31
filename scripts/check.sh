@@ -54,7 +54,7 @@ check_db() {
   require_node_modules
   require_supabase
   step "db: lint"
-  supabase_cli db lint --local --schema public --fail-on warning
+  supabase_cli db lint --schema public --fail-on warning
   step "db: security advisors"
   bash supabase/ci/run-security-advisors.sh
   step "db: 権限"

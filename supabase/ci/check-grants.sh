@@ -1,12 +1,19 @@
 #!/usr/bin/env bash
 # public / private の権限が、check-grants.sql の許可の一覧と一致するか。
 #   bash supabase/ci/check-grants.sh            ローカルの DB
-#   bash supabase/ci/check-grants.sh --linked   本番の DB（読み取りだけ）
+#   bash supabase/ci/check-grants.sh --remote   本番の DB（読み取りだけ）
 set -euo pipefail
 
-target="${1:---local}"
-case "$target" in
-  --local | --linked) ;;
+# 接続先を省くとローカルになる
+case "${1:-}" in
+  "")
+    label=local
+    target=()
+    ;;
+  --remote)
+    label=remote
+    target=(--remote)
+    ;;
   *)
     sed -n '3,4s/^# *//p' "$0" >&2
     exit 2
@@ -18,9 +25,10 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 source "$root/supabase/ci/supabase-cli.sh"
 
 # --agent no: AI から実行したときも、同じ形の JSON にする
-rows="$(supabase_cli db query "$target" --agent no --output json --file "$root/supabase/ci/check-grants.sql")"
+# --read-only: 読み取り専用で実行する。付けないと、本番では確認を求められて失敗する
+rows="$(supabase_cli db query --read-only --agent no --output json --file "$root/supabase/ci/check-grants.sql" "${target[@]}")"
 
-ROWS="$rows" TARGET="${target#--}" node --input-type=module - <<'EOF'
+ROWS="$rows" TARGET="$label" node --input-type=module - <<'EOF'
 const { ROWS, TARGET } = process.env;
 const rows = JSON.parse(ROWS);
 if (rows.length === 1 && rows[0].result === "OK") {

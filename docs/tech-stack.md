@@ -28,7 +28,7 @@
 
 - スキーマの変更は、必ず `supabase/migrations/` の SQL で行う。Dashboard から直接変えない
 - 表・シーケンス・関数を足す・消すときと、権限を変えるときは、`supabase/ci/check-grants.sql` の一覧も直す（[権限の付け方](er.md#権限の付け方)）
-- 変えたら型を作り直す: `supabase gen types typescript --local > web/src/lib/supabase/database.types.ts`
+- 変えたら型を作り直す: `supabase gen types typescript | web/node_modules/.bin/prettier --parser typescript --no-semi > web/src/lib/supabase/database.types.ts`。CLI は整形せずに出力するので、差分を読めるように整形する
 
 ---
 
@@ -117,7 +117,7 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 
 スクリプトは `supabase/ci/`。
 
-- `check-grants.sh` は、一覧に無い権限があっても、一覧にある権限が無くても落とす。`--linked` を付けると、同じ検査を本番に対して行う（[反映の手順](development.md#本番への-migration-の反映)）
+- `check-grants.sh` は、一覧に無い権限があっても、一覧にある権限が無くても落とす。`--remote` を付けると、同じ検査を本番に対して行う（[反映の手順](development.md#本番への-migration-の反映)）
 - 権限の一覧に `anon` と `PUBLIC` の表・関数の行を足さない。未ログインはすべて不可
 - 一覧で `EXECUTE (DEFINER)` を `authenticated` に付けるのは、意図して公開する関数だけ
 - `auth.uid()` の検査は、新しい関数も自動で対象になる。例外は `allowlist.json` の `authUidExclude` に書く

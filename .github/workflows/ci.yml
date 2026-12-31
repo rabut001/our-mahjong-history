@@ -70,7 +70,7 @@ jobs:
           docker ps -a
 
       - name: Lint database functions
-        run: supabase db lint --local --schema public --fail-on warning
+        run: supabase db lint --schema public --fail-on warning
 
       - name: Security advisors
         run: bash supabase/ci/run-security-advisors.sh

@@ -11,7 +11,7 @@ tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
 
 set +e
-supabase_cli db advisors --local --type security --level warn --fail-on none --output-format json >"$tmp" 2>"$tmp.err"
+supabase_cli db advisors --type security --level warn --fail-on none --output-format json >"$tmp" 2>"$tmp.err"
 status=$?
 set -e
 if [[ "$status" -ne 0 ]]; then
