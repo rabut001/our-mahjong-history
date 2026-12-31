@@ -38,7 +38,7 @@
 our-mahjong-history/            # リポジトリ名（Our Mahjong History）
 ├── AGENTS.md                 # AI 向け共通ルールの正
 ├── docs/
-├── scripts/                  # in-container.sh / check.sh / docs-only.sh
+├── scripts/                  # in-container.sh / check.sh / docs-only.sh / staging-db.sh
 │   └── held-updates/         # 据え置き中の版の点検
 ├── chat-exports/             # 会話の個人保管用。開発の参照には使わない
 ├── .agents/skills/           # AI 共通のスキル
@@ -123,7 +123,7 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 
 スクリプトは `supabase/ci/`。
 
-- `check-grants.sh` は、一覧に無い権限があっても、一覧にある権限が無くても落とす。`--remote` を付けると、同じ検査を本番に対して行う（[反映の手順](development.md#本番への-migration-の反映)）
+- `check-grants.sh` は、一覧に無い権限があっても、一覧にある権限が無くても落とす。`--remote` を付けると、同じ検査を本番に対して行う（[反映の手順](development.md#本番への-migration-の反映)）。`--remote=<ref>` なら、ほかのプロジェクトに対して行う
 - 権限の一覧に `anon` と `PUBLIC` の表・関数の行を足さない。未ログインはすべて不可
 - 一覧で `EXECUTE (DEFINER)` を `authenticated` に付けるのは、意図して公開する関数だけ
 - `auth.uid()` の検査は、新しい関数も自動で対象になる。例外は `allowlist.json` の `authUidExclude` に書く
@@ -134,18 +134,21 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 
 | サービス | 役割 |
 |----------|------|
-| Vercel | Next.js アプリのホスティング（本番。コンテナ化しない）。[our-mahjong-history.vercel.app](https://our-mahjong-history.vercel.app)。デプロイは `main` だけで、プレビューは作らない。`web/` に変更がなければビルドしない（`web/vercel.json`）。Root Directory は `web`。独自ドメインは使わない |
+| Vercel | Next.js アプリのホスティング（本番。コンテナ化しない）。[our-mahjong-history.vercel.app](https://our-mahjong-history.vercel.app)。デプロイするのは `main`（本番）と `staging`（[検証用の Preview](development.md#検証用の環境で確かめる)）だけ。`web/` に変更がなければビルドしない。同じ commit の Redeploy では必ずビルドする（`web/vercel.json`）。Preview は Vercel Authentication（Standard Protection）で保護し、自分だけが開ける。Root Directory は `web`。独自ドメインは使わない |
 | Supabase Cloud | 本番の DB・Auth・RLS。Tokyo の `our-mahjong-history`（`hmkyrdkqqjmomggekxbj`）。メール確認あり。Google / LINE |
+| Supabase Cloud（検証用） | 検証用の DB・Auth。Tokyo の `our-mahjong-history-staging`（`jnpboozrkhzhyxbhrbfi`）。本番のデータと鍵は置かない。Postgres の細かい版は本番と違う |
 | GitHub | ソースコード管理。公開リポジトリ [rabut001/our-mahjong-history](https://github.com/rabut001/our-mahjong-history) |
 | Docker | ローカル開発のみ |
 
 ## 環境変数
 
-ローカル: `web/.env.local`（git 管理外）。本番: Vercel の Production のみ（Preview には入れない）。
+ローカル: `web/.env.local`（git 管理外）。本番: Vercel の Production。検証用: Vercel の Preview のうち `staging` ブランチだけ。ほかの Preview には入れない。本番の値を Preview に入れない。変えたら、再デプロイするまで効かない。
+
+検証用の鍵は新しい形式（publishable / secret）、本番は古い形式（anon / service_role）。古い形式は 2027 年の初めに廃止の予定（[文書](https://supabase.com/docs/guides/api/api-keys)）。変数の名前はどちらも同じ。
 
 | 変数 | 置き場 | 用途 |
 |------|--------|------|
 | `NEXT_PUBLIC_SUPABASE_URL` | `web/.env.local` / Vercel | プロジェクト URL（ローカルは `http://127.0.0.1:25321`） |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | 同上 | 公開 anon キー |
 | `SUPABASE_SERVICE_ROLE_KEY` | 同上（サーバー専用。クライアントに出さない） | 退会時の Auth Admin。ローカルは `supabase status` の service_role |
-| Google client secret / LINE シークレット | **Supabase Dashboard**（Vercel には置かない） | 本番 OAuth。リポジトリに置かない |
+| Google client secret / LINE シークレット | **Supabase Dashboard**（Vercel には置かない） | OAuth。本番と検証用で別のもの。リポジトリに置かない |

@@ -9,7 +9,7 @@
 - [x] [021](../021-supabase-cli-v3/) が `main` に入っている
 - [x] 制約を公式文書で確かめる（[結果](kickoff.md#確認した制約)）
 - [x] A〜G の結論を書く
-- [x] [進め方の中で決めたこと](kickoff.md#進め方の中で決めたこと)と[確かめる内容](kickoff.md#確かめる内容)をユーザーに見せる
+- [x] [進め方の中で決めたこと](kickoff.md#進め方の中で決めたこと)と[確かめる内容](../../development.md#検証用の環境で確かめる)をユーザーに見せる
 
 ## 1 検証用の Supabase
 
@@ -20,35 +20,35 @@
 - [x] `check-grants.sh` で、本番以外のプロジェクトを指定できるようにする
 - [x] migration を反映し、権限が一覧と一致することを確かめる
 - [x] 作り直しを実際に行い、残るものが無いことを確かめる
-- [x] [DB の変更の流れ](kickoff.md#db-の変更を確かめる流れ)を、試しの migration で 1 回通す。列の追加が成功することと、データがあると失敗する migration（既定値の無い `NOT NULL` の列など）が見つかること。試しの migration はコミットに残さない
+- [x] [DB の変更の流れ](../../development.md#db-の変更を確かめる流れ)を、試しの migration で 1 回通す。列の追加が成功することと、データがあると失敗する migration（既定値の無い `NOT NULL` の列など）が見つかること。試しの migration はコミットに残さない
 
 ## 2 ログイン
 
-- [ ] Google: 検証用のプロジェクトとクライアントを作り、Supabase に入れる（ユーザー）
-- [ ] LINE: 検証用のチャネルを作り、Supabase に入れる（ユーザー）
-- [ ] SMTP を入れる（ユーザー）。本番と同じサーバーとアカウント
-- [ ] Site URL と Redirect URLs を入れる（ユーザー）
-- [ ] 本番と違ってはいけない項目を見比べる（[一覧](kickoff.md#本番と検証用の設定)）
+- [x] Google: 検証用のプロジェクトとクライアントを作り、Supabase に入れる（ユーザー）
+- [x] LINE: 検証用のチャネルを作り、Supabase に入れる（ユーザー）
+- [x] SMTP を入れる（ユーザー）。本番と同じサーバーとアカウント
+- [x] Site URL と Redirect URLs を入れる（ユーザー）
+- [x] 本番と違ってはいけない項目を見比べる（[一覧](../../auth.md#本番と検証用の設定を揃える)）
 
 ## 3 Vercel の Preview
 
-- [ ] Preview の `staging` ブランチだけに、検証用の値を 3 つ入れる（ユーザー）。Production の値は変えない
+- [x] Preview の `staging` ブランチだけに、検証用の値を 3 つ入れる（ユーザー）。Production の値は変えない
 - [x] 保護が効いていることを見る。ログインしていないと、Vercel のログインへ移る
 - [x] `web/vercel.json` で `staging` のデプロイを許す
 - [x] `staging` に写す（ユーザーの了承を得てから）
 
 ## 4 確認
 
-- [ ] Preview の接続先が検証用で、本番の DB には何も書かれない
-- [ ] メール・Google・LINE のログイン、パスワード再設定、退会、主な画面
-- [ ] 保護をかけたまま、ログインとメールのリンクから戻れる。ログインしていない人には開けない
-- [ ] スマホの実機で開ける
-- [ ] `staging` 以外のブランチでは、Preview が作られない
+- [x] Preview の接続先が検証用で、本番の DB には何も書かれない
+- [x] メール・Google・LINE のログイン、パスワード再設定、退会、主な画面
+- [x] 保護をかけたまま、ログインとメールのリンクから戻れる。ログインしていない人には開けない
+- [x] スマホの実機で開ける
+- [ ] `staging` 以外のブランチでは、Preview が作られない（PR のブランチを push したときに見る）
 
 ## 5 文書と完了
 
-- [ ] development.md: 検証の手順、DB の変更を確かめる流れ、検証用と本番への migration の反映、作り直し方、「PR は完了の状態で出す」の例外の見直し
-- [ ] tech-stack.md（デプロイ、環境変数）、auth.md（戻り先、本番の SMTP の記述）
-- [ ] [010 の notes](../010-dependency-automation/notes.md#vercel-の環境変数) の、Preview に環境変数を入れない前提が変わったこと
-- [ ] 確認: `bash scripts/check.sh web` と `db`、文書のリンク
-- [ ] この変更の状態を「完了」にし、status.md を進める
+- [x] development.md: 検証の手順、DB の変更を確かめる流れ、検証用と本番への migration の反映、作り直し方、「PR は完了の状態で出す」の例外の見直し
+- [x] tech-stack.md（デプロイ、環境変数）、auth.md（戻り先、本番の SMTP の記述）
+- [x] [010 の notes](../010-dependency-automation/notes.md#vercel-の環境変数) の、Preview に環境変数を入れない前提が変わったこと
+- [x] 確認: `bash scripts/check.sh web` と `db`、文書のリンク
+- [x] この変更の状態を「完了」にし、status.md を進める
