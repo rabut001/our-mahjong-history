@@ -175,40 +175,10 @@ export async function deleteTournamentAction(
   }
 
   const { supabase } = await requireActiveProfile();
-  const { error: matchError } = await supabase
-    .from("matches")
-    .delete()
-    .eq("tournament_id", tournamentId);
-  if (matchError) {
-    return {
-      formError: publicErrorMessage(matchError, "大会を削除できませんでした。"),
-    };
-  }
-  const { error: participantError } = await supabase
-    .from("tournament_participants")
-    .delete()
-    .eq("tournament_id", tournamentId);
-  if (participantError) {
-    return {
-      formError: publicErrorMessage(
-        participantError,
-        "大会を削除できませんでした。",
-      ),
-    };
-  }
-  const { error: ruleError } = await supabase
-    .from("tournament_rules")
-    .delete()
-    .eq("tournament_id", tournamentId);
-  if (ruleError) {
-    return {
-      formError: publicErrorMessage(ruleError, "大会を削除できませんでした。"),
-    };
-  }
-  const { error } = await supabase
-    .from("tournaments")
-    .delete()
-    .eq("id", tournamentId);
+  // 大会と配下は 1 つのトランザクションで消す。途中で失敗したら元のまま残る
+  const { error } = await supabase.rpc("delete_tournament", {
+    tournament_id: tournamentId,
+  });
   if (error) {
     return {
       formError: publicErrorMessage(error, "大会を削除できませんでした。"),

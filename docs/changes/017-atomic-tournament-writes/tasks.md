@@ -6,22 +6,21 @@
 
 - [x] 画面の操作で再現し、失敗する条件を [README](README.md#原因) に書く
 - [x] 直す範囲と直し方を決める
-- [x] test-cases.md / er.md
-- [ ] tech-stack.md（アプリの PR）
+- [x] test-cases.md / er.md / tech-stack.md
 
 ## 2 実装
 
 - [x] migration `20261231040000_delete_tournament_and_save_point_adjustments.sql`、pgTAP、PostgREST の通し
 - [x] 生成型
-- [ ] `deleteTournamentAction` と `saveAdjustmentsAction` を `supabase.rpc` に変える（アプリの PR）
+- [x] `deleteTournamentAction` と `saveAdjustmentsAction` を `supabase.rpc` に変える
 
 ## 3 確認
 
 - [x] 直す前のアプリが、関数を足した DB で動く（DB だけを先に反映した状態）
-- [ ] 画面（375px）: 大会の削除とポイントの補正が今までどおりできる
-- [ ] 画面: 再現した 3 つの条件で、中途半端な状態が残らない
-- [ ] `bash scripts/check.sh` の `web`、`db`、`e2e`（アプリの変更を含めて）
+- [x] 画面（375px）: 大会の削除とポイントの補正が今までどおりできる
+- [x] 画面: 再現した 3 つの条件で、中途半端な状態が残らない
+- [x] `bash scripts/check.sh` の `web`、`db`、`e2e`
 
 ## 4 完了
 
-- [ ] この変更の状態を「完了」にする
+- [x] この変更の状態を「完了」にする

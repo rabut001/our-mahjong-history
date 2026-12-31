@@ -27,66 +27,36 @@ export async function saveAdjustmentsAction(
     return { formError: "入力を読み取れませんでした。" };
   }
 
-  const paddedTitles = [
-    trimToNull(titles[0] ?? ""),
-    trimToNull(titles[1] ?? ""),
-    trimToNull(titles[2] ?? ""),
-    trimToNull(titles[3] ?? ""),
-    trimToNull(titles[4] ?? ""),
-  ];
+  const adjustments = Object.entries(amountsByParticipant)
+    .filter(([participantId]) => isUuid(participantId))
+    .map(([participantId, amounts]) => ({
+      tournament_participant_id: participantId,
+      adjustment_points_1: Number(amounts[0] ?? 0) || 0,
+      adjustment_points_2: Number(amounts[1] ?? 0) || 0,
+      adjustment_points_3: Number(amounts[2] ?? 0) || 0,
+      adjustment_points_4: Number(amounts[3] ?? 0) || 0,
+      adjustment_points_5: Number(amounts[4] ?? 0) || 0,
+    }));
 
   const { supabase } = await requireActiveProfile();
-  const { error: tournamentError } = await supabase
-    .from("tournaments")
-    .update({
-      adjustment_points_1_title: paddedTitles[0],
-      adjustment_points_2_title: paddedTitles[1],
-      adjustment_points_3_title: paddedTitles[2],
-      adjustment_points_4_title: paddedTitles[3],
-      adjustment_points_5_title: paddedTitles[4],
-    })
-    .eq("id", tournamentId);
-  if (tournamentError) {
+  // タイトルと全員の値は 1 つのトランザクションで保存する。途中で失敗したら元のまま残る。
+  // 省略した引数は NULL で保存される
+  const { error } = await supabase.rpc("save_point_adjustments", {
+    tournament_id: tournamentId,
+    adjustment_points_1_title: trimToNull(titles[0] ?? "") ?? undefined,
+    adjustment_points_2_title: trimToNull(titles[1] ?? "") ?? undefined,
+    adjustment_points_3_title: trimToNull(titles[2] ?? "") ?? undefined,
+    adjustment_points_4_title: trimToNull(titles[3] ?? "") ?? undefined,
+    adjustment_points_5_title: trimToNull(titles[4] ?? "") ?? undefined,
+    adjustments,
+  });
+  if (error) {
     return {
       formError: publicErrorMessage(
-        tournamentError,
+        error,
         "ポイントの補正を保存できませんでした。",
       ),
     };
-  }
-
-  for (const [participantId, amounts] of Object.entries(amountsByParticipant)) {
-    if (!isUuid(participantId)) {
-      continue;
-    }
-    const values = [
-      Number(amounts[0] ?? 0) || 0,
-      Number(amounts[1] ?? 0) || 0,
-      Number(amounts[2] ?? 0) || 0,
-      Number(amounts[3] ?? 0) || 0,
-      Number(amounts[4] ?? 0) || 0,
-    ];
-    const { error } = await supabase
-      .from("tournament_point_adjustments")
-      .upsert(
-        {
-          tournament_participant_id: participantId,
-          adjustment_points_1: values[0],
-          adjustment_points_2: values[1],
-          adjustment_points_3: values[2],
-          adjustment_points_4: values[3],
-          adjustment_points_5: values[4],
-        },
-        { onConflict: "tournament_participant_id" },
-      );
-    if (error) {
-      return {
-        formError: publicErrorMessage(
-          error,
-          "ポイントの補正を保存できませんでした。",
-        ),
-      };
-    }
   }
 
   revalidatePath(`/tournaments/${tournamentId}`);
