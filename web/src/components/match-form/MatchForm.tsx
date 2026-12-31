@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  startTransition,
   useActionState,
   useCallback,
   useRef,
@@ -244,7 +245,9 @@ export function MatchForm({
         })),
       ),
     );
-    formAction(formData);
+    startTransition(() => {
+      formAction(formData);
+    });
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
