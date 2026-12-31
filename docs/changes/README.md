@@ -39,7 +39,7 @@
 | 020 | [020-single-version-source](020-single-version-source/) | 完了 | Node.js、Supabase CLI、Playwright の版の指定を 1 か所に集める |
 | 021 | [021-supabase-cli-v3](021-supabase-cli-v3/) | 完了 | Supabase CLI を 3 系に上げる |
 | 022 | [022-held-updates-check](022-held-updates-check/) | 作業中 | 据え置き中の版（TypeScript 7 など）を週 1 回点検し、忘れないようにする |
-| 023 | [023-staging-environment](023-staging-environment/) | 未着手 | 検証用の環境。Vercel の Preview を Supabase の検証用プロジェクトにつなぐ |
+| 023 | [023-staging-environment](023-staging-environment/) | 作業中 | 検証用の環境。Vercel の Preview を Supabase の検証用プロジェクトにつなぐ |
 | 024 | [024-auto-merge-and-claude-fix](024-auto-merge-and-claude-fix/) | 未着手 | 更新 PR の自動マージと、CI が失敗したときの Claude Code による修正 |
 | 025 | [025-supabase-ports](025-supabase-ports/) | 完了 | Supabase のポートが先に使われて CI が失敗するのを防ぐ |
 | 026 | [026-revoke-anon-execute](026-revoke-anon-execute/) | 完了 | 未ログインの `anon` が、所属と退会の関数を EXECUTE できないようにする |

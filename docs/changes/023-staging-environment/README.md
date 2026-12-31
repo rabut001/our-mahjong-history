@@ -1,15 +1,20 @@
 # 023 検証用の環境
 
-状態: **未着手**（方針だけ合意。論点は着手時に決める）
+状態: **作業中**
 
 ## 目的
 
 PR を検証用の環境に出し、DB と認証を含めて動作を確かめてから `main` へマージできるようにする。
 
-今は、Google / LINE のログイン、パスワード再設定のメール、退会を、マージ前に確かめる場所が無い。これができたら、[マージ後に確かめる例外](../../development.md#pr-は完了の状態で出す)をなくす。
+主な使いみちは 2 つ。1 つ目が中心。
+
+1. **DB の変更**: 列の追加などの migration を、本番と同じ状態のデータが入った DB に反映し、データが残ることと、アプリが動くことを確かめる。CI は空の DB に最初から反映するだけなので、データがあると失敗する migration は見つからない
+2. **認証**: Google / LINE のログイン、パスワード再設定のメール、退会。今はマージ前に確かめる場所が無い
+
+これができたら、[マージ後に確かめる例外](../../development.md#pr-は完了の状態で出す)をなくす。
 
 ```
-PR → Vercel の Preview ─→ Supabase の検証用プロジェクト
+PR → staging ブランチ → Vercel の Preview ─→ Supabase の検証用プロジェクト
 main → Vercel の Production ─→ Supabase の本番プロジェクト
 ```
 
@@ -17,7 +22,7 @@ main → Vercel の Production ─→ Supabase の本番プロジェクト
 
 ## 作業文書
 
-- [kickoff.md](kickoff.md) — 決まっていること、決めること
+- [kickoff.md](kickoff.md) — 結論と理由、確かめる内容、制約
 - [tasks.md](tasks.md)
 
 ## やらないこと

@@ -2,6 +2,7 @@
 # public / private の権限が、check-grants.sql の許可の一覧と一致するか。
 #   bash supabase/ci/check-grants.sh            ローカルの DB
 #   bash supabase/ci/check-grants.sh --remote   本番の DB（読み取りだけ）
+#   bash supabase/ci/check-grants.sh --remote=<ref>   ほかのプロジェクト（読み取りだけ。検証用は scripts/staging-db.sh から呼ぶ）
 set -euo pipefail
 
 # 接続先を省くとローカルになる
@@ -14,8 +15,12 @@ case "${1:-}" in
     label=remote
     target=(--remote)
     ;;
+  --remote=?*)
+    label="${1#--remote=}"
+    target=("$1")
+    ;;
   *)
-    sed -n '3,4s/^# *//p' "$0" >&2
+    sed -n '3,5s/^# *//p' "$0" >&2
     exit 2
     ;;
 esac

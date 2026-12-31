@@ -12,8 +12,8 @@
 |------|------|
 | アプリ | 本番で稼働中（[our-mahjong-history.vercel.app](https://our-mahjong-history.vercel.app)）。当初の開発は完了。今ある機能は [overview.md](overview.md#機能の範囲) |
 | 本番 DB | migration の反映は手動。反映の状況は `supabase migration list --remote` で見る（[手順](development.md#本番への-migration-の反映)） |
-| 作業中 | [022](changes/022-held-updates-check/) 据え置き中の版の点検。実装は終わり、[マージ後の確認](changes/022-held-updates-check/tasks.md#マージ後の確認)が残っている |
-| 次のアクション | [023](changes/023-staging-environment/)。並行して、022 のマージ後の確認。届いた更新 PR は[手順](development.md#依存の更新-pr)に沿って見る |
+| 作業中 | [023](changes/023-staging-environment/) 検証用の環境（[タスク](changes/023-staging-environment/tasks.md)）。[022](changes/022-held-updates-check/) 据え置き中の版の点検。実装は終わり、[マージ後の確認](changes/022-held-updates-check/tasks.md#マージ後の確認)が残っている |
+| 次のアクション | 023 の Vercel とログインの設定（ユーザー）。並行して、022 のマージ後の確認。届いた更新 PR は[手順](development.md#依存の更新-pr)に沿って見る |
 
 ## 予定
 
