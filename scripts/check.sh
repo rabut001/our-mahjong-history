@@ -34,7 +34,8 @@ require_supabase() {
 }
 
 require_node_modules() {
-  if [[ ! -d web/node_modules ]]; then
+  # npm は入れ終わると .package-lock.json を書く。無いか lockfile より古ければ入れ直す
+  if [[ web/package-lock.json -nt web/node_modules/.package-lock.json ]]; then
     step "npm ci"
     (cd web && npm ci)
   fi
@@ -50,6 +51,7 @@ check_web() {
 }
 
 check_db() {
+  require_node_modules
   require_supabase
   step "db: lint"
   supabase_cli db lint --local --schema public --fail-on warning
@@ -64,8 +66,8 @@ check_db() {
 }
 
 check_e2e() {
-  require_supabase
   require_node_modules
+  require_supabase
   step "e2e: Playwright"
   (cd web && npx playwright install chromium && npm run --silent test:e2e)
 }

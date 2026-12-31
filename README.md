@@ -21,9 +21,10 @@
 ホストに Node.js は置きません。コマンドは開発コンテナの中で動かします。
 
 ```bash
+bash scripts/in-container.sh 'cd web && npm ci'   # supabase CLI もここで入る
 bash scripts/in-container.sh 'supabase start'
 cp web/.env.example web/.env.local   # supabase status の URL / anon キー / service_role を入れる
-bash scripts/in-container.sh 'cd web && npm ci && npm run dev'
+bash scripts/in-container.sh 'cd web && npm run dev'
 ```
 
 http://localhost:3000

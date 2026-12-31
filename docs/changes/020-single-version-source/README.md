@@ -1,6 +1,6 @@
 # 020 版の指定を 1 か所に集める
 
-状態: **未着手**
+状態: **完了**
 
 ## 目的
 
@@ -23,6 +23,7 @@
 - **版そのものは変えない。** 置き場所の変更と、更新の不具合を混ぜないため
 - `@types/node` は `^20` で、実行環境の Node.js 24 とずれている。ここで 24 に合わせる
 - `scripts/check.sh` は `web/node_modules` があれば入れ直さない。lockfile を更新した後も古い版で検証してしまうので、lockfile が変わっていたら入れ直す
+- Dev Container の作成時の `npm install` は `npm ci` にする。lockfile を書き換えず、CI と同じものが入る
 - `docs/auth.md` の LINE の行は「CLI 2.114.0 では `config.toml` に書けない」という制約の記録なので、残す。[021](../021-supabase-cli-v3/) で、今も当てはまるかを確かめる
 
 ## 確かめたこと
@@ -32,6 +33,15 @@
 - 今の開発コンテナで起動し、`--workdir` を付けて動いているローカル Supabase の状態を読めた
 - インストール時に実行されるスクリプトは無い。実行ファイルは OS ごとのパッケージとして lockfile に載る
 - 展開後の大きさは 161 MB。`web/` に置くので、CI の `web` job と Vercel のビルドでも入る
+
+実装の後に、使っている開発コンテナとは別の名前で作って確かめた。
+
+- `docker compose` と、Dev Container の CLI（`@devcontainers/cli up`）の両方で作れる。Cursor / VS Code の画面からの Rebuild は試していない
+- コンテナの中の Node.js、Supabase CLI、Playwright の版は変更前と同じ。`gh` は無い
+
+## 手元で必要な作業
+
+今ある開発コンテナは、作り直すまで前のイメージのまま動く。作り直すと、コンテナのホームにあるもの（`supabase login` と `gh` のログイン、Cursor の会話履歴など）は消えるので、要るものを先に退避する。手順は [environment.md](../../environment.md#開発コンテナ)。
 
 ## 採らなかった案
 

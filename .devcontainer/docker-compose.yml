@@ -5,6 +5,9 @@ services:
     build:
       context: ..
       dockerfile: .devcontainer/Dockerfile
+      args:
+        # .devcontainer/init-env.sh が web/package.json の engines.node から .env に書く
+        NODE_VERSION: ${NODE_VERSION:?NODE_VERSION is required. Run bash .devcontainer/init-env.sh on the host}
       # supabase の alias はイメージの /etc/profile.d/omh-supabase.sh
     # root で動かすと、ホスト側に root 所有のファイルができて git や編集ができなくなる
     user: node

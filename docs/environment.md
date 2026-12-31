@@ -16,13 +16,25 @@ Dev Container は `.devcontainer/docker-compose.yml` を参照する（[ci-cd-st
 
 コンテナの作業ディレクトリは `/workspace`（リポジトリルートを bind mount）。Next.js は `/workspace/web`。ホットリロード用に polling を有効化する。`node_modules` 用の名前付き volume は作らない。コンテナユーザーは `node`（UID 1000）。root で動かすとホスト側に root 所有のファイルができ、コンテナの外から git や編集ができなくなる。apt は使えないため、OS パッケージは Dockerfile に足す。
 
-`docker.sock` をマウントし、コンテナからホスト Docker を操作する（個人のローカル開発用）。`supabase start` はホスト Docker 上で公式スタックを起動する。CLI の bind はホスト実パスと一致させる（`alias supabase=...` が `.devcontainer/supabase-workdir.sh` を呼び、本体 `/usr/local/bin/supabase --workdir "$LOCAL_WORKSPACE_FOLDER"` を実行する）。`docker.sock` はホストの docker グループの番号（`DOCKER_GID`）をコンテナに渡して使う。
+`docker.sock` をマウントし、コンテナからホスト Docker を操作する（個人のローカル開発用）。`supabase start` はホスト Docker 上で公式スタックを起動する。CLI の bind はホスト実パスと一致させる（`alias supabase=...` が `.devcontainer/supabase-workdir.sh` を呼び、`web/node_modules` の CLI を `--workdir "$LOCAL_WORKSPACE_FOLDER"` 付きで実行する）。`npm ci` の前は使えない。`docker.sock` はホストの docker グループの番号（`DOCKER_GID`）をコンテナに渡して使う。
 
-`.devcontainer/.env`（git 管理外）は `.devcontainer/init-env.sh` がホストで書く（`LOCAL_WORKSPACE_FOLDER` と `DOCKER_GID`）。Dev Container は起動時に自動で実行する。`scripts/in-container.sh` も、無ければ実行する。`docker compose` を直接使うときは手で実行する。
+`.devcontainer/.env`（git 管理外）は `.devcontainer/init-env.sh` がホストで書く（`LOCAL_WORKSPACE_FOLDER`、`DOCKER_GID`、`NODE_VERSION`）。Dev Container は起動時に自動で実行する。`scripts/in-container.sh` も、足りない値があれば実行する。`docker compose` を直接使うときは手で実行する。
 
-`.devcontainer/` を変えたあとは、Dev Container なら Rebuild、それ以外は `docker compose -f .devcontainer/docker-compose.yml up -d --build` で作り直す。`web/node_modules` は Dev Container の作成時に入る。それ以外は `bash scripts/in-container.sh 'cd web && npm ci'`（`scripts/check.sh` は無ければ自動で入れる）。
+`.devcontainer/` を変えたあとは、Dev Container なら Rebuild、それ以外は `bash .devcontainer/init-env.sh && docker compose -f .devcontainer/docker-compose.yml up -d --build` で作り直す。コンテナのホームにあるもの（`supabase login` の状態など）は消える。`web/node_modules` は Dev Container の作成時に入る。それ以外は `bash scripts/in-container.sh 'cd web && npm ci'`（`scripts/check.sh` は、無いときと lockfile が変わったときに自動で入れる）。
 
 `NODE_ENV` はコンテナに設定しない。`next dev` / `next build` が自分で決める（`development` に固定すると `npm run build` が失敗する）。
+
+## 版の指定
+
+版の数字は、次のファイルにだけ書く。ほかの場所と文書には書かない（[020](changes/020-single-version-source/)）。
+
+| 対象 | 正 | 読む側 |
+|------|----|--------|
+| Node.js | `web/package.json` の `engines.node`。`<メジャー>.x` の形で書く（`init-env.sh` が読めるのはこの形だけ） | CI の `setup-node`、Vercel（プロジェクトの設定より優先される）、開発コンテナ（`init-env.sh` が `.devcontainer/.env` に書き、build の引数で渡す） |
+| Supabase CLI | `web/package.json` の `devDependencies`。範囲ではなく 1 つの版に固定する | CI も開発コンテナも、`npm ci` で入った `web/node_modules/.bin/supabase` を使う |
+| Playwright | `web/package-lock.json` | 開発コンテナの build（OS ライブラリを入れるとき） |
+
+Node.js のメジャーを上げるときは、`@types/node` も合わせる。Node.js か Playwright の版を変えたら、開発コンテナを作り直す。GitHub CLI はコンテナに入れない。ホストの `gh` を使う。
 
 ## ローカル Supabase
 
@@ -31,7 +43,6 @@ Dev Container は `.devcontainer/docker-compose.yml` を参照する（[ci-cd-st
 | Studio | http://127.0.0.1:25323 |
 | API | http://127.0.0.1:25321 |
 | DB | postgresql://postgres:postgres@127.0.0.1:25322/postgres |
-| CLI | 2.114.0（Dockerfile と CI でピン留め） |
 | 未使用サービス | Storage / Realtime / Vector / Edge Runtime は切ってある |
 
 ポートは 32768 より小さい番号にする。それ以上は Linux が外向きの通信に自動で割り当てる範囲で、先に使われると `supabase start` が失敗する（[025](changes/025-supabase-ports/)）。
@@ -42,9 +53,9 @@ Dev Container は `.devcontainer/docker-compose.yml` を参照する（[ci-cd-st
 
 | ファイル | 役割 |
 |----------|------|
-| `.devcontainer/Dockerfile` | Node 24 開発イメージ。git / Docker CLI / supabase CLI **2.114.0** / GitHub CLI **2.97.0** / Playwright（chromium）の OS ライブラリ。ユーザーは `node` |
+| `.devcontainer/Dockerfile` | Node.js の開発イメージ。git / Docker CLI / Playwright（chromium）の OS ライブラリ。ユーザーは `node` |
 | `.devcontainer/docker-compose.yml` | Dev Container とホスト CLI で共有。`docker.sock`、`network_mode: host` |
-| `.devcontainer/init-env.sh` | ホストで `.devcontainer/.env` を書く（`LOCAL_WORKSPACE_FOLDER` / `DOCKER_GID`） |
+| `.devcontainer/init-env.sh` | ホストで `.devcontainer/.env` を書く（`LOCAL_WORKSPACE_FOLDER` / `DOCKER_GID` / `NODE_VERSION`） |
 | `.devcontainer/devcontainer.json` | Dev Container 用（Cursor / VS Code）。上記 compose の `app` サービスを参照 |
 | `scripts/in-container.sh` | ホストからコンテナの中でコマンドを実行する |
 | `scripts/check.sh` | CI と同じ検証を手元で実行する（`web` / `db` / `e2e` / `all`） |

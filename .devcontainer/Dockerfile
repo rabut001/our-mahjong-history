@@ -1,4 +1,12 @@
-FROM node:24-bookworm-slim
+# Node.js の版の正は web/package.json の engines.node。init-env.sh が .env に書き、docker-compose.yml から渡る。
+ARG NODE_VERSION
+
+# Playwright の版の正は web/package-lock.json。版だけを次の段に渡し、ほかの依存が変わっても入れ直さないようにする。
+FROM node:${NODE_VERSION}-bookworm-slim AS playwright-version
+COPY web/package-lock.json /tmp/package-lock.json
+RUN node -p 'const v = require("/tmp/package-lock.json").packages["node_modules/@playwright/test"]?.version; if (!v) throw new Error("web/package-lock.json に @playwright/test の版がありません"); v' > /playwright-version
+
+FROM node:${NODE_VERSION}-bookworm-slim
 
 WORKDIR /workspace
 
@@ -17,24 +25,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 ENV WATCHPACK_POLLING=true \
     CHOKIDAR_USEPOLLING=true
 
-# 手元と CI を揃える。バージョンを上げるときは Dockerfile と .github/workflows/ci.yml を同時に直す。
-ARG SUPABASE_CLI_VERSION=2.114.0
-RUN ARCH="$(dpkg --print-architecture)" \
-    && curl -fsSL "https://github.com/supabase/cli/releases/download/v${SUPABASE_CLI_VERSION}/supabase_linux_${ARCH}.tar.gz" \
-        | tar -xz -C /usr/local/bin supabase \
-    && chmod +x /usr/local/bin/supabase
-
-# GitHub CLI（Phase 5-1。公開リポジトリの作成と push）
-ARG GH_CLI_VERSION=2.97.0
-RUN ARCH="$(dpkg --print-architecture)" \
-    && curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_CLI_VERSION}/gh_${GH_CLI_VERSION}_linux_${ARCH}.tar.gz" \
-        | tar -xz -C /tmp \
-    && mv "/tmp/gh_${GH_CLI_VERSION}_linux_${ARCH}/bin/gh" /usr/local/bin/gh \
-    && chmod +x /usr/local/bin/gh \
-    && rm -rf "/tmp/gh_${GH_CLI_VERSION}_linux_${ARCH}"
-
-# Docker-from-Docker: 公式 CLI は /usr/local/bin/supabase のまま。
-# alias で .devcontainer/supabase-workdir.sh へ向ける。
+# supabase CLI は web/ の npm ci で入る。alias で .devcontainer/supabase-workdir.sh へ向ける。
 RUN mkdir -p /usr/local/libexec
 COPY .devcontainer/supabase-workdir.sh /usr/local/libexec/omh-supabase.sh
 COPY .devcontainer/supabase-alias.sh /etc/profile.d/omh-supabase.sh
@@ -43,9 +34,8 @@ RUN chmod +x /usr/local/libexec/omh-supabase.sh \
 ENV BASH_ENV=/etc/profile.d/omh-supabase.sh
 
 # Playwright（chromium）の OS ライブラリ。一般ユーザーでは後から入れられないためイメージに含める。
-# web/package-lock.json の @playwright/test と揃える。
-ARG PLAYWRIGHT_VERSION=1.62.1
-RUN npx --yes "playwright@${PLAYWRIGHT_VERSION}" install-deps chromium \
+COPY --from=playwright-version /playwright-version /tmp/playwright-version
+RUN npx --yes "playwright@$(cat /tmp/playwright-version)" install-deps chromium \
     && rm -rf /var/lib/apt/lists/* /root/.npm
 
 USER node
