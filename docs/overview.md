@@ -322,7 +322,12 @@ UI 上の表記（アプリ名、ページタイトル、OG タイトル等）�
 実装は Phase 3。経路は次の 2 段で、**独自 REST は作らない**。
 
 1. **PostgreSQL の関数** `withdraw_account`（SECURITY DEFINER）: 匿名化（表示名を「退会済みユーザ」、コメントと `avatar_url` を空）、`withdrawn_at`、`auth_user_id` を NULL、すべての麻雀グループから離脱（最後の 1 人なら麻雀グループ削除）。`withdrawn_at` / `auth_user_id` / 表示名「退会済みユーザ」への直接 UPDATE は不可
-2. **Server Action**: ログイン中の本人が呼び、上の関数を Supabase RPC で実行したあと、**Auth Admin（service role）** で `auth.users` を消す。Auth 削除は Postgres 関数だけでは行わない
+2. **Server Action**: ログイン中の本人が呼び、上の関数を Supabase RPC で実行したあと、**Auth Admin（service role）** で `auth.users` を消す。管理用のキーが無いときは、関数を呼ばず退会を始めない
+
+2 の Auth の削除に失敗しても、退会は完了として進める（墓石は元に戻せず、本人にできることも無い）。残った `auth.users` は次のどちらかで消える。
+
+- **定期実行**: DB の `pg_cron` が 1 時間ごとに `private.delete_withdrawn_auth_users` を呼び、`profiles` から指されていない `auth.users` を消す
+- **本人**: それより前にログインした人には、トップで退会が完了していないことを伝える。「退会を完了して登録し直す」で `auth.users` を消し、アカウント作成へ進む
 
 クライアントから複数テーブルを直列に更新しない。
 

@@ -358,5 +358,54 @@ SELECT throws_ok(
 );
 RESET ROLE;
 
+-- F-authclean: ここまでに A・B・C は退会済みで auth.users が残っている。L は利用中
+SELECT is(
+  (SELECT count(*)::int FROM auth.users WHERE id IN (omh_test.auth_a(), omh_test.auth_b(), omh_test.auth_c())),
+  3,
+  'F-authclean-01 auth remains before cleanup'
+);
+SELECT lives_ok($q$SELECT private.delete_withdrawn_auth_users()$q$, 'F-authclean-01');
+SELECT is(
+  (SELECT count(*)::int FROM auth.users WHERE id IN (omh_test.auth_a(), omh_test.auth_b(), omh_test.auth_c())),
+  0,
+  'F-authclean-01 auth gone'
+);
+SELECT is(
+  (SELECT count(*)::int FROM public.profiles
+   WHERE id IN (omh_test.profile_a(), omh_test.profile_b(), omh_test.profile_c())
+     AND withdrawn_at IS NOT NULL),
+  3,
+  'F-authclean-01 tombstones remain'
+);
+SELECT is(
+  (SELECT p.auth_user_id FROM public.profiles p JOIN auth.users u ON u.id = p.auth_user_id
+   WHERE p.id = omh_test.profile_l()),
+  omh_test.auth_l(),
+  'F-authclean-02 active user remains'
+);
+-- withdraw_account の設定はトランザクションの終わりまで残るので戻す
+SELECT set_config('omh.withdrawing', 'off', true);
+SELECT throws_ok(
+  format($q$DELETE FROM auth.users WHERE id = %L$q$, omh_test.auth_l()),
+  '42501',
+  NULL,
+  'F-authclean-03'
+);
+SELECT ok(
+  NOT has_function_privilege('anon', 'private.delete_withdrawn_auth_users()', 'EXECUTE')
+  AND NOT has_function_privilege('authenticated', 'private.delete_withdrawn_auth_users()', 'EXECUTE'),
+  'F-authclean-04'
+);
+SELECT is(
+  (SELECT count(*)::int FROM cron.job
+   WHERE jobname = 'delete-withdrawn-auth-users'
+     AND schedule = '17 * * * *'
+     AND command = 'SELECT private.delete_withdrawn_auth_users()'
+     AND username = 'postgres'
+     AND active),
+  1,
+  'F-authclean-05'
+);
+
 SELECT * FROM finish();
 ROLLBACK;

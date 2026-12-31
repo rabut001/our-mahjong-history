@@ -76,7 +76,7 @@ erDiagram
 - 退会（墓石）: 行は残す。`auth_user_id` を NULL、`withdrawn_at` を入れる、表示名を「退会済みユーザ」にする、コメントと `avatar_url` は空にする。`auth.users` は消す（Auth 削除で profiles を CASCADE しない）。この形への変更は `withdraw_account` のみ（直接 UPDATE は不可）。CHECK で利用中と墓石の形を分ける
 - 再登録は新しい `profiles`（別人）。墓石とはつなげない
 - 登録: `auth.users` INSERT の trigger `private.handle_new_user` が利用中 `profiles` を 1 行付ける。`profiles.id` は新規 UUID（Auth ID と同一視しない）
-- `auth_user_id` → `auth.users` の ON DELETE SET NULL。`id` には張らない。退会は先に墓石にしてから Auth を消す（利用中のまま Auth を消すと CHECK と衝突する）
+- `auth_user_id` → `auth.users` の ON DELETE SET NULL。`id` には張らない。退会は先に墓石にしてから Auth を消す（利用中のまま Auth を消そうとすると trigger が拒否する）。消し損ねた Auth は、1 時間ごとの定期実行 `private.delete_withdrawn_auth_users` が消す
 
 ## 麻雀グループ `communities`
 

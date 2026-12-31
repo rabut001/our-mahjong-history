@@ -45,7 +45,7 @@ SQL・policy・関数本体は書かない。属性・FK・判定経路の正は
 | `create_community` | `name text`, `comment text` 省略可 | 麻雀グループの `id`（uuid） | `communities` INSERT + 自分の `community_memberships` INSERT |
 | `join_community` | `code text` | 麻雀グループの `id` | 招待コードを検証し、自分のメンバーシップを INSERT。既所属なら何もしない |
 | `leave_community` | `community_id uuid` | なし | 自分のメンバーシップを DELETE。最後の 1 人なら麻雀グループごと削除 |
-| `withdraw_account` | なし | なし | 墓石（匿名化、`auth_user_id` NULL、`withdrawn_at`）。全グループから離脱（最後の 1 人ならグループ削除）。`auth.users` 削除は関数の外（Server Action + Auth Admin） |
+| `withdraw_account` | なし | なし | 墓石（匿名化、`auth_user_id` NULL、`withdrawn_at`）。全グループから離脱（最後の 1 人ならグループ削除）。`auth.users` 削除は関数の外（Server Action + Auth Admin。失敗分は定期実行） |
 
 呼び出し人のユーザー ID は引数に取らない。関数内の `auth.uid()` から利用中プロフィールを決める。
 
@@ -66,6 +66,12 @@ SQL・policy・関数本体は書かない。属性・FK・判定経路の正は
 対象表: `communities`, `community_memberships`, `community_rules`, `community_invite_codes`, `tournaments`, `tournament_rules`, `tournament_participants`, `tournament_point_adjustments`, `matches`, `match_results`。`profiles` と `activity_logs` には付けない。
 
 アプリロールは `activity_logs` を SELECT / INSERT / UPDATE / DELETE できない。GRANT も出さない。
+
+### 残った Auth の片付け（定期実行。RPC に出さない）
+
+| 関数 | 内容 |
+|------|------|
+| `private.delete_withdrawn_auth_users` | `profiles.auth_user_id` から指されていない `auth.users` を消す。`pg_cron` のジョブ `delete-withdrawn-auth-users` が 1 時間ごとに `postgres` として呼ぶ。`anon` / `authenticated` には EXECUTE を出さない |
 
 ### 離脱と除名
 
@@ -455,6 +461,16 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 | F-withdraw-04 | RPC | 未ログイン | 失敗 | 本人 |
 | F-withdraw-05 | 直接 UPDATE で F-withdraw-01 と同じ列変更 | A | 失敗 | R-profiles-09〜11 |
 | F-withdraw-06 | 関数のあと `auth.users` が残っていても Postgres 上は墓石 | A | プロフィールはログイン不可の形。Auth 削除は Server Action 側 | Auth は関数の外 |
+
+### 残った Auth の片付け `private.delete_withdrawn_auth_users`
+
+| ID | 操作 | アクター | 期待 | 根拠 |
+|----|------|----------|------|------|
+| F-authclean-01 | 退会後に `auth.users` が残った状態で実行 | postgres | その `auth.users` が消える。墓石の `profiles` は残る | 退会は Auth も消す |
+| F-authclean-02 | 同じ実行 | postgres | 利用中の人の `auth.users` は消えない | 退会した人だけ |
+| F-authclean-03 | 利用中の人の `auth.users` を直接 DELETE | postgres | 失敗 | 片付けの条件を誤っても消えない |
+| F-authclean-04 | 実行 | 未ログイン・A | 失敗 | 定期実行だけが呼ぶ |
+| F-authclean-05 | `cron.job` | postgres | `delete-withdrawn-auth-users` が有効で、1 時間ごと | 定期実行 |
 
 ### ヘルパー `private.is_community_member`
 
