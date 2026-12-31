@@ -26,7 +26,7 @@
 
 ## ユーザーの確認待ち
 
-- 本番の Redirect URLs が、パスワード再設定の戻り先に足りるか（[001](changes/001-login-signup/tasks.md) の残り 1 件）
+（なし）
 
 ## ブロッカー
 

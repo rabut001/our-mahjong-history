@@ -48,7 +48,7 @@ CLI / ローカル Auth でできる範囲は [auth-tests.md](auth-tests.md)。`
 - [x] 再設定中のセッションで `/login` に戻ると、現行どおりホームへ飛ばされる。戻る／完了前の導線を決めて実装する（signOut してからログインへ、など）
 - [x] `updateUser({ password })` の画面。E2E は画面表示のみ
 - [x] [auth-tests.md](auth-tests.md) の A-10〜13 を手元で通す（CI に入れない）
-- [ ] 本番 Dashboard の Redirect URLs は既存 callback で足りるかユーザー確認（パス追加が要るときだけ足す）
+- [x] 本番 Dashboard の Redirect URLs は既存 callback で足りるかユーザー確認（パス追加が要るときだけ足す）。2026-12-31 にユーザーが本番で動作を確認
 
 ## 5 モック削除
 
