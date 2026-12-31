@@ -13,19 +13,18 @@
 | アプリ | 本番で稼働中（[our-mahjong-history.vercel.app](https://our-mahjong-history.vercel.app)）。当初の開発は完了。今ある機能は [overview.md](overview.md#機能の範囲) |
 | 本番 DB | migration の反映は手動。反映の状況は `supabase migration list --linked` で見る（[手順](development.md#本番への-migration-の反映)） |
 | 作業中 | （なし） |
-| 次のアクション | [019](changes/019-fix-npm-vulnerabilities/)（今ある npm の脆弱性を直す）。その後は[予定](#予定)の順 |
+| 次のアクション | [020](changes/020-single-version-source/)（版の指定を 1 か所に集める）。その後は[予定](#予定)の順 |
 
 ## 予定
 
 この順で進める。
 
-1. [019](changes/019-fix-npm-vulnerabilities/): 今ある npm の脆弱性を直す
-2. [020](changes/020-single-version-source/): 版の指定を 1 か所に集める
-3. [010](changes/010-dependency-automation/): 依存の自動更新。終わったら、[セキュリティ監査を再開](#セキュリティ監査の再開)できる
-4. [021](changes/021-supabase-cli-v3/): Supabase CLI を 3 系に上げる
-5. [022](changes/022-held-updates-check/): 据え置き中の版の点検。010 の後なら、ほかと順番を入れ替えてよい
-6. [023](changes/023-staging-environment/): 検証用の環境。できたら、[マージ後に確かめる例外](development.md#pr-は完了の状態で出す)をなくす
-7. [024](changes/024-auto-merge-and-claude-fix/): 自動マージと Claude Code による修正。010 の様子を見て、始めるかを決める
+1. [020](changes/020-single-version-source/): 版の指定を 1 か所に集める
+2. [010](changes/010-dependency-automation/): 依存の自動更新。終わったら、[セキュリティ監査を再開](#セキュリティ監査の再開)できる
+3. [021](changes/021-supabase-cli-v3/): Supabase CLI を 3 系に上げる
+4. [022](changes/022-held-updates-check/): 据え置き中の版の点検。010 の後なら、ほかと順番を入れ替えてよい
+5. [023](changes/023-staging-environment/): 検証用の環境。できたら、[マージ後に確かめる例外](development.md#pr-は完了の状態で出す)をなくす
+6. [024](changes/024-auto-merge-and-claude-fix/): 自動マージと Claude Code による修正。010 の様子を見て、始めるかを決める
 
 監査と 021〜024 のどちらを先にするかは、010 が終わったときに決める。
 
