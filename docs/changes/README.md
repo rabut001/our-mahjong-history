@@ -1,16 +1,16 @@
-# 変更（MVP 後の作業）
+# 変更
 
-Phase 0〜5 の記録は [tasks.md](../tasks.md)。以降の修正・改善はここ。Phase 6（写真・統計・PC 最適化）とは混ぜない。
+修正・改善・機能の追加は、すべてここで管理する。進め方は [development.md](../development.md#変更の進め方)。
 
-正は既存の `docs/*.md`（[ui-spec.md](../ui-spec.md) 等）。このフォルダは作業文書。残す決定は完了時に正へ移す。フォルダは消さない。
+正は `docs/` の文書（[一覧](../../AGENTS.md#読む文書)）。このフォルダは作業文書。残す決定は完了時に正へ移す。フォルダは消さない。
 
 ## 使い方
 
 - 1 変更 = 1 フォルダ。名前は `NNN-kebab-slug`（3 桁ゼロ埋め）
-- 必須: `README.md`（概要）、`tasks.md`（セッションのチェックリスト）
+- 必須: `README.md`（概要）、`tasks.md`（作業のチェックリスト）
 - 論点があるとき: `kickoff.md`。調査が要るときだけ `notes.md`
 - 画面・E2E・認証方針は正を直接直す。ここへ全文をコピーしない
-- 着手したら [status.md](../status.md) の「次のアクション」をこのフォルダへ
+- 着手したら [status.md](../status.md) の「作業中」に書く。PR は完了の状態にしてから出す（[手順と例外](../development.md#pr-は完了の状態で出す)）
 - フォルダを足したら下の一覧に 1 行足す
 
 ## 一覧
@@ -31,3 +31,4 @@ Phase 0〜5 の記録は [tasks.md](../tasks.md)。以降の修正・改善は�
 | 012 | [012-form-action-transition](012-form-action-transition/) | 完了 | ルール・試合・ポイント補正の送信中にボタンが無効にならない |
 | 013 | [013-skip-docs-only-ci](013-skip-docs-only-ci/) | 完了 | ドキュメントだけの変更で CI とデプロイを省く。プレビューを止める |
 | 014 | [014-keep-played-participants](014-keep-played-participants/) | 完了 | 試合に出た人を大会から外すと試合結果が消える。外せないようにする |
+| 015 | [015-slim-docs](015-slim-docs/) | 完了 | 当初の開発の管理文書をアーカイブし、文書を読む場面で分け直す |

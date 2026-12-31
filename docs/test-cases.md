@@ -1,8 +1,8 @@
 # DB / RLS テストケース
 
-Phase 3-3。**断言するケースの正**。pgTAP（3-4〜3-6）は本ファイルの ID と 1 対 1 で実装する。不足があれば SQL を足す前に本ファイル（必要なら [er.md](er.md)）を直す。
+**断言するケースの正**。pgTAP は本ファイルの ID と 1 対 1 で実装する。不足があれば SQL を足す前に本ファイル（必要なら [er.md](er.md)）を直す。
 
-SQL・policy・関数本体は書かない。属性・FK・判定経路の正は [er.md](er.md)。誰が何をできるかの正は [overview.md](overview.md#権限モデルphase-1-5)。
+SQL・policy・関数本体は書かない。属性・FK・判定経路・関数の仕様の正は [er.md](er.md)。誰が何をできるかの正は [overview.md](overview.md#権限モデル)。
 
 ---
 
@@ -36,75 +36,6 @@ SQL・policy・関数本体は書かない。属性・FK・判定経路の正は
 
 ---
 
-## 決めた識別子（3-3）
-
-### RPC（`authenticated` が呼ぶ SECURITY DEFINER）
-
-| 関数 | 引数 | 戻り | 内容 |
-|------|------|------|------|
-| `create_community` | `name text`, `comment text` 省略可 | 麻雀グループの `id`（uuid） | `communities` INSERT + 自分の `community_memberships` INSERT |
-| `join_community` | `code text` | 麻雀グループの `id` | 招待コードを検証し、自分のメンバーシップを INSERT。既所属なら何もしない |
-| `leave_community` | `community_id uuid` | なし | 自分のメンバーシップを DELETE。最後の 1 人なら麻雀グループごと削除 |
-| `withdraw_account` | なし | なし | 墓石（匿名化、`auth_user_id` NULL、`withdrawn_at`）。全グループから離脱（最後の 1 人ならグループ削除）。`auth.users` 削除は関数の外（Server Action + Auth Admin。失敗分は定期実行） |
-
-呼び出し人のユーザー ID は引数に取らない。関数内の `auth.uid()` から利用中プロフィールを決める。
-
-### 所属判定（policy 用。RPC に出さない）
-
-| 関数 | 引数 | 戻り | 内容 |
-|------|------|------|------|
-| `private.is_community_member` | `community_id uuid` | boolean | 呼び出し人の **利用中** プロフィールが、その麻雀グループの `community_memberships` にあるか。本体で `auth.uid()` を使う。RLS policy から呼ぶため `authenticated` に EXECUTE を出す。`anon` には出さない。`private` は API に出さないので PostgREST の RPC にはならない |
-
-各表の policy はこのヘルパーに寄せる。表ごとの「B が 0 件」は policy 付け忘れ用に残す。
-
-### 操作ログ（trigger。RPC に出さない）
-
-| 関数 | 内容 |
-|------|------|
-| `private.trg_append_activity_log` | 対象表の AFTER INSERT / UPDATE / DELETE。親キーへ寄せて `activity_logs` に 1 行。操作者は `auth.uid()`。取れないときは足さない。`pg_trigger_depth() > 1` では足さない |
-
-対象表: `communities`, `community_memberships`, `community_rules`, `community_invite_codes`, `tournaments`, `tournament_rules`, `tournament_participants`, `tournament_point_adjustments`, `matches`, `match_results`。`profiles` と `activity_logs` には付けない。
-
-アプリロールは `activity_logs` を SELECT / INSERT / UPDATE / DELETE できない。GRANT も出さない。
-
-### 残った Auth の片付け（定期実行。RPC に出さない）
-
-| 関数 | 内容 |
-|------|------|
-| `private.delete_withdrawn_auth_users` | `profiles.auth_user_id` から指されていない `auth.users` を消す。`pg_cron` のジョブ `delete-withdrawn-auth-users` が 1 時間ごとに `postgres` として呼ぶ。`anon` / `authenticated` には EXECUTE を出さない |
-
-### 離脱と除名
-
-| 操作 | 入口 |
-|------|------|
-| 離脱（自分） | `leave_community` |
-| 除名（他人） | `community_memberships` の直接 DELETE |
-| アプリ退会 | `withdraw_account` |
-
-RLS 上、所属メンバーは自分のメンバーシップも直接 DELETE できる（er.md）。最後の 1 行が消えたら trigger で麻雀グループごと消す（`leave_community` / 直接 DELETE / `withdraw_account` のどれでも孤児を残さない）。
-
-除名は自分以外。グループに自分しかいないときは除名対象がいない。
-
-### 招待コード
-
-| 項目 | 値 |
-|------|-----|
-| 長さ | 10 |
-| 字母 | Crockford Base32（`0123456789ABCDEFGHJKMNPQRSTVWXYZ`。**I / L / O / U を含まない**） |
-| 保存形 | 大文字ちょうど 10 文字。CHECK `^[0-9A-HJKMNP-TV-Z]{10}$` |
-| 発行 | 所属メンバーの直接 INSERT。保存前に大文字化してよい。I / L / O / U は発行時に受け付けない |
-| 参加 | `join_community` が大小を無視し、Crockford の別名（`I`/`L` → `1`、`O` → `0`）を正規化してから照合する |
-| 一意 | 麻雀グループ横断で `code` UNIQUE。麻雀グループあたり最大 1 行（`community_id` UNIQUE） |
-| 期限 | 期限当日まで使える（`expires_at` ちょうどを含む）。その日を過ぎたら不可。判定は `Asia/Tokyo` の日付 |
-
-### Auth 登録（3-7 で実装。ケースはここに置く）
-
-| 関数 | 内容 |
-|------|------|
-| `private.handle_new_user`（`auth.users` INSERT の trigger） | 利用中の `profiles` を 1 行付ける。`auth_user_id` は Auth の ID。`profiles.id` は新規 UUID。表示名は `user_metadata.display_name` → `full_name` / `name` → メールの `@` より前（どれも無ければ失敗）。`avatar_url` は provider が `email` 以外のとき `avatar_url` / `picture`。直接の `profiles` INSERT は認証ロールでは不可 |
-
----
-
 ## メタテスト
 
 | ID | 対象 | 操作 | アクター | 期待 | 根拠 |
@@ -115,12 +46,12 @@ RLS 上、所属メンバーは自分のメンバーシップも直接 DELETE �
 | M-03 | `activity_logs` | GRANT | `anon` / `authenticated` | SELECT / INSERT / UPDATE / DELETE がない | アプリロールはすべて不可 |
 | M-04 | `private.trg_append_activity_log` | GRANT EXECUTE | `anon` / `authenticated` | 不可 | trigger は API に出さない |
 | M-05 | 業務テーブル | GRANT | `anon` | 実効的にすべて不可（GRANT を出しても RLS で 0 件・失敗。RPC は M-07） | 未ログインはすべて不可 |
-| M-06 | `private.is_community_member`、RPC 4 本、`private.trg_append_activity_log` | 定義 | — | SECURITY DEFINER の `search_path` が固定 | 3-0 / 3-2 |
+| M-06 | `private.is_community_member`、RPC 4 本、`private.trg_append_activity_log` | 定義 | — | SECURITY DEFINER の `search_path` が固定 | [DB の静的検査](tech-stack.md#db-の静的検査) |
 | M-07 | RPC 4 本 | GRANT EXECUTE | `anon` | 不可 | Advisor 0028。未ログインは参加できない |
 | M-08 | RPC 4 本 | GRANT EXECUTE | `authenticated` | 可 | allowlist 0029 |
 | M-09 | `private.is_community_member` | GRANT EXECUTE | `anon` | 不可 | 未ログインは所属判定を呼べない |
 | M-09b | `private.is_community_member` | GRANT EXECUTE | `authenticated` | 可（policy のため）。PostgREST の `schemas` に `private` は出ない | allowlist 0029。API の RPC には出さない |
-| M-10 | RPC 4 本と `private.is_community_member` | 定義 | — | 引数名に `user_id` / `auth_user_id` / `uid` および `p_` 付きを使わない。本体に `auth.uid()` がある | 3-2 |
+| M-10 | RPC 4 本と `private.is_community_member` | 定義 | — | 引数名に `user_id` / `auth_user_id` / `uid` および `p_` 付きを使わない。本体に `auth.uid()` がある | [DB の静的検査](tech-stack.md#db-の静的検査) |
 | M-11 | 業務テーブル | 定義 | — | `community_id` を持たないのは `profiles` / `activity_logs` / `match_results` 等、er.md のとおり。`activity_logs` に `community_id` が無い | [操作ログ](er.md#操作ログ-activity_logs) |
 
 業務テーブル: `profiles`, `communities`, `community_memberships`, `community_rules`, `community_invite_codes`, `tournaments`, `tournament_rules`, `tournament_participants`, `tournament_point_adjustments`, `matches`, `match_results`, `activity_logs`。
@@ -129,7 +60,7 @@ RLS 上、所属メンバーは自分のメンバーシップも直接 DELETE �
 
 ## 制約
 
-Phase 3 の DB（CHECK / UNIQUE / FK / trigger）で落とすもの。アプリ制約のうち **結果件数 = `player_count`、三麻で `north`、メンバーのゲスト二重登録** は Phase 4（本節に ID を付けない）。点数合計 = 持ち点 × 人数は DB 制約にしない（C-match_results-06）。
+DB（CHECK / UNIQUE / FK / trigger）で落とすもの。アプリ制約のうち **結果件数 = `player_count`、三麻で `north`、メンバーのゲスト二重登録** は[本ファイルで扱わない](#本ファイルで扱わないもの)。点数合計 = 持ち点 × 人数は DB 制約にしない（C-match_results-06）。
 
 ### プロフィール `profiles`
 
@@ -259,7 +190,7 @@ Phase 3 の DB（CHECK / UNIQUE / FK / trigger）で落とすもの。アプリ�
 
 | ID | 操作 | 期待 | 根拠 |
 |----|------|------|------|
-| C-fk-01 | 試合結果があるのに大会参加者を消す | RESTRICT | [削除方針](er.md#削除方針phase-3-の-fk-用) |
+| C-fk-01 | 試合結果があるのに大会参加者を消す | RESTRICT | [削除方針](er.md#削除方針) |
 | C-fk-02 | 試合があるのに大会ルールを消す | RESTRICT | 同上 |
 | C-fk-03 | 試合または参加者が残っている大会を消す | RESTRICT | 同上 |
 | C-fk-04 | 空でない麻雀グループを直接 DELETE | RESTRICT | 明示削除は空のときだけ |
@@ -481,7 +412,7 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 | F-helper-03 | グループ 1 | L | false | 離脱済みは利用中でも false |
 | F-helper-04 | PostgREST `/rpc/is_community_member` | A | 失敗（`private` は API に出ない） | M-09b |
 
-### Auth 登録 `handle_new_user`（3-7）
+### Auth 登録 `handle_new_user`
 
 | ID | 操作 | アクター | 期待 | 根拠 |
 |----|------|----------|------|------|
@@ -490,7 +421,7 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 
 ---
 
-## PostgREST（副。3-6 で実装）
+## PostgREST（副）
 
 JWT + anon キー。画面テストにはしない。GRANT と RPC 公開の通し。
 
@@ -509,23 +440,24 @@ JWT + anon キー。画面テストにはしない。GRANT と RPC 公開の通�
 
 ---
 
-## Phase 4 に送る（本ファイルに ID を付けない）
+## 本ファイルで扱わないもの
 
-- 1 試合の結果件数が `player_count` と一致すること
-- 三麻で `seat = north` を使わないこと
-- 麻雀グループ所属者を同じ大会のゲストとして二重登録しないこと
-- 点数合計が持ち点 × 人数と違うときの画面警告
-- `auth.users` 削除（Server Action + Auth Admin）
+ID は付けない。
+
+- アプリ側の制約: 1 試合の結果件数が `player_count` と一致する、三麻で `seat = north` を使わない、麻雀グループ所属者を同じ大会のゲストとして二重登録しない
+- 点数合計が持ち点 × 人数と違うときの画面警告（[ui/match.md](ui/match.md#点数合計のずれ)）
+- `auth.users` の削除のうち、Server Action と Auth Admin の側
 - 画面 E2E（正は [e2e-cases.md](e2e-cases.md)。権限行列は再実装しない）
-- ポイント計算のケース（`docs/calc-cases.md`。4-1）
+- ポイント計算（正は [calc-cases.md](calc-cases.md)）
 
 ---
 
-## pgTAP との対応
+## テストとの対応
 
-| 本ファイル | 実装セッション |
-|------------|----------------|
-| 制約 `C-*`、`C-fk-*`（操作ログ trigger の `C-logs-04`〜`08` を含む） | 3-4 |
-| RLS `R-*`、メタ `M-01`〜`M-05` `M-11` | 3-5 |
-| 関数 `F-*`、メタ `M-06`〜`M-10`（`M-09b` を含む）、PostgREST `P-*` | 3-6 |
-| `F-signup-*` | 3-7（ケース追加はしない。実装のみ） |
+| 本ファイル | 実装 |
+|------------|------|
+| 制約 `C-*`、`C-fk-*` | `supabase/tests/010_constraints_test.sql` |
+| RLS `R-*`、メタ `M-01`〜`M-05` `M-11` | `supabase/tests/020_rls_test.sql` |
+| 関数 `F-*`（下の 2 行を除く）、メタ `M-06`〜`M-10`（`M-09b` を含む） | `supabase/tests/030_functions_test.sql` |
+| `F-signup-*` | `supabase/tests/040_auth_test.sql` |
+| PostgREST `P-*`、`F-helper-04` | `supabase/ci/postgrest-smoke.sh` |

@@ -10,9 +10,9 @@
 
 | 種類 | ファイル |
 |------|----------|
-| 画面 | [ui-spec.md](../../ui-spec.md)（見た目は変えない） |
+| 画面 | [ui-spec.md](../../ui/README.md)（見た目は変えない） |
 | 画面 E2E | [e2e-cases.md](../../e2e-cases.md) |
-| 認証方針 | [tech-stack.md の認証](../../tech-stack.md#認証) |
+| 認証方針 | [tech-stack.md の認証](../../auth.md) |
 
 ## 作業文書
 

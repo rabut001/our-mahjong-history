@@ -1,5 +1,5 @@
 ﻿# 同一 LAN のスマホから Next.js (3000) へ届ける。
-# 手順の正: docs/development.md 「同一 LAN のスマホから見る」
+# 手順の正: docs/environment.md 「同一 LAN のスマホから見る」
 # Windows PowerShell を管理者で開き、このファイルを実行する。
 # localhost はそのまま残し、PC の LAN IPv4 だけを WSL へ転送する。
 

@@ -20,8 +20,8 @@
 
 | 種類 | ファイル |
 |------|----------|
-| 画面 | [ui-spec.md](../../ui-spec.md#大会) |
-| ER | [er.md の削除方針](../../er.md#削除方針phase-3-の-fk-用) |
+| 画面 | [ui-spec.md](../../ui/tournament.md) |
+| ER | [er.md の削除方針](../../er.md#削除方針) |
 | DB ケース | [test-cases.md](../../test-cases.md)（C-participants-08 / C-fk-01） |
 | ドメイン | [overview.md](../../overview.md) |
 

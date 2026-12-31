@@ -10,8 +10,8 @@
 
 | 種類 | ファイル |
 |------|----------|
-| 画面 | [ui-spec.md の削除 UI](../../ui-spec.md#削除-ui) / [大会](../../ui-spec.md#大会) |
-| ER | [er.md の削除方針](../../er.md#削除方針phase-3-の-fk-用) |
+| 画面 | [ui-spec.md の削除 UI](../../ui/README.md#破壊的操作) / [大会](../../ui/tournament.md) |
+| ER | [er.md の削除方針](../../er.md#削除方針) |
 | DB ケース | [test-cases.md](../../test-cases.md)（C-participants-08 / C-fk-01） |
 | ドメイン | [overview.md](../../overview.md) |
 

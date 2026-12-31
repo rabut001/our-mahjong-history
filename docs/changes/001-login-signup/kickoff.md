@@ -1,6 +1,6 @@
 # 001 キックオフ
 
-出典は [ui-spec.md の認証](../../ui-spec.md#認証) / [tech-stack.md の認証](../../tech-stack.md#認証) / [e2e-cases.md](../../e2e-cases.md)。見た目の正は確認済みモック（`/mock`）。実装前に正へ移す。
+出典は [ui-spec.md の認証](../../ui/auth.md) / [tech-stack.md の認証](../../auth.md) / [e2e-cases.md](../../e2e-cases.md)。見た目の正は確認済みモック（`/mock`）。実装前に正へ移す。
 
 ## 決まっていること（再確認しない）
 

@@ -10,7 +10,7 @@ description: >-
 
 # 会話を chat-exports に出す（Claude Code 用）
 
-個人保管用の生ログ。プロジェクトの正（overview / ui-spec 等）ではない。過去の `chat-exports/` は書き換えない。
+個人保管用の生ログ。プロジェクトの正（`docs/` の文書）ではない。過去の `chat-exports/` は書き換えない。
 
 形式は Cursor 用（`.cursor/skills/export-chat/`）と揃える。変換は手で Markdown を書かず、スクリプトに任せる。
 

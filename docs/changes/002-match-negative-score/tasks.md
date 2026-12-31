@@ -1,6 +1,6 @@
 # 002 タスク
 
-進捗の正は [status.md](../../status.md)。作業の正は本ファイル。計算の正は [calc-cases.md](../../calc-cases.md)。画面の正は [ui-spec.md](../../ui-spec.md)。
+進捗の正は [status.md](../../status.md)。作業の正は本ファイル。計算の正は [calc-cases.md](../../calc-cases.md)。画面の正は [ui-spec.md](../../ui/README.md)。
 
 `e2e-cases.md` は増やさない。画面の確認は既存 E-17 の Playwright で、素点を 1 文字ずつ打って負が残ることを見る。
 

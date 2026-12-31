@@ -1,6 +1,6 @@
 # 001 タスク
 
-進捗の正は [status.md](../../status.md)。作業の正は本ファイル。画面の正はキックオフ後に [ui-spec.md](../../ui-spec.md) を更新する。
+進捗の正は [status.md](../../status.md)。作業の正は本ファイル。画面の正はキックオフ後に [ui-spec.md](../../ui/README.md) を更新する。
 
 `loginAsE2eUser`（`web/e2e/helpers.ts`）が全画面 E2E の入口。ログイン UI を先に変えて helper を後回しにすると **e2e job が全部落ちる**。仕様 → ログイン＋helper → 作成 → 再設定、の順。
 
@@ -18,7 +18,7 @@ CLI / ローカル Auth でできる範囲は [auth-tests.md](auth-tests.md)。`
 
 ## 1 仕様を正へ
 
-実装より前。モックの見た目を [ui-spec.md](../../ui-spec.md) / [e2e-cases.md](../../e2e-cases.md) / [tech-stack.md](../../tech-stack.md) に移す。コードは触らない。
+実装より前。モックの見た目を [ui-spec.md](../../ui/README.md) / [e2e-cases.md](../../e2e-cases.md) / [tech-stack.md](../../tech-stack.md) に移す。コードは触らない。
 
 - [x] 認証の画面仕様（ログイン 1 画面、作成の 2 ビュー、再設定 3 画面）
 - [x] 画面一覧と遷移図（`/forgot-password` / `/forgot-password/sent` / `/reset-password`）

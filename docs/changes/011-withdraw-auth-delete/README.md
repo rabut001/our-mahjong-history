@@ -12,7 +12,7 @@
 |------|----------|
 | 退会の仕様 | [overview.md の退会](../../overview.md#退会墓石) |
 | 制約・関数 | [er.md](../../er.md) |
-| 画面 | [ui-spec.md](../../ui-spec.md) |
+| 画面 | [ui-spec.md](../../ui/README.md) |
 | DB テスト | [test-cases.md の `withdraw_account`](../../test-cases.md#withdraw_account)（F-withdraw-06。関数の後に `auth.users` が残っても墓石）と `private.delete_withdrawn_auth_users`（F-authclean-*） |
 
 ## 作業文書
