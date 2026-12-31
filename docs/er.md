@@ -315,7 +315,9 @@ erDiagram
 
 ### RPC
 
-SECURITY DEFINER。Server Action から `supabase.rpc` で呼ぶ。`authenticated` だけが実行できる。呼び出し人のユーザー ID は引数に取らず、`auth.uid()` に対応する利用中プロフィールから決める。
+Server Action から `supabase.rpc` で呼ぶ。`authenticated` だけが実行できる。
+
+**所属と退会**: SECURITY DEFINER。呼び出し人のユーザー ID は引数に取らず、`auth.uid()` に対応する利用中プロフィールから決める。
 
 | 関数 | 戻り | 内容 |
 |------|------|------|
@@ -336,6 +338,18 @@ SECURITY DEFINER。Server Action から `supabase.rpc` で呼ぶ。`authenticate
 墓石にする処理は 1 の関数にまとめる。クライアントから複数の表を順に更新しない。
 
 2 に失敗しても、退会は完了として進める（墓石は元に戻せず、本人にできることも無い）。残った `auth.users` は、下の `private.delete_withdrawn_auth_users` か、本人が次にログインしたときの[案内](ui/community.md#トップcommunities)で消える。
+
+**試合の保存**: SECURITY INVOKER。表の RLS と制約が、直接操作するときと同じように効く。
+
+| 関数 | 戻り | 内容 |
+|------|------|------|
+| `save_match(tournament_id uuid, tournament_rule_id uuid, results jsonb, match_id uuid 省略可, comment text 省略可, manual_points_1_title text 省略可, …2, …3)` | 試合 ID | `match_id` が無ければ `matches` を INSERT、あれば UPDATE し、`match_results` を `results` の内容に入れ替える |
+
+- 関数にするのは、試合と結果を 1 つのトランザクションで保存するため。途中で失敗したら、編集前の試合と結果がそのまま残り、新規作成では何も残らない
+- `results` は、`match_results` の列名（`id`、`match_id`、日時を除く）をキーにしたオブジェクトの配列。ポイントと順位はアプリが計算して渡す。関数では計算しない
+- `match_id` の試合が、`tournament_id` の大会に無い（消えた、見えない場合も含む）ときは失敗する
+- 省略した文字列は NULL で保存する。編集でも元の値は残さない
+- 結果の件数と家の種類は、関数でも確かめない（[アプリ制約](#試合結果-match_results)）
 
 ### DB の中だけで使う関数
 

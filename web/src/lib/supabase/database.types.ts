@@ -658,6 +658,19 @@ export type Database = {
       }
       join_community: { Args: { code: string }; Returns: string }
       leave_community: { Args: { community_id: string }; Returns: undefined }
+      save_match: {
+        Args: {
+          comment?: string
+          manual_points_1_title?: string
+          manual_points_2_title?: string
+          manual_points_3_title?: string
+          match_id?: string
+          results: Json
+          tournament_id: string
+          tournament_rule_id: string
+        }
+        Returns: string
+      }
       withdraw_account: { Args: never; Returns: undefined }
     }
     Enums: {

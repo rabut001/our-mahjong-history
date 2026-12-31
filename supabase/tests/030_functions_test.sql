@@ -17,14 +17,16 @@ SELECT ok(
   NOT has_function_privilege('anon', 'public.create_community(text,text)', 'EXECUTE')
   AND NOT has_function_privilege('anon', 'public.join_community(text)', 'EXECUTE')
   AND NOT has_function_privilege('anon', 'public.leave_community(uuid)', 'EXECUTE')
-  AND NOT has_function_privilege('anon', 'public.withdraw_account()', 'EXECUTE'),
+  AND NOT has_function_privilege('anon', 'public.withdraw_account()', 'EXECUTE')
+  AND NOT has_function_privilege('anon', 'public.save_match(uuid,uuid,jsonb,uuid,text,text,text,text)', 'EXECUTE'),
   'M-07'
 );
 SELECT ok(
   has_function_privilege('authenticated', 'public.create_community(text,text)', 'EXECUTE')
   AND has_function_privilege('authenticated', 'public.join_community(text)', 'EXECUTE')
   AND has_function_privilege('authenticated', 'public.leave_community(uuid)', 'EXECUTE')
-  AND has_function_privilege('authenticated', 'public.withdraw_account()', 'EXECUTE'),
+  AND has_function_privilege('authenticated', 'public.withdraw_account()', 'EXECUTE')
+  AND has_function_privilege('authenticated', 'public.save_match(uuid,uuid,jsonb,uuid,text,text,text,text)', 'EXECUTE'),
   'M-08'
 );
 SELECT ok(
@@ -59,6 +61,13 @@ SELECT ok(
   ),
   'M-10'
 );
+SELECT ok(
+  (SELECT NOT p.prosecdef AND array_to_string(p.proconfig, ',') LIKE '%search_path=%'
+   FROM pg_proc p
+   JOIN pg_namespace n ON n.oid = p.pronamespace
+   WHERE n.nspname = 'public' AND p.proname = 'save_match'),
+  'M-12'
+);
 
 SELECT omh_test.set_auth(omh_test.auth_a());
 SET LOCAL ROLE authenticated;
@@ -76,6 +85,221 @@ SELECT omh_test.set_auth(omh_test.auth_l());
 SET LOCAL ROLE authenticated;
 SELECT is(private.is_community_member(omh_test.community_1()), false, 'F-helper-03');
 RESET ROLE;
+
+-- save_match: 結果 4 件（東 A、南 C、西 L、北は引数）。0 以外の値を列ごとに変えて、取り違えを見つける
+CREATE FUNCTION omh_test.match_results_json(
+  north uuid DEFAULT omh_test.part_t(),
+  north_seat text DEFAULT 'north',
+  north_score bigint DEFAULT 10000
+)
+RETURNS jsonb
+LANGUAGE sql
+AS $$
+  SELECT jsonb_agg(jsonb_build_object(
+    'tournament_participant_id', v.participant, 'seat', v.seat, 'score', v.score,
+    'base_points', 1.5, 'uma_points', 2, 'tobi_points', 3, 'yakitori_points', 4,
+    'other_points_1', 5, 'other_points_2', 6, 'other_points_3', 7,
+    'other_points_4', 8, 'other_points_5', 9,
+    'manual_points_1', 10, 'manual_points_2', 11, 'manual_points_3', 12,
+    'points', 13.5, 'rank', v.rank
+  ))
+  FROM (VALUES
+    (omh_test.part_a(), 'east', 40000::bigint, 1),
+    (omh_test.part_c(), 'south', 30000, 2),
+    (omh_test.part_l(), 'west', 20000, 3),
+    (north, north_seat, north_score, 4)
+  ) AS v (participant, seat, score, rank)
+$$;
+
+-- 試合と結果の全列。前後の比較に使う
+CREATE FUNCTION omh_test.match_snapshot(target uuid)
+RETURNS jsonb
+LANGUAGE sql
+AS $$
+  SELECT jsonb_build_object(
+    'match', (SELECT to_jsonb(m) FROM public.matches m WHERE m.id = target),
+    'results', (
+      SELECT jsonb_agg(to_jsonb(r) ORDER BY r.seat)
+      FROM public.match_results r WHERE r.match_id = target
+    )
+  )
+$$;
+
+INSERT INTO public.tournaments (id, community_id, held_on, name)
+VALUES ('e0000000-0000-4000-8000-0000000000a1', omh_test.community_1(), DATE '2026-08-02', '別の大会');
+SELECT omh_test.insert_tournament_rule(
+  'f0000000-0000-4000-8000-0000000000a1', 'e0000000-0000-4000-8000-0000000000a1', '別の大会のルール'
+);
+
+SELECT omh_test.set_auth(omh_test.auth_a());
+SET LOCAL ROLE authenticated;
+CREATE TEMP TABLE omh_saved_match ON COMMIT DROP AS
+SELECT public.save_match(
+  omh_test.tournament_1(), omh_test.t_rule_free(), omh_test.match_results_json(),
+  manual_points_2_title => '席替え'
+) AS id;
+RESET ROLE;
+SELECT results_eq(
+  $q$SELECT m.tournament_id, m.tournament_rule_id, m.comment,
+       m.manual_points_1_title, m.manual_points_2_title, m.manual_points_3_title
+     FROM public.matches m JOIN omh_saved_match s ON s.id = m.id$q$,
+  $q$VALUES (omh_test.tournament_1(), omh_test.t_rule_free(), NULL::text, NULL::text, '席替え'::text, NULL::text)$q$,
+  'F-save_match-01 match'
+);
+SELECT is(
+  (SELECT count(*)::int FROM public.matches WHERE tournament_id = omh_test.tournament_1()),
+  2,
+  'F-save_match-01 one more match'
+);
+SELECT is(
+  (SELECT jsonb_agg(to_jsonb(r) - ARRAY['id', 'match_id', 'created_at', 'updated_at'] ORDER BY r.seat)
+   FROM public.match_results r JOIN omh_saved_match s ON s.id = r.match_id),
+  omh_test.match_results_json(),
+  'F-save_match-01 results'
+);
+
+UPDATE public.matches SET comment = '前のコメント', created_at = now() - interval '1 day'
+WHERE id = omh_test.match_1();
+SELECT omh_test.set_auth(omh_test.auth_a());
+SET LOCAL ROLE authenticated;
+SELECT is(
+  public.save_match(
+    omh_test.tournament_1(), omh_test.t_rule_free(),
+    omh_test.match_results_json(omh_test.part_guest()),
+    match_id => omh_test.match_1(),
+    manual_points_1_title => '席順'
+  ),
+  omh_test.match_1(),
+  'F-save_match-02'
+);
+RESET ROLE;
+SELECT results_eq(
+  format($q$SELECT tournament_rule_id, comment, manual_points_1_title, created_at
+     FROM public.matches WHERE id = %L$q$, omh_test.match_1()),
+  $q$VALUES (omh_test.t_rule_free(), NULL::text, '席順'::text, now() - interval '1 day')$q$,
+  'F-save_match-02 match'
+);
+SELECT is(
+  (SELECT jsonb_agg(to_jsonb(r) - ARRAY['id', 'match_id', 'created_at', 'updated_at'] ORDER BY r.seat)
+   FROM public.match_results r WHERE r.match_id = omh_test.match_1()),
+  omh_test.match_results_json(omh_test.part_guest()),
+  'F-save_match-02 results'
+);
+
+-- ここから先は失敗だけ。最後まで、試合の数と match_1 の中身が変わらない
+CREATE TEMP TABLE omh_before ON COMMIT DROP AS
+SELECT
+  omh_test.match_snapshot(omh_test.match_1()) AS snapshot,
+  (SELECT count(*) FROM public.matches) AS matches,
+  (SELECT count(*) FROM public.match_results) AS results;
+
+SELECT omh_test.set_auth(omh_test.auth_a());
+SET LOCAL ROLE authenticated;
+SELECT throws_ok(
+  $q$SELECT public.save_match(omh_test.tournament_1(), omh_test.t_rule_used(),
+    omh_test.match_results_json('11000000-0000-4000-8000-0000000000ff'))$q$,
+  'P0001', NULL, 'F-save_match-03'
+);
+RESET ROLE;
+SELECT results_eq(
+  'SELECT (SELECT count(*) FROM public.matches), (SELECT count(*) FROM public.match_results)',
+  'SELECT matches, results FROM omh_before',
+  'F-save_match-03 nothing left'
+);
+
+SELECT omh_test.set_auth(omh_test.auth_a());
+SET LOCAL ROLE authenticated;
+SELECT throws_ok(
+  $q$SELECT public.save_match(omh_test.tournament_1(), omh_test.t_rule_used(),
+    omh_test.match_results_json('11000000-0000-4000-8000-0000000000ff'),
+    omh_test.match_1(), '失敗')$q$,
+  'P0001', NULL, 'F-save_match-04'
+);
+RESET ROLE;
+SELECT is(omh_test.match_snapshot(omh_test.match_1()), (SELECT snapshot FROM omh_before), 'F-save_match-04 unchanged');
+
+SELECT omh_test.set_auth(omh_test.auth_a());
+SET LOCAL ROLE authenticated;
+SELECT throws_ok(
+  $q$SELECT public.save_match(omh_test.tournament_1(), omh_test.t_rule_used(),
+    omh_test.match_results_json(north_seat => 'east'), omh_test.match_1(), '失敗')$q$,
+  '23505', NULL, 'F-save_match-05'
+);
+RESET ROLE;
+SELECT is(omh_test.match_snapshot(omh_test.match_1()), (SELECT snapshot FROM omh_before), 'F-save_match-05 unchanged');
+
+SELECT omh_test.set_auth(omh_test.auth_a());
+SET LOCAL ROLE authenticated;
+SELECT throws_ok(
+  $q$SELECT public.save_match(omh_test.tournament_1(), omh_test.t_rule_used(),
+    omh_test.match_results_json(north_score => 9999999999), omh_test.match_1(), '失敗')$q$,
+  '22003', NULL, 'F-save_match-06'
+);
+RESET ROLE;
+SELECT is(omh_test.match_snapshot(omh_test.match_1()), (SELECT snapshot FROM omh_before), 'F-save_match-06 unchanged');
+
+SELECT omh_test.set_auth(omh_test.auth_a());
+SET LOCAL ROLE authenticated;
+SELECT throws_ok(
+  $q$SELECT public.save_match(omh_test.tournament_1(), 'f0000000-0000-4000-8000-0000000000a1',
+    omh_test.match_results_json(), omh_test.match_1(), '失敗')$q$,
+  '23503', NULL, 'F-save_match-07'
+);
+RESET ROLE;
+SELECT is(omh_test.match_snapshot(omh_test.match_1()), (SELECT snapshot FROM omh_before), 'F-save_match-07 unchanged');
+
+SELECT omh_test.set_auth(omh_test.auth_a());
+SET LOCAL ROLE authenticated;
+SELECT throws_ok(
+  $q$SELECT public.save_match('e0000000-0000-4000-8000-0000000000a1', 'f0000000-0000-4000-8000-0000000000a1',
+    omh_test.match_results_json(), omh_test.match_1(), '失敗')$q$,
+  'P0002', NULL, 'F-save_match-08'
+);
+RESET ROLE;
+SELECT is(omh_test.match_snapshot(omh_test.match_1()), (SELECT snapshot FROM omh_before), 'F-save_match-08 unchanged');
+
+SELECT omh_test.set_auth(omh_test.auth_b());
+SET LOCAL ROLE authenticated;
+SELECT throws_ok(
+  $q$SELECT public.save_match(omh_test.tournament_1(), omh_test.t_rule_used(), omh_test.match_results_json())$q$,
+  '42501', NULL, 'F-save_match-09 B'
+);
+SELECT throws_ok(
+  $q$SELECT public.save_match(omh_test.tournament_1(), omh_test.t_rule_used(),
+    omh_test.match_results_json(), omh_test.match_1(), '失敗')$q$,
+  'P0002', NULL, 'F-save_match-10 B'
+);
+RESET ROLE;
+SELECT omh_test.set_auth(omh_test.auth_l());
+SET LOCAL ROLE authenticated;
+SELECT throws_ok(
+  $q$SELECT public.save_match(omh_test.tournament_1(), omh_test.t_rule_used(), omh_test.match_results_json())$q$,
+  '42501', NULL, 'F-save_match-09 L'
+);
+SELECT throws_ok(
+  $q$SELECT public.save_match(omh_test.tournament_1(), omh_test.t_rule_used(),
+    omh_test.match_results_json(), omh_test.match_1(), '失敗')$q$,
+  'P0002', NULL, 'F-save_match-10 L'
+);
+RESET ROLE;
+SELECT omh_test.set_auth(NULL);
+SET LOCAL ROLE anon;
+SELECT throws_ok(
+  $q$SELECT public.save_match(omh_test.tournament_1(), omh_test.t_rule_used(), omh_test.match_results_json())$q$,
+  '42501', NULL, 'F-save_match-11 create'
+);
+SELECT throws_ok(
+  $q$SELECT public.save_match(omh_test.tournament_1(), omh_test.t_rule_used(),
+    omh_test.match_results_json(), omh_test.match_1(), '失敗')$q$,
+  '42501', NULL, 'F-save_match-11 update'
+);
+RESET ROLE;
+SELECT results_eq(
+  'SELECT (SELECT count(*) FROM public.matches), (SELECT count(*) FROM public.match_results)',
+  'SELECT matches, results FROM omh_before',
+  'F-save_match-09 / 11 no match added'
+);
+SELECT is(omh_test.match_snapshot(omh_test.match_1()), (SELECT snapshot FROM omh_before), 'F-save_match-10 / 11 unchanged');
 
 SELECT omh_test.set_auth(omh_test.auth_a());
 SET LOCAL ROLE authenticated;
