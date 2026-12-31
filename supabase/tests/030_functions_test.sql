@@ -18,7 +18,9 @@ SELECT ok(
   AND NOT has_function_privilege('anon', 'public.join_community(text)', 'EXECUTE')
   AND NOT has_function_privilege('anon', 'public.leave_community(uuid)', 'EXECUTE')
   AND NOT has_function_privilege('anon', 'public.withdraw_account()', 'EXECUTE')
-  AND NOT has_function_privilege('anon', 'public.save_match(uuid,uuid,jsonb,uuid,text,text,text,text)', 'EXECUTE'),
+  AND NOT has_function_privilege('anon', 'public.save_match(uuid,uuid,jsonb,uuid,text,text,text,text)', 'EXECUTE')
+  AND NOT has_function_privilege('anon', 'public.save_point_adjustments(uuid,jsonb,text,text,text,text,text)', 'EXECUTE')
+  AND NOT has_function_privilege('anon', 'public.delete_tournament(uuid)', 'EXECUTE'),
   'M-07'
 );
 SELECT ok(
@@ -26,7 +28,9 @@ SELECT ok(
   AND has_function_privilege('authenticated', 'public.join_community(text)', 'EXECUTE')
   AND has_function_privilege('authenticated', 'public.leave_community(uuid)', 'EXECUTE')
   AND has_function_privilege('authenticated', 'public.withdraw_account()', 'EXECUTE')
-  AND has_function_privilege('authenticated', 'public.save_match(uuid,uuid,jsonb,uuid,text,text,text,text)', 'EXECUTE'),
+  AND has_function_privilege('authenticated', 'public.save_match(uuid,uuid,jsonb,uuid,text,text,text,text)', 'EXECUTE')
+  AND has_function_privilege('authenticated', 'public.save_point_adjustments(uuid,jsonb,text,text,text,text,text)', 'EXECUTE')
+  AND has_function_privilege('authenticated', 'public.delete_tournament(uuid)', 'EXECUTE'),
   'M-08'
 );
 SELECT ok(
@@ -62,10 +66,12 @@ SELECT ok(
   'M-10'
 );
 SELECT ok(
-  (SELECT NOT p.prosecdef AND array_to_string(p.proconfig, ',') LIKE '%search_path=%'
+  (SELECT count(*) = 3
+     AND bool_and(NOT p.prosecdef AND array_to_string(p.proconfig, ',') LIKE '%search_path=%')
    FROM pg_proc p
    JOIN pg_namespace n ON n.oid = p.pronamespace
-   WHERE n.nspname = 'public' AND p.proname = 'save_match'),
+   WHERE n.nspname = 'public'
+     AND p.proname IN ('save_match', 'save_point_adjustments', 'delete_tournament')),
   'M-12'
 );
 
@@ -300,6 +306,254 @@ SELECT results_eq(
   'F-save_match-09 / 11 no match added'
 );
 SELECT is(omh_test.match_snapshot(omh_test.match_1()), (SELECT snapshot FROM omh_before), 'F-save_match-10 / 11 unchanged');
+
+-- save_point_adjustments / delete_tournament
+-- 大会と配下の全列。前後の比較に使う
+CREATE FUNCTION omh_test.tournament_snapshot(target uuid)
+RETURNS jsonb
+LANGUAGE sql
+AS $$
+  SELECT jsonb_build_object(
+    'tournament', (SELECT to_jsonb(t) FROM public.tournaments t WHERE t.id = target),
+    'rules', (
+      SELECT jsonb_agg(to_jsonb(r) ORDER BY r.id)
+      FROM public.tournament_rules r WHERE r.tournament_id = target
+    ),
+    'participants', (
+      SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id)
+      FROM public.tournament_participants p WHERE p.tournament_id = target
+    ),
+    'adjustments', (
+      SELECT jsonb_agg(to_jsonb(a) ORDER BY a.id)
+      FROM public.tournament_point_adjustments a
+      JOIN public.tournament_participants p ON p.id = a.tournament_participant_id
+      WHERE p.tournament_id = target
+    ),
+    'matches', (
+      SELECT jsonb_agg(omh_test.match_snapshot(m.id) ORDER BY m.id)
+      FROM public.matches m WHERE m.tournament_id = target
+    )
+  )
+$$;
+
+CREATE FUNCTION omh_test.adjustment_json(participant uuid, first_points numeric)
+RETURNS jsonb
+LANGUAGE sql
+AS $$
+  SELECT jsonb_build_object(
+    'tournament_participant_id', participant,
+    'adjustment_points_1', first_points, 'adjustment_points_2', 2.5,
+    'adjustment_points_3', 3, 'adjustment_points_4', 4, 'adjustment_points_5', 5
+  )
+$$;
+
+-- 別の大会にも、参加者・試合・結果・修正ポイントを入れる
+INSERT INTO public.tournament_participants (id, tournament_id, guest_display_name) VALUES
+  ('11000000-0000-4000-8000-0000000000a1', 'e0000000-0000-4000-8000-0000000000a1', '別の大会のゲスト'),
+  ('11000000-0000-4000-8000-0000000000a2', 'e0000000-0000-4000-8000-0000000000a1', '修正ポイントなし');
+INSERT INTO public.tournament_point_adjustments (
+  tournament_participant_id,
+  adjustment_points_1, adjustment_points_2, adjustment_points_3, adjustment_points_4, adjustment_points_5
+) VALUES ('11000000-0000-4000-8000-0000000000a1', 1, 0, 0, 0, 0);
+INSERT INTO public.matches (id, tournament_id, tournament_rule_id) VALUES (
+  '12000000-0000-4000-8000-0000000000a1',
+  'e0000000-0000-4000-8000-0000000000a1', 'f0000000-0000-4000-8000-0000000000a1'
+);
+SELECT omh_test.insert_match_result(
+  '13000000-0000-4000-8000-0000000000a1', '12000000-0000-4000-8000-0000000000a1',
+  '11000000-0000-4000-8000-0000000000a1', 'east'
+);
+
+UPDATE public.tournaments
+SET adjustment_points_1_title = '前の1', adjustment_points_2_title = '前の2'
+WHERE id = omh_test.tournament_1();
+INSERT INTO public.tournament_point_adjustments (
+  tournament_participant_id,
+  adjustment_points_1, adjustment_points_2, adjustment_points_3, adjustment_points_4, adjustment_points_5
+) VALUES (omh_test.part_guest(), 7, 0, 0, 0, 0);
+
+SELECT omh_test.set_auth(omh_test.auth_a());
+SET LOCAL ROLE authenticated;
+SELECT lives_ok(
+  $q$SELECT public.save_point_adjustments(
+    omh_test.tournament_1(),
+    jsonb_build_array(
+      omh_test.adjustment_json(omh_test.part_a(), -1.5),
+      omh_test.adjustment_json(omh_test.part_c(), 10)
+    ),
+    adjustment_points_2_title => '席順')$q$,
+  'F-save_point_adjustments-01'
+);
+RESET ROLE;
+SELECT results_eq(
+  $q$SELECT adjustment_points_1_title, adjustment_points_2_title, adjustment_points_3_title,
+       adjustment_points_4_title, adjustment_points_5_title
+     FROM public.tournaments WHERE id = omh_test.tournament_1()$q$,
+  $q$VALUES (NULL::text, '席順'::text, NULL::text, NULL::text, NULL::text)$q$,
+  'F-save_point_adjustments-01 titles'
+);
+SELECT results_eq(
+  $q$SELECT a.tournament_participant_id, a.adjustment_points_1, a.adjustment_points_2,
+       a.adjustment_points_3, a.adjustment_points_4, a.adjustment_points_5
+     FROM public.tournament_point_adjustments a
+     JOIN public.tournament_participants p ON p.id = a.tournament_participant_id
+     WHERE p.tournament_id = omh_test.tournament_1()
+     ORDER BY a.tournament_participant_id$q$,
+  $q$VALUES
+     (omh_test.part_a(), -1.5, 2.5, 3::numeric, 4::numeric, 5::numeric),
+     (omh_test.part_c(), 10, 2.5, 3, 4, 5),
+     (omh_test.part_guest(), 7, 0, 0, 0, 0)$q$,
+  'F-save_point_adjustments-01 values'
+);
+
+-- ここから F-delete_tournament-04 までは失敗だけ。2 つの大会の中身が変わらない
+CREATE TEMP TABLE omh_before_tournament ON COMMIT DROP AS
+SELECT
+  omh_test.tournament_snapshot(omh_test.tournament_1()) AS snapshot,
+  omh_test.tournament_snapshot('e0000000-0000-4000-8000-0000000000a1') AS other;
+CREATE FUNCTION omh_test.tournaments_unchanged(description text)
+RETURNS SETOF text
+LANGUAGE sql
+AS $$
+  SELECT is(
+    jsonb_build_array(
+      omh_test.tournament_snapshot(omh_test.tournament_1()),
+      omh_test.tournament_snapshot('e0000000-0000-4000-8000-0000000000a1')
+    ),
+    (SELECT jsonb_build_array(snapshot, other) FROM omh_before_tournament),
+    description
+  )
+$$;
+
+SELECT omh_test.set_auth(omh_test.auth_a());
+SET LOCAL ROLE authenticated;
+SELECT throws_ok(
+  $q$SELECT public.save_point_adjustments(omh_test.tournament_1(), jsonb_build_array(
+    omh_test.adjustment_json(omh_test.part_a(), 99),
+    omh_test.adjustment_json('11000000-0000-4000-8000-0000000000ff', 99)), '失敗')$q$,
+  'P0002', NULL, 'F-save_point_adjustments-02'
+);
+RESET ROLE;
+SELECT omh_test.tournaments_unchanged('F-save_point_adjustments-02 unchanged');
+
+SELECT omh_test.set_auth(omh_test.auth_a());
+SET LOCAL ROLE authenticated;
+SELECT throws_ok(
+  $q$SELECT public.save_point_adjustments(omh_test.tournament_1(), jsonb_build_array(
+    omh_test.adjustment_json(omh_test.part_a(), 99),
+    omh_test.adjustment_json('11000000-0000-4000-8000-0000000000a2', 99)), '失敗')$q$,
+  'P0002', NULL, 'F-save_point_adjustments-03'
+);
+RESET ROLE;
+SELECT omh_test.tournaments_unchanged('F-save_point_adjustments-03 unchanged');
+
+SELECT omh_test.set_auth(omh_test.auth_a());
+SET LOCAL ROLE authenticated;
+SELECT throws_ok(
+  $q$SELECT public.save_point_adjustments(omh_test.tournament_1(), jsonb_build_array(
+    omh_test.adjustment_json(omh_test.part_a(), 99),
+    omh_test.adjustment_json(omh_test.part_c(), NULL)), '失敗')$q$,
+  '23502', NULL, 'F-save_point_adjustments-04'
+);
+RESET ROLE;
+SELECT omh_test.tournaments_unchanged('F-save_point_adjustments-04 unchanged');
+
+SELECT omh_test.set_auth(omh_test.auth_a());
+SET LOCAL ROLE authenticated;
+SELECT throws_ok(
+  $q$SELECT public.save_point_adjustments('e0000000-0000-4000-8000-0000000000ff', '[]')$q$,
+  'P0002', NULL, 'F-save_point_adjustments-05'
+);
+SELECT throws_ok(
+  $q$SELECT public.delete_tournament('e0000000-0000-4000-8000-0000000000ff')$q$,
+  'P0002', NULL, 'F-delete_tournament-03'
+);
+RESET ROLE;
+
+SELECT omh_test.set_auth(omh_test.auth_b());
+SET LOCAL ROLE authenticated;
+SELECT throws_ok(
+  $q$SELECT public.save_point_adjustments(omh_test.tournament_1(),
+    jsonb_build_array(omh_test.adjustment_json(omh_test.part_a(), 99)), '失敗')$q$,
+  'P0002', NULL, 'F-save_point_adjustments-06 B'
+);
+SELECT throws_ok(
+  $q$SELECT public.delete_tournament(omh_test.tournament_1())$q$,
+  'P0002', NULL, 'F-delete_tournament-01 B'
+);
+RESET ROLE;
+SELECT omh_test.set_auth(omh_test.auth_l());
+SET LOCAL ROLE authenticated;
+SELECT throws_ok(
+  $q$SELECT public.save_point_adjustments(omh_test.tournament_1(),
+    jsonb_build_array(omh_test.adjustment_json(omh_test.part_a(), 99)), '失敗')$q$,
+  'P0002', NULL, 'F-save_point_adjustments-06 L'
+);
+SELECT throws_ok(
+  $q$SELECT public.delete_tournament(omh_test.tournament_1())$q$,
+  'P0002', NULL, 'F-delete_tournament-01 L'
+);
+RESET ROLE;
+SELECT omh_test.set_auth(NULL);
+SET LOCAL ROLE anon;
+SELECT throws_ok(
+  $q$SELECT public.save_point_adjustments(omh_test.tournament_1(),
+    jsonb_build_array(omh_test.adjustment_json(omh_test.part_a(), 99)), '失敗')$q$,
+  '42501', NULL, 'F-save_point_adjustments-07'
+);
+SELECT throws_ok(
+  $q$SELECT public.delete_tournament(omh_test.tournament_1())$q$,
+  '42501', NULL, 'F-delete_tournament-02'
+);
+RESET ROLE;
+SELECT omh_test.tournaments_unchanged(
+  'F-save_point_adjustments-05〜07 / F-delete_tournament-01〜03 unchanged'
+);
+
+-- 最後の大会の行だけ消せなくして、先に消した分も戻ることを見る
+CREATE FUNCTION omh_test.reject_delete()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  RAISE EXCEPTION 'テスト用の失敗';
+END;
+$$;
+CREATE TRIGGER trg_omh_test_reject_delete
+  BEFORE DELETE ON public.tournaments
+  FOR EACH ROW EXECUTE FUNCTION omh_test.reject_delete();
+SELECT omh_test.set_auth(omh_test.auth_a());
+SET LOCAL ROLE authenticated;
+SELECT throws_ok(
+  $q$SELECT public.delete_tournament(omh_test.tournament_1())$q$,
+  'P0001', 'テスト用の失敗', 'F-delete_tournament-04'
+);
+RESET ROLE;
+DROP TRIGGER trg_omh_test_reject_delete ON public.tournaments;
+SELECT omh_test.tournaments_unchanged('F-delete_tournament-04 unchanged');
+
+SELECT omh_test.set_auth(omh_test.auth_a());
+SET LOCAL ROLE authenticated;
+SELECT lives_ok(
+  $q$SELECT public.delete_tournament('e0000000-0000-4000-8000-0000000000a1')$q$,
+  'F-delete_tournament-05'
+);
+RESET ROLE;
+SELECT is(
+  (SELECT count(*)::int FROM public.tournaments WHERE id = 'e0000000-0000-4000-8000-0000000000a1')
+  + (SELECT count(*)::int FROM public.tournament_rules WHERE tournament_id = 'e0000000-0000-4000-8000-0000000000a1')
+  + (SELECT count(*)::int FROM public.tournament_participants WHERE tournament_id = 'e0000000-0000-4000-8000-0000000000a1')
+  + (SELECT count(*)::int FROM public.tournament_point_adjustments WHERE tournament_participant_id = '11000000-0000-4000-8000-0000000000a1')
+  + (SELECT count(*)::int FROM public.matches WHERE tournament_id = 'e0000000-0000-4000-8000-0000000000a1')
+  + (SELECT count(*)::int FROM public.match_results WHERE match_id = '12000000-0000-4000-8000-0000000000a1'),
+  0,
+  'F-delete_tournament-05 all gone'
+);
+SELECT is(
+  omh_test.tournament_snapshot(omh_test.tournament_1()),
+  (SELECT snapshot FROM omh_before_tournament),
+  'F-delete_tournament-05 other tournament kept'
+);
 
 SELECT omh_test.set_auth(omh_test.auth_a());
 SET LOCAL ROLE authenticated;

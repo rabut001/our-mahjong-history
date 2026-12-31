@@ -271,7 +271,7 @@ erDiagram
 | 試合を消す | 試合結果は CASCADE |
 | 大会参加者を消す | 試合結果がある間は RESTRICT。修正ポイント行は CASCADE |
 | 大会ルールを消す | 試合が紐づいている間は RESTRICT |
-| 大会を消す | 試合・参加者が残っている間は RESTRICT。アプリが子から消す |
+| 大会を消す | 試合・参加者・ルールが残っている間は RESTRICT。[`delete_tournament`](#rpc) が子から消す |
 | 麻雀グループの明示削除 | **空のときだけ**（大会 0 件かつ既定ルール 0 件）。そうでなければ RESTRICT。メンバーシップ・招待コードは CASCADE。操作ログは残す |
 | 最後の 1 人の離脱 | 麻雀グループごと消す。大会・既定ルールが残っていても CASCADE（試合・参加者等も含む）。孤児を残さない。入口は `leave_community` / `withdraw_account` / 最後のメンバーシップ DELETE（trigger） |
 | ユーザー退会 | `profiles` は消さない（墓石）。メンバーシップはすべての麻雀グループから削除（最後の 1 人なら上の離脱と同じ）。`auth.users` は消す |
@@ -297,7 +297,7 @@ erDiagram
 | `community_memberships` | 同じ表（この行の `community_id` について、呼び出し人のメンバーシップがある） | 可（同じ麻雀グループのメンバー一覧。抜けた人の行は無い） | 不可（`join_community` または `create_community`） | 不可 | 可（**除名**は他人の行の直接 DELETE。**離脱**の正規経路は `leave_community`。自分の行の直接 DELETE も RLS 上は可）。**最後の 1 行**が消えたら麻雀グループごと消す（trigger。空でない麻雀グループの直接 DELETE は使わない） |
 | `community_rules` | `community_memberships`（この行の `community_id`） | 可 | 可 | 可 | 可 |
 | `community_invite_codes` | `community_memberships`（この行の `community_id`） | 可。**未所属者は不可**（参加はコードを渡す関数） | 可 | 可（実装都合。業務操作の再発行は差し替え） | 可 |
-| `tournaments` | `community_memberships`（この行の `community_id`） | 可 | 可 | 可 | 可。試合・参加者が残っている間は FK で RESTRICT（子から消す） |
+| `tournaments` | `community_memberships`（この行の `community_id`） | 可 | 可 | 可 | 可。試合・参加者・ルールが残っている間は FK で RESTRICT（`delete_tournament` で子から消す） |
 | `tournament_rules` | `tournaments`（`tournament_id`）→ `community_memberships`（大会の `community_id`） | 可 | 可 | 可。**試合が 1 件でも紐づいていれば不可**（trigger 等） | 可。試合が紐づいている間は RESTRICT |
 | `tournament_participants` | `tournaments`（`tournament_id`）→ `community_memberships`（大会の `community_id`） | 可 | 可。`user_id` を付けるならその人は当該麻雀グループの **現メンバー**（墓石不可）。ゲストは表示名 | 可。`user_id` を付ける／変える場合も現メンバーであること | 可。試合結果がある間は RESTRICT。修正ポイントは CASCADE |
 | `tournament_point_adjustments` | `tournament_participants` → `tournaments` → `community_memberships`（大会の `community_id`） | 可 | 可 | 可 | 可 |
@@ -339,17 +339,31 @@ Server Action から `supabase.rpc` で呼ぶ。`authenticated` だけが実行�
 
 2 に失敗しても、退会は完了として進める（墓石は元に戻せず、本人にできることも無い）。残った `auth.users` は、下の `private.delete_withdrawn_auth_users` か、本人が次にログインしたときの[案内](ui/community.md#トップcommunities)で消える。
 
-**試合の保存**: SECURITY INVOKER。表の RLS と制約が、直接操作するときと同じように効く。
+**試合と大会**: SECURITY INVOKER。表の RLS と制約が、直接操作するときと同じように効く。関数にするのは、複数の表を 1 つのトランザクションで変えるため。途中で失敗したら、呼ぶ前の状態がそのまま残る。
 
 | 関数 | 戻り | 内容 |
 |------|------|------|
 | `save_match(tournament_id uuid, tournament_rule_id uuid, results jsonb, match_id uuid 省略可, comment text 省略可, manual_points_1_title text 省略可, …2, …3)` | 試合 ID | `match_id` が無ければ `matches` を INSERT、あれば UPDATE し、`match_results` を `results` の内容に入れ替える |
+| `save_point_adjustments(tournament_id uuid, adjustments jsonb, adjustment_points_1_title text 省略可, …2, …3, …4, …5)` | なし | `tournaments` の修正ポイントのタイトルを UPDATE し、`adjustments` の人の `tournament_point_adjustments` を足すか上書きする |
+| `delete_tournament(tournament_id uuid)` | なし | 大会を、試合・参加者・ルールごと消す。試合結果と修正ポイントは CASCADE で消える |
 
-- 関数にするのは、試合と結果を 1 つのトランザクションで保存するため。途中で失敗したら、編集前の試合と結果がそのまま残り、新規作成では何も残らない
+`save_match`:
+
 - `results` は、`match_results` の列名（`id`、`match_id`、日時を除く）をキーにしたオブジェクトの配列。ポイントと順位はアプリが計算して渡す。関数では計算しない
 - `match_id` の試合が、`tournament_id` の大会に無い（消えた、見えない場合も含む）ときは失敗する
 - 省略した文字列は NULL で保存する。編集でも元の値は残さない
 - 結果の件数と家の種類は、関数でも確かめない（[アプリ制約](#試合結果-match_results)）
+
+`save_point_adjustments`:
+
+- `adjustments` は、`tournament_participant_id` と `adjustment_points_1`〜`5` をキーにしたオブジェクトの配列。配列に無い人の値は変えない
+- 省略したタイトルは NULL で保存する。元の値は残さない
+- 大会が無い（消えた、見えない場合も含む）ときと、その大会にいない参加者が 1 人でも含まれるときは失敗する
+
+`delete_tournament`:
+
+- 大会が無い（消えた、見えない場合も含む）ときは失敗する
+- 先に大会の行をロックする。同時に追加されている試合があれば、その保存が終わるのを待って一緒に消す
 
 ### DB の中だけで使う関数
 

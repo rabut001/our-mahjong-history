@@ -160,6 +160,21 @@ code="$(req POST /rpc/save_match "$token_a" "$save_match_body")"
 [[ "$code" == "200" ]] || fail "P-11 expected 200 got $code"
 grep -qE '[0-9a-f-]{36}' /tmp/omh-pgrst-body || fail "P-11 uuid"
 
+save_point_adjustments_body='{"tournament_id":"e0000000-0000-4000-8000-000000000001","adjustment_points_1_title":"席順","adjustments":[{"tournament_participant_id":"11000000-0000-4000-8000-000000000001","adjustment_points_1":1.5,"adjustment_points_2":0,"adjustment_points_3":0,"adjustment_points_4":0,"adjustment_points_5":0}]}'
+delete_tournament_body='{"tournament_id":"e0000000-0000-4000-8000-000000000001"}'
+
+code="$(req POST /rpc/save_point_adjustments "" "$save_point_adjustments_body")"
+[[ "$code" != "200" && "$code" != "201" && "$code" != "204" ]] || fail "P-05 anon save_point_adjustments should fail"
+
+code="$(req POST /rpc/save_point_adjustments "$token_a" "$save_point_adjustments_body")"
+[[ "$code" == "204" || "$code" == "200" ]] || fail "P-12 expected 200/204 got $code"
+
+code="$(req POST /rpc/delete_tournament "" "$delete_tournament_body")"
+[[ "$code" != "200" && "$code" != "201" && "$code" != "204" ]] || fail "P-05 anon delete_tournament should fail"
+
+code="$(req POST /rpc/delete_tournament "$token_a" "$delete_tournament_body")"
+[[ "$code" == "204" || "$code" == "200" ]] || fail "P-13 expected 200/204 got $code"
+
 code="$(req POST /rpc/create_community "$token_a" '{"name":"APIグループ"}')"
 [[ "$code" == "200" ]] || fail "P-01 expected 200 got $code"
 grep -qE '[0-9a-f-]{36}' /tmp/omh-pgrst-body || fail "P-01 uuid"
@@ -173,7 +188,7 @@ code="$(req POST /rpc/leave_community "$token_a" '{"community_id":"c0000000-0000
 code="$(req POST /rpc/withdraw_account "$token_w" '{}')"
 [[ "$code" == "204" || "$code" == "200" ]] || fail "P-04 expected 200/204 got $code"
 
-echo "postgrest-smoke: P-01..P-11 / F-helper-04 OK"
+echo "postgrest-smoke: P-01..P-13 / F-helper-04 OK"
 
 docker exec -i "$container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 >/dev/null <<'SQL'
 SELECT omh_test.cleanup_standard();
