@@ -81,7 +81,7 @@
 
 - 麻雀グループの表名・パス・カラムは `community` のまま（`communities` / `community_id`）。英語識別子は変えない
 - 変更は [docs/development.md](docs/development.md#変更の進め方) の手順で進める
-- コミット・push・PR の作成・マージは、ユーザーが明示的に依頼した場合のみ行う
+- コミット・push・PR の作成・マージは、ユーザーが明示的に依頼した場合のみ行う。例外は Dependabot が自動で作る[更新 PR](docs/development.md#依存の更新-pr) の作成だけで、マージにはやはり依頼が要る
 - PR は、文書も含めて完了の状態にしてから 1 つ出す。完了を記録するためだけの PR は作らない（[手順と例外](docs/development.md#pr-は完了の状態で出す)）
 - `main` へ直接コミット・push しない（GitHub のルールで禁止）。`main` から作業ブランチを切り、PR 経由で入れる
 - PR は CI（`db` / `web` / `e2e`）がすべて通ってからマージする。ドキュメントだけの変更では自動で飛ばされ、合格として扱われる。方法は merge commit
