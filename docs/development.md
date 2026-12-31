@@ -36,7 +36,7 @@ CI と同じ内容を手元で実行する。ホストからでもコンテナ�
 
 | コマンド | 内容 |
 |----------|------|
-| `bash scripts/check.sh web` | lint / 型 / 体裁 / Vitest |
+| `bash scripts/check.sh web` | lint / 型 / 体裁 / Vitest / [据え置きの点検](#据え置き中の版の通知)のテスト |
 | `bash scripts/check.sh db` | DB の静的検査 / pgTAP / PostgREST。先に `supabase start` |
 | `bash scripts/check.sh e2e` | Playwright。先に `supabase start`。ローカル DB にテスト用の行が残る |
 | `bash scripts/check.sh all` | 上の 3 つ |
@@ -81,13 +81,35 @@ CI と同じ内容を手元で実行する。ホストからでもコンテナ�
 
 PR を閉じるだけにしない。理由が残らず、メジャーを閉じた場合は、その依存のマイナーとパッチも届かなくなる。
 
-1. `.github/dependabot.yml` の `ignore` に足し、理由と解除の条件をコメントで書く
-2. [status.md の「据え置き中の版」](status.md#据え置き中の版) に載せる
-3. この 2 つを PR で入れてから、更新 PR を閉じる
+1. `.github/dependabot.yml` の `ignore` に足し、すぐ上にコメントで「理由」「解除」「点検」を書く。書き方はそのファイルにある。抜けていると CI の `web` が失敗する
+2. PR で入れてから、更新 PR を閉じる
+
+一覧の Issue には、次の点検で自動で載る。
 
 `@dependabot ignore` のコメントは使わない。止めたことがリポジトリに残らない。
 
 `versions` で据え置いた範囲は、脆弱性の更新 PR も止まる。GitHub の Security タブに警告が残っていないかを見て、残っていたら手で直す。`update-types` で据え置いたものは止まらない。
+
+### 据え置き中の版の通知
+
+ワークフロー [Held updates](https://github.com/rabut001/our-mahjong-history/actions/workflows/held-updates.yml) が週 1 回、据え置いた依存と Node.js のメジャーを点検し、[ラベル `held-updates` の Issue](https://github.com/rabut001/our-mahjong-history/issues?q=is%3Aissue+label%3Aheld-updates) を書き直す。新しく上げられるようになったときは、Issue にコメントが付く。
+
+コメントが付いたら、上げるかをユーザーが決める。対応範囲が合っただけで、動くことは確かめていない。
+
+- **据え置いた依存**: `ignore` から、コメントごと外す PR を出す。次の確認で更新 PR が届くので、ふつうの更新として見る
+- **Node.js**: ふつうの変更として進める。`engines.node` と `@types/node` を[一緒に上げる](environment.md#版の指定)
+- **今は上げない**: 何もしない。同じ内容では、もう通知されない。Issue は閉じない（閉じても、次の点検で開き直される）
+
+次のときは、点検ができていない。
+
+- **ワークフローが失敗した**: 調べられなかった（Issue は前回のまま残る）か、Issue が 2 つ以上開いている（余分なものを閉じる）。理由はログに出る
+- **Issue の「最終点検」が 2 週間より前**: 定期実行が止まっている。公開リポジトリで 60 日間活動が無いと、GitHub が自動で止める。Actions の画面で有効に戻し、「Run workflow」で動かす
+
+手元で試すには次を実行する。Issue には書かず、書く内容だけを出す。
+
+```bash
+bash scripts/in-container.sh 'node scripts/held-updates/check.mjs | node scripts/held-updates/report.mjs --dry-run'
+```
 
 ### 本番で問題が出たとき
 

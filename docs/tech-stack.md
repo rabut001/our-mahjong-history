@@ -39,6 +39,7 @@ our-mahjong-history/            # リポジトリ名（Our Mahjong History）
 ├── AGENTS.md                 # AI 向け共通ルールの正
 ├── docs/
 ├── scripts/                  # in-container.sh / check.sh / docs-only.sh
+│   └── held-updates/         # 据え置き中の版の点検
 ├── chat-exports/             # 会話の個人保管用。開発の参照には使わない
 ├── .agents/skills/           # AI 共通のスキル
 ├── .claude/skills/           # Claude Code 用。共通分は .agents/ へのリンク
@@ -52,7 +53,7 @@ our-mahjong-history/            # リポジトリ名（Our Mahjong History）
 │   └── supabase-workdir.sh   # --workdir を付けて公式 CLI を呼ぶ
 ├── .github/
 │   ├── dependabot.yml        # 依存の自動更新
-│   └── workflows/ci.yml      # db / web / e2e
+│   └── workflows/            # ci.yml（db / web / e2e）、held-updates.yml（週 1 回）
 ├── web/                      # Next.js アプリ
 │   ├── src/
 │   │   ├── app/              # ルート。読む・並べるだけ
@@ -102,7 +103,12 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 [Dependabot](https://docs.github.com/en/code-security/concepts/supply-chain-security/dependabot-version-updates) が、新しい版と脆弱性を見つけて PR を作る。設定の正は `.github/dependabot.yml`。マージは人が決める（[更新 PR の扱い方](development.md#依存の更新-pr)）。
 
 - **対象**: `web/` の npm（Supabase CLI と Playwright を含む）と、GitHub Actions
-- **対象外**: Node.js のメジャー、開発コンテナの OS のパッケージ、本番の Postgres。間接の依存は、直接の依存と一緒に上がるときか、脆弱性が見つかったときだけ
+- **対象外**: Node.js のメジャー（下の点検で見る）、開発コンテナの OS のパッケージ、本番の Postgres。間接の依存は、直接の依存と一緒に上がるときか、脆弱性が見つかったときだけ
+
+上げずに止めている依存（`ignore`）と Node.js のメジャーは、`.github/workflows/held-updates.yml` が週 1 回点検し、1 つの Issue にまとめる（[通知が来たときの進め方](development.md#据え置き中の版の通知)、[決めた理由](changes/022-held-updates-check/README.md#実装で決めたこと)）。一覧の正は `dependabot.yml`。
+
+- 最新版の情報を取得する job には、書き込みの権限を渡さない。Issue に書く job では、npm を動かさない
+- 新しいワークフローも、使う Actions を `ci.yml` と同じ書き方にすれば、Dependabot が一緒に上げる
 
 ### DB の静的検査
 

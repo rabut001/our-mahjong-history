@@ -1,0 +1,68 @@
+# 据え置き中の版（dependabot.yml の ignore）と Node.js のメジャーを週 1 回点検し、1 つの Issue に書く。
+# 決めた理由は docs/changes/022-held-updates-check/、通知が来たときの進め方は docs/development.md。
+# check job: 最新版の情報を取得して調べる。書き込みの権限を渡さない
+# report job: 結果を Issue に書く。npm を動かさない
+name: Held updates
+
+on:
+  schedule:
+    # 金曜の 7:23（日本時間）。毎時 0 分は混むので避ける
+    - cron: "23 22 * * 4"
+  workflow_dispatch:
+
+permissions: {}
+
+# 同時に動いて Issue を 2 つ作らないようにする
+concurrency:
+  group: held-updates
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      result: ${{ steps.check.outputs.result }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: web/package.json
+
+      # 結果は 1 行の JSON。調べられなければここで失敗し、report は動かない
+      - name: Check
+        id: check
+        run: |
+          result="$(node scripts/held-updates/check.mjs)"
+          printf 'result=%s\n' "$result" | tee -a "$GITHUB_OUTPUT"
+
+  report:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: web/package.json
+
+      # 結果には外から来た文字列が入る。run に直接埋め込まず、環境変数で渡す
+      - name: Write issue
+        env:
+          RESULT: ${{ needs.check.outputs.result }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: printf '%s' "$RESULT" | node scripts/held-updates/report.mjs

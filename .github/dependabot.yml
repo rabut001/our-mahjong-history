@@ -68,16 +68,21 @@ updates:
         update-types:
           - major
 
-    # 据え置くもの。足す・外すときは docs/status.md の「据え置き中の版」も直す。
+    # 据え置くもの。1 つごとに、すぐ上へ「理由」「解除」「点検」を 1 行ずつ書く。
+    # scripts/held-updates/ がこの一覧とコメントを読み、週 1 回点検して Issue に載せる。
+    #   点検: 対応範囲 … 最新版を入れて、ほかの依存の対応範囲に収まるかを見る
+    #   点検: Node.js  … Node.js のメジャーと一緒に上げる
     # versions で書くと脆弱性の更新も止まる。update-types で書けば止まらない
     ignore:
       # 理由: typescript-eslint 8 系（eslint-config-next が使う）が 6.1 未満にしか対応していない
       # 解除: typescript-eslint が対応し、eslint-config-next がその版を使うようになったら
+      # 点検: 対応範囲
       - dependency-name: typescript
         versions:
           - ">=6.1"
       # 理由: 実行環境の Node.js（package.json の engines.node）に合わせる
       # 解除: しない。Node.js のメジャーを上げるときに、手で一緒に上げる
+      # 点検: Node.js
       - dependency-name: "@types/node"
         update-types:
           - version-update:semver-major
