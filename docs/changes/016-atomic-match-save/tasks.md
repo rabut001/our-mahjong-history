@@ -6,22 +6,21 @@
 
 - [x] 画面の操作で再現し、失敗する条件を [README](README.md#原因) に書く
 - [x] 直し方と、[本番への出し方](README.md#本番への出し方)を決める
-- [x] test-cases.md / er.md
-- [ ] tech-stack.md（アプリの PR）
+- [x] test-cases.md / er.md / tech-stack.md
 
 ## 2 実装
 
 - [x] migration `20261231030000_save_match.sql`、pgTAP、PostgREST の通し
 - [x] 生成型
-- [ ] `saveMatch` を `supabase.rpc("save_match")` に変える（アプリの PR）
+- [x] `saveMatch` を `supabase.rpc("save_match")` に変える
 
 ## 3 確認
 
-- [ ] 画面（375px）: 試合の作成と編集が今までどおりできる
-- [ ] 画面: 再現した 2 つの条件で失敗しても、編集前の試合と結果が残り、新規作成では何も残らない
+- [x] 画面（375px）: 試合の作成と編集が今までどおりできる
+- [x] 画面: 再現した 2 つの条件で失敗しても、編集前の試合と結果が残り、新規作成では何も残らない
 - [x] 同じ試合を 10 件同時に編集しても失敗せず、1 つの保存の内容だけが残る
 - [x] 直す前のアプリが、関数を足した DB で動く（DB だけを先に反映した状態。`journey.spec.ts`）
-- [ ] `bash scripts/check.sh` の `web`、`db`、`e2e`（アプリの変更を含めて）
+- [x] `bash scripts/check.sh` の `web`、`db`、`e2e`
 
 ## 4 大会の作成と削除の調査
 
@@ -41,4 +40,4 @@
 
 ## 5 完了
 
-- [ ] この変更の状態を「完了」にする
+- [x] この変更の状態を「完了」にする
