@@ -6,6 +6,7 @@ import {
   loginAsE2eUser,
   openCommunity,
   sectionLink,
+  submitExpectingDisabled,
 } from "./helpers";
 
 const stamp = Date.now();
@@ -35,7 +36,10 @@ test.describe.serial("E-12〜E-18 麻雀グループから試合まで", () => {
     await sectionLink(page, "ルール", "追加").click();
     await expectHeading(page, "ルールを追加");
     await page.getByLabel("表示名").fill(ruleName);
-    await page.getByRole("button", { name: "追加する" }).click();
+    await submitExpectingDisabled(
+      page,
+      page.getByRole("button", { name: "追加する" }),
+    );
     await expectHeading(page, communityName);
     await expect(page.getByText(ruleName, { exact: true })).toBeVisible();
     await page.getByRole("link", { name: `${ruleName}の詳細` }).click();
@@ -148,7 +152,10 @@ test.describe.serial("E-12〜E-18 麻雀グループから試合まで", () => {
     await expect(northScore).toHaveValue("-5000");
     await northScore.fill("15000");
 
-    await page.getByRole("button", { name: "追加する" }).click();
+    await submitExpectingDisabled(
+      page,
+      page.getByRole("button", { name: "追加する" }),
+    );
     await expect(page).toHaveURL(/\/matches\//, { timeout: 20_000 });
     await expectHeading(page, "#1");
     await expect(
@@ -175,7 +182,10 @@ test.describe.serial("E-12〜E-18 麻雀グループから試合まで", () => {
     await page
       .getByLabel(`${e2eDisplayName()}の${adjustmentTitle}`)
       .fill("1.0");
-    await page.getByRole("button", { name: "保存する" }).click();
+    await submitExpectingDisabled(
+      page,
+      page.getByRole("button", { name: "保存する" }),
+    );
     await expectHeading(page, tournamentName);
     await page.getByRole("link", { name: "ポイント補正" }).click();
     await expectHeading(page, "ポイントの補正");

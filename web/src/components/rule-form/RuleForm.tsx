@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  startTransition,
   useActionState,
   useCallback,
   useRef,
@@ -189,7 +190,9 @@ export function RuleForm({
     }
     formData.set("rate", rate);
     formData.set("notes", notes);
-    formAction(formData);
+    startTransition(() => {
+      formAction(formData);
+    });
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {

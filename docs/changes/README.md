@@ -28,3 +28,4 @@ Phase 0〜5 の記録は [tasks.md](../tasks.md)。以降の修正・改善は�
 | 009 | [009-auth-form-ssr](009-auth-form-ssr/) | 未着手 | ログイン・アカウント作成のサーバー描画で `window is not defined` になる |
 | 010 | [010-dependency-automation](010-dependency-automation/) | 未着手 | 依存の自動更新と脆弱性対応。CI の失敗は Claude Code が修正する |
 | 011 | [011-withdraw-auth-delete](011-withdraw-auth-delete/) | 未着手 | 退会時に Auth の削除が失敗しても分からない |
+| 012 | [012-form-action-transition](012-form-action-transition/) | 完了 | ルール・試合・ポイント補正の送信中にボタンが無効にならない |
