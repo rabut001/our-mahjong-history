@@ -25,3 +25,5 @@ Phase 0〜5 の記録は [tasks.md](../tasks.md)。以降の修正・改善は�
 | 006 | [006-devcontainer-non-root](006-devcontainer-non-root/) | 完了 | 開発コンテナを一般ユーザーで動かす |
 | 007 | [007-multi-ai](007-multi-ai/) | 完了 | どの AI でも管理できるようにする |
 | 008 | [008-next-16-5](008-next-16-5/) | 完了 | Next.js を 16.5.3 に更新（フォント取得でビルドが失敗する問題） |
+| 009 | [009-auth-form-ssr](009-auth-form-ssr/) | 未着手 | ログイン・アカウント作成のサーバー描画で `window is not defined` になる |
+| 010 | [010-dependency-automation](010-dependency-automation/) | 未着手 | 依存の自動更新と脆弱性対応。CI の失敗は Claude Code が修正する |
