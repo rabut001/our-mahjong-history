@@ -42,3 +42,4 @@
 | 023 | [023-staging-environment](023-staging-environment/) | 未着手 | 検証用の環境。Vercel の Preview を Supabase の検証用プロジェクトにつなぐ |
 | 024 | [024-auto-merge-and-claude-fix](024-auto-merge-and-claude-fix/) | 未着手 | 更新 PR の自動マージと、CI が失敗したときの Claude Code による修正 |
 | 025 | [025-supabase-ports](025-supabase-ports/) | 完了 | Supabase のポートが先に使われて CI が失敗するのを防ぐ |
+| 026 | [026-revoke-anon-execute](026-revoke-anon-execute/) | 完了 | 未ログインの `anon` が、所属と退会の関数を EXECUTE できないようにする |
