@@ -1,0 +1,102 @@
+# 依存の自動更新。決めた理由は docs/changes/010-dependency-automation/kickoff.md、
+# 届いた PR の扱い方は docs/development.md の「依存の更新 PR」。
+#
+# schedule、cooldown、groups は通常の更新だけに効く。脆弱性の更新は、見つかり次第 1 つずつ届く。
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+      day: friday
+      time: "06:00"
+      timezone: Asia/Tokyo
+    # 公開直後の版を避ける。一緒に上がる間接の依存にも効く
+    cooldown:
+      default-days: 7
+    # package.json の範囲の中の更新でも lockfile を上げる。範囲の下限も、細かく書いてあるものは上がる
+    versioning-strategy: increase
+    # 既定の 5 では、保留中のメジャーの PR がたまると、ほかの更新が届かなくなる
+    open-pull-requests-limit: 10
+
+    # どのグループにも当てはまらない更新は、1 つずつの PR になる。
+    # 1 つの依存が 2 つのグループに当てはまらないように書く（重なったときの動きに頼らない）
+    groups:
+      development:
+        dependency-type: development
+        # next、react と版を揃えるので、下の production に入れる
+        exclude-patterns:
+          - eslint-config-next
+          - "@types/react"
+          - "@types/react-dom"
+        update-types:
+          - minor
+          - patch
+      # 開発用の 3 つも入れるので、dependency-type: production ではなく名前で並べる。
+      # 本番用の依存を足したら、ここにも足す（忘れても、その依存が 1 つずつの PR になるだけ）
+      production:
+        patterns:
+          - "@supabase/*"
+          - next
+          - eslint-config-next
+          - react
+          - react-dom
+          - "@types/react"
+          - "@types/react-dom"
+        update-types:
+          - minor
+          - patch
+      # 版を揃える必要があるもののメジャー
+      next-major:
+        patterns:
+          - next
+          - eslint-config-next
+        update-types:
+          - major
+      react-major:
+        patterns:
+          - react
+          - react-dom
+          - "@types/react"
+          - "@types/react-dom"
+        update-types:
+          - major
+      tailwindcss-major:
+        patterns:
+          - tailwindcss
+          - "@tailwindcss/postcss"
+        update-types:
+          - major
+
+    # 据え置くもの。足す・外すときは docs/status.md の「据え置き中の版」も直す。
+    # versions で書くと脆弱性の更新も止まる。update-types で書けば止まらない
+    ignore:
+      # 理由: typescript-eslint 8 系（eslint-config-next が使う）が 6.1 未満にしか対応していない
+      # 解除: typescript-eslint が対応し、eslint-config-next がその版を使うようになったら
+      - dependency-name: typescript
+        versions:
+          - ">=6.1"
+      # 理由: 3 系はコマンドの指定方法が変わり、本番への反映の手順も直す必要がある
+      # 解除: docs/changes/021-supabase-cli-v3/ で 3 系に上げるとき
+      - dependency-name: supabase
+        update-types:
+          - version-update:semver-major
+      # 理由: 実行環境の Node.js（package.json の engines.node）に合わせる
+      # 解除: しない。Node.js のメジャーを上げるときに、手で一緒に上げる
+      - dependency-name: "@types/node"
+        update-types:
+          - version-update:semver-major
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: friday
+      time: "06:00"
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns:
+          - "*"

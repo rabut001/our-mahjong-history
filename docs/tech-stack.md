@@ -49,7 +49,9 @@ our-mahjong-history/            # リポジトリ名（Our Mahjong History）
 │   ├── init-env.sh           # ホストで .env を書く
 │   ├── supabase-alias.sh     # alias supabase=ラッパー
 │   └── supabase-workdir.sh   # --workdir を付けて公式 CLI を呼ぶ
-├── .github/workflows/ci.yml  # db / web / e2e
+├── .github/
+│   ├── dependabot.yml        # 依存の自動更新
+│   └── workflows/ci.yml      # db / web / e2e
 ├── web/                      # Next.js アプリ
 │   ├── src/
 │   │   ├── app/              # ルート。読む・並べるだけ
@@ -93,6 +95,13 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 `.github/workflows/ci.yml`。`db` / `web` / `e2e` の 3 つの job で、手元の `scripts/check.sh` と同じ内容を実行する。`web` は Supabase を起動しない。
 
 ドキュメントだけの変更では、`changes` job の判定（`scripts/docs-only.sh`）で 3 つとも飛ばす。飛ばしたものは合格として扱われる。
+
+### 依存の自動更新
+
+[Dependabot](https://docs.github.com/en/code-security/concepts/supply-chain-security/dependabot-version-updates) が、新しい版と脆弱性を見つけて PR を作る。設定の正は `.github/dependabot.yml`。マージは人が決める（[更新 PR の扱い方](development.md#依存の更新-pr)）。
+
+- **対象**: `web/` の npm（Supabase CLI と Playwright を含む）と、GitHub Actions
+- **対象外**: Node.js のメジャー、開発コンテナの OS のパッケージ、本番の Postgres。間接の依存は、直接の依存と一緒に上がるときか、脆弱性が見つかったときだけ
 
 ### DB の静的検査
 

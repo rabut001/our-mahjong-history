@@ -12,8 +12,8 @@
 |------|------|
 | アプリ | 本番で稼働中（[our-mahjong-history.vercel.app](https://our-mahjong-history.vercel.app)）。当初の開発は完了。今ある機能は [overview.md](overview.md#機能の範囲) |
 | 本番 DB | migration の反映は手動。反映の状況は `supabase migration list --linked` で見る（[手順](development.md#本番への-migration-の反映)） |
-| 作業中 | （なし） |
-| 次のアクション | [010](changes/010-dependency-automation/)（依存の自動更新）。その後は[予定](#予定)の順 |
+| 作業中 | [010](changes/010-dependency-automation/)（依存の自動更新） |
+| 次のアクション | [010](changes/010-dependency-automation/tasks.md) の設定を `main` に入れ、届いた更新 PR で確かめる。その後は[予定](#予定)の順 |
 
 ## 予定
 
@@ -26,6 +26,14 @@
 5. [024](changes/024-auto-merge-and-claude-fix/): 自動マージと Claude Code による修正。010 の様子を見て、始めるかを決める
 
 監査と 021〜024 のどちらを先にするかは、010 が終わったときに決める。
+
+### 据え置き中の版
+
+上げずに止めている依存。更新 PR が来ないので、忘れないようここに載せる。理由と解除の条件は [`.github/dependabot.yml`](../.github/dependabot.yml) の `ignore` に書く。
+
+- TypeScript 6.1 以上
+- Supabase CLI のメジャー（[021](changes/021-supabase-cli-v3/) で上げる）
+- `@types/node` のメジャー
 
 ## セキュリティ監査の再開
 
