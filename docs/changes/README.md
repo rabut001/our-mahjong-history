@@ -26,7 +26,7 @@
 | 007 | [007-multi-ai](007-multi-ai/) | 完了 | どの AI でも管理できるようにする |
 | 008 | [008-next-16-5](008-next-16-5/) | 完了 | Next.js を 16.5.3 に更新（フォント取得でビルドが失敗する問題） |
 | 009 | [009-auth-form-ssr](009-auth-form-ssr/) | 完了 | ログイン・アカウント作成のサーバー描画で `window is not defined` になる |
-| 010 | [010-dependency-automation](010-dependency-automation/) | 未着手 | 依存の自動更新と脆弱性対応。CI の失敗は Claude Code が修正する |
+| 010 | [010-dependency-automation](010-dependency-automation/) | 未着手 | 依存の自動更新。Dependabot が更新と脆弱性の PR を作り、人がマージする |
 | 011 | [011-withdraw-auth-delete](011-withdraw-auth-delete/) | 完了 | 退会時に Auth の削除が失敗しても分からない |
 | 012 | [012-form-action-transition](012-form-action-transition/) | 完了 | ルール・試合・ポイント補正の送信中にボタンが無効にならない |
 | 013 | [013-skip-docs-only-ci](013-skip-docs-only-ci/) | 完了 | ドキュメントだけの変更で CI とデプロイを省く。プレビューを止める |
@@ -35,3 +35,9 @@
 | 016 | [016-atomic-match-save](016-atomic-match-save/) | 完了 | 試合の保存に失敗すると結果が消える。1 つのトランザクションで保存する |
 | 017 | [017-atomic-tournament-writes](017-atomic-tournament-writes/) | 完了 | 大会の削除とポイントの補正に失敗すると、中途半端な状態が残る。1 つのトランザクションにする |
 | 018 | [018-disable-agent-upgrade](018-disable-agent-upgrade/) | 完了 | 開発サーバを起動するたびに `web/AGENTS.md` が作られる |
+| 019 | [019-fix-npm-vulnerabilities](019-fix-npm-vulnerabilities/) | 未着手 | 今ある npm の脆弱性を直す |
+| 020 | [020-single-version-source](020-single-version-source/) | 未着手 | Node.js、Supabase CLI、Playwright の版の指定を 1 か所に集める |
+| 021 | [021-supabase-cli-v3](021-supabase-cli-v3/) | 未着手 | Supabase CLI を 3 系に上げる |
+| 022 | [022-held-updates-check](022-held-updates-check/) | 未着手 | 据え置き中の版（TypeScript 7 など）を週 1 回点検し、忘れないようにする |
+| 023 | [023-staging-environment](023-staging-environment/) | 未着手 | 検証用の環境。Vercel の Preview を Supabase の検証用プロジェクトにつなぐ |
+| 024 | [024-auto-merge-and-claude-fix](024-auto-merge-and-claude-fix/) | 未着手 | 更新 PR の自動マージと、CI が失敗したときの Claude Code による修正 |
