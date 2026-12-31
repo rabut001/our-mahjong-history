@@ -46,13 +46,14 @@ SQL・policy・関数本体は書かない。属性・FK・判定経路・関数
 | M-03 | `activity_logs` | GRANT | `anon` / `authenticated` | SELECT / INSERT / UPDATE / DELETE がない | アプリロールはすべて不可 |
 | M-04 | `private.trg_append_activity_log` | GRANT EXECUTE | `anon` / `authenticated` | 不可 | trigger は API に出さない |
 | M-05 | 業務テーブル | GRANT | `anon` | 実効的にすべて不可（GRANT を出しても RLS で 0 件・失敗。RPC は M-07） | 未ログインはすべて不可 |
-| M-06 | `private.is_community_member`、RPC 4 本、`private.trg_append_activity_log` | 定義 | — | SECURITY DEFINER の `search_path` が固定 | [DB の静的検査](tech-stack.md#db-の静的検査) |
-| M-07 | RPC 4 本 | GRANT EXECUTE | `anon` | 不可 | Advisor 0028。未ログインは参加できない |
-| M-08 | RPC 4 本 | GRANT EXECUTE | `authenticated` | 可 | allowlist 0029 |
+| M-06 | `private.is_community_member`、DEFINER の RPC 4 本、`private.trg_append_activity_log` | 定義 | — | SECURITY DEFINER の `search_path` が固定 | [DB の静的検査](tech-stack.md#db-の静的検査) |
+| M-07 | RPC 5 本（DEFINER の 4 本と `save_match`） | GRANT EXECUTE | `anon` | 不可 | Advisor 0028。未ログインは参加も保存もできない |
+| M-08 | RPC 5 本 | GRANT EXECUTE | `authenticated` | 可 | DEFINER の 4 本は allowlist 0029 |
 | M-09 | `private.is_community_member` | GRANT EXECUTE | `anon` | 不可 | 未ログインは所属判定を呼べない |
 | M-09b | `private.is_community_member` | GRANT EXECUTE | `authenticated` | 可（policy のため）。PostgREST の `schemas` に `private` は出ない | allowlist 0029。API の RPC には出さない |
-| M-10 | RPC 4 本と `private.is_community_member` | 定義 | — | 引数名に `user_id` / `auth_user_id` / `uid` および `p_` 付きを使わない。本体に `auth.uid()` がある | [DB の静的検査](tech-stack.md#db-の静的検査) |
+| M-10 | DEFINER の RPC 4 本と `private.is_community_member` | 定義 | — | 引数名に `user_id` / `auth_user_id` / `uid` および `p_` 付きを使わない。本体に `auth.uid()` がある | [DB の静的検査](tech-stack.md#db-の静的検査) |
 | M-11 | 業務テーブル | 定義 | — | `community_id` を持たないのは `profiles` / `activity_logs` / `match_results` 等、er.md のとおり。`activity_logs` に `community_id` が無い | [操作ログ](er.md#操作ログ-activity_logs) |
+| M-12 | `save_match` | 定義 | — | SECURITY INVOKER。`search_path` が固定 | RLS をそのまま効かせる（[RPC](er.md#rpc)） |
 
 業務テーブル: `profiles`, `communities`, `community_memberships`, `community_rules`, `community_invite_codes`, `tournaments`, `tournament_rules`, `tournament_participants`, `tournament_point_adjustments`, `matches`, `match_results`, `activity_logs`。
 
@@ -393,6 +394,24 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 | F-withdraw-05 | 直接 UPDATE で F-withdraw-01 と同じ列変更 | A | 失敗 | R-profiles-09〜11 |
 | F-withdraw-06 | 関数のあと `auth.users` が残っていても Postgres 上は墓石 | A | プロフィールはログイン不可の形。Auth 削除は Server Action 側 | Auth は関数の外 |
 
+### `save_match`
+
+「変わらない」は、`matches` の行と `match_results` の全行（ID と日時を含む）が、呼ぶ前と同じであること。
+
+| ID | 操作 | アクター | 期待 | 根拠 |
+|----|------|----------|------|------|
+| F-save_match-01 | `match_id` なしで、結果 4 件 | A | 試合が 1 件増え、戻りがその `id`。結果は渡した値で 4 件。省略した文字列は NULL | 新規作成 |
+| F-save_match-02 | `match_id` ありで、ルール・コメント・参加者・点数を変える | A | 試合の `id` と `created_at` はそのまま。結果は渡した 4 件だけになる | 編集 |
+| F-save_match-03 | 新規作成で、結果の 1 件が大会にいない参加者 | A | 失敗。試合も結果も増えない | 途中で失敗したら何も残らない |
+| F-save_match-04 | 編集で、結果の 1 件が大会にいない参加者（外された人） | A | 失敗。変わらない | 途中で失敗したら編集前のまま |
+| F-save_match-05 | 編集で、同じ家が 2 件 | A | 失敗。変わらない | 同上。UNIQUE (match_id, seat) |
+| F-save_match-06 | 編集で、点数が整数の範囲を超える | A | 失敗。変わらない | 同上 |
+| F-save_match-07 | 編集で、ほかの大会のルール | A | 失敗。変わらない | 使用ルールは同じ大会のもの |
+| F-save_match-08 | `match_id` の試合が、`tournament_id` と違う大会のもの | A | 失敗。変わらない | 大会と試合の組で探す |
+| F-save_match-09 | グループ 1 の大会に新規作成 | B・L | 失敗。試合は増えない | 所属していない |
+| F-save_match-10 | グループ 1 の試合を編集 | B・L | 失敗。変わらない | 同上 |
+| F-save_match-11 | 新規作成・編集 | 未ログイン | 失敗。試合は増えず、変わらない | M-07 |
+
 ### 残った Auth の片付け `private.delete_withdrawn_auth_users`
 
 | ID | 操作 | アクター | 期待 | 根拠 |
@@ -431,12 +450,13 @@ JWT + anon キー。画面テストにはしない。GRANT と RPC 公開の通�
 | P-02 | `POST /rpc/join_community` | B の JWT + 有効コード | 成功 |
 | P-03 | `POST /rpc/leave_community` | A の JWT | 成功 |
 | P-04 | `POST /rpc/withdraw_account` | （専用フィクスチャ）JWT | 成功 |
-| P-05 | 上の 4 RPC | anon キーのみ | 失敗 |
+| P-05 | 上の 4 RPC と `save_match` | anon キーのみ | 失敗 |
 | P-06 | `GET /communities` | A の JWT | グループ 1 のみ |
 | P-07 | `GET /community_invite_codes` | B の JWT | グループ 1 のコードは 0 件 |
 | P-08 | `GET /activity_logs` | A の JWT | 失敗（GRANT または RLS） |
 | P-09 | `POST /community_memberships` | B の JWT | 失敗 |
 | P-10 | `POST /activity_logs` | A の JWT | 失敗 |
+| P-11 | `POST /rpc/save_match`（新規作成。結果は JSON の配列） | A の JWT | 成功。試合 ID が返る |
 
 ---
 

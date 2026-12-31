@@ -32,3 +32,4 @@
 | 013 | [013-skip-docs-only-ci](013-skip-docs-only-ci/) | 完了 | ドキュメントだけの変更で CI とデプロイを省く。プレビューを止める |
 | 014 | [014-keep-played-participants](014-keep-played-participants/) | 完了 | 試合に出た人を大会から外すと試合結果が消える。外せないようにする |
 | 015 | [015-slim-docs](015-slim-docs/) | 完了 | 当初の開発の管理文書をアーカイブし、文書を読む場面で分け直す |
+| 016 | [016-atomic-match-save](016-atomic-match-save/) | 作業中 | 試合の保存に失敗すると結果が消える。1 つのトランザクションで保存する |

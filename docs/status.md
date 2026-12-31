@@ -12,7 +12,7 @@
 |------|------|
 | アプリ | 本番で稼働中（[our-mahjong-history.vercel.app](https://our-mahjong-history.vercel.app)）。当初の開発は完了。今ある機能は [overview.md](overview.md#機能の範囲) |
 | 本番 DB | migration の反映は手動。反映の状況は `supabase migration list --linked` で見る（[手順](development.md#本番への-migration-の反映)） |
-| 作業中 | （なし） |
+| 作業中 | [016](changes/016-atomic-match-save/)（試合の保存に失敗しても、記録が消えないようにする）。DB とアプリの [2 つの PR に分けて出す](changes/016-atomic-match-save/README.md#本番への出し方) |
 | 次のアクション | [010](changes/010-dependency-automation/)（依存の自動更新）。その後、[セキュリティ監査を再開](#セキュリティ監査の再開)する |
 
 ## 予定

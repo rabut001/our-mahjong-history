@@ -128,6 +128,38 @@ code="$(req POST /rpc/withdraw_account "" '{}')"
 code="$(req POST /rpc/is_community_member "$token_a" '{"community_id":"c0000000-0000-4000-8000-000000000001"}')"
 [[ "$code" == "404" || "$code" == "400" || "$code" == "405" ]] || fail "F-helper-04 expected hidden RPC got $code"
 
+save_match_body="$(node --input-type=module <<'EOF'
+const zeros = Object.fromEntries(
+  [
+    "base_points", "uma_points", "tobi_points", "yakitori_points",
+    "other_points_1", "other_points_2", "other_points_3", "other_points_4", "other_points_5",
+    "manual_points_1", "manual_points_2", "manual_points_3", "points",
+  ].map((key) => [key, 0]),
+);
+const seats = { east: "01", south: "03", west: "04", north: "05" };
+process.stdout.write(
+  JSON.stringify({
+    tournament_id: "e0000000-0000-4000-8000-000000000001",
+    tournament_rule_id: "f0000000-0000-4000-8000-000000000001",
+    results: Object.entries(seats).map(([seat, id]) => ({
+      ...zeros,
+      tournament_participant_id: `11000000-0000-4000-8000-0000000000${id}`,
+      seat,
+      score: 25000,
+      rank: 1,
+    })),
+  }),
+);
+EOF
+)"
+
+code="$(req POST /rpc/save_match "" "$save_match_body")"
+[[ "$code" != "200" && "$code" != "201" ]] || fail "P-05 anon save_match should fail"
+
+code="$(req POST /rpc/save_match "$token_a" "$save_match_body")"
+[[ "$code" == "200" ]] || fail "P-11 expected 200 got $code"
+grep -qE '[0-9a-f-]{36}' /tmp/omh-pgrst-body || fail "P-11 uuid"
+
 code="$(req POST /rpc/create_community "$token_a" '{"name":"APIグループ"}')"
 [[ "$code" == "200" ]] || fail "P-01 expected 200 got $code"
 grep -qE '[0-9a-f-]{36}' /tmp/omh-pgrst-body || fail "P-01 uuid"
@@ -141,7 +173,7 @@ code="$(req POST /rpc/leave_community "$token_a" '{"community_id":"c0000000-0000
 code="$(req POST /rpc/withdraw_account "$token_w" '{}')"
 [[ "$code" == "204" || "$code" == "200" ]] || fail "P-04 expected 200/204 got $code"
 
-echo "postgrest-smoke: P-01..P-10 / F-helper-04 OK"
+echo "postgrest-smoke: P-01..P-11 / F-helper-04 OK"
 
 docker exec -i "$container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 >/dev/null <<'SQL'
 SELECT omh_test.cleanup_standard();
