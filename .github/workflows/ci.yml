@@ -1,4 +1,5 @@
 # 手元では scripts/check.sh が同じ内容を実行する。片方を変えたらもう片方も直す。
+# changes job: ドキュメントだけの変更なら下の 3 つを飛ばす（判定は scripts/docs-only.sh）
 # db job: supabase start → lint / advisors / auth.uid 静的検査 → test db → PostgREST
 # web job: web/ の lint / tsc / format / vitest（Supabase は起動しない）
 # e2e job: supabase start → Playwright（docs/e2e-cases.md）
@@ -11,7 +12,32 @@ on:
       - main
 
 jobs:
+  # on の paths-ignore は使わない。必須チェックが結果待ちのまま残り、マージできなくなる。
+  # この job が失敗したときは docs_only が空になり、3 つとも動く。
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      docs_only: ${{ steps.check.outputs.docs_only }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check for docs-only changes
+        id: check
+        env:
+          # PR では main との仮のマージ commit が HEAD なので、1 つ目の親が main
+          BASE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^1' }}
+        run: |
+          docs_only="$(bash scripts/docs-only.sh "$BASE" HEAD)"
+          echo "docs_only=$docs_only" | tee -a "$GITHUB_OUTPUT"
+
   db:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -50,6 +76,8 @@ jobs:
         run: supabase stop
 
   web:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -81,6 +109,8 @@ jobs:
         run: npm test
 
   e2e:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     defaults:
       run:

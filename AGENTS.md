@@ -85,7 +85,7 @@
 - Phase 0〜5 のあとの具体タスクは [docs/changes/](docs/changes/)。Phase 6 とは混ぜない
 - コミット・push・PR の作成・マージは、ユーザーが明示的に依頼した場合のみ行う
 - `main` へ直接コミット・push しない（GitHub のルールで禁止）。`main` から作業ブランチを切り、PR 経由で入れる
-- PR は CI（`db` / `web` / `e2e`）がすべて通ってからマージする。方法は merge commit
+- PR は CI（`db` / `web` / `e2e`）がすべて通ってからマージする。ドキュメントだけの変更では自動で飛ばされ、合格として扱われる。方法は merge commit
 
 ## コマンドの実行
 
