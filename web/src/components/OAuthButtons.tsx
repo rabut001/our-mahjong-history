@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { blockButtonClass } from "@/components/ui";
 import { startOAuthRedirect, type OAuthProvider } from "@/lib/supabase/oauth";
-import { OAUTH_FROM_COOKIE } from "@/lib/supabase/paths";
+import { OAUTH_FROM_COOKIE, oauthCallbackUrl } from "@/lib/supabase/paths";
 
 export function OrDivider() {
   return (
@@ -17,14 +17,14 @@ export function OrDivider() {
 
 type OAuthButtonsProps = {
   mode: "login" | "signup";
-  redirectTo: string;
+  next: string;
   disabled?: boolean;
   callbackError?: string;
 };
 
 export function OAuthButtons({
   mode,
-  redirectTo,
+  next,
   disabled,
   callbackError,
 }: OAuthButtonsProps) {
@@ -37,7 +37,10 @@ export function OAuthButtons({
     setError("");
     setBusy(true);
     document.cookie = `${OAUTH_FROM_COOKIE}=${mode}; Path=/; Max-Age=600; SameSite=Lax`;
-    const result = await startOAuthRedirect(provider, redirectTo);
+    const result = await startOAuthRedirect(
+      provider,
+      oauthCallbackUrl(window.location.origin, next),
+    );
     if (!result.ok) {
       setError(result.message);
     }

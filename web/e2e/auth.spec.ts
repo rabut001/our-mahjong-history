@@ -68,3 +68,20 @@ test("E-07 callback 失敗はログインにメッセージ", async ({ page }) =
     page.getByText("ログインがキャンセルされました。"),
   ).toBeVisible();
 });
+
+test("E-08 ログインの HTML にフォームが入る", async ({ request }) => {
+  const response = await request.get("/login");
+  expect(response.status()).toBe(200);
+  const html = await response.text();
+  expect(html).toMatch(/<input[^>]*type="email"/);
+  expect(html).toMatch(/<button[^>]*>Googleでログイン<\/button>/);
+  expect(html).toMatch(/<button[^>]*>LINEでログイン<\/button>/);
+});
+
+test("E-09 アカウント作成の HTML にボタンが入る", async ({ request }) => {
+  const response = await request.get("/signup");
+  expect(response.status()).toBe(200);
+  const html = await response.text();
+  expect(html).toMatch(/<button[^>]*>Googleで登録<\/button>/);
+  expect(html).toMatch(/<button[^>]*>LINEで登録<\/button>/);
+});
