@@ -13,7 +13,7 @@
 | フェーズ | **Phase 5 完了**。Phase 6（拡張）は明示依頼まで着手しない |
 | コード | `web/` に Next.js 16。ログインから麻雀グループ・ルール・大会・試合・ポイント補正まで実セッション / 実 RLS。計算は `web/src/lib/domain/`（Vitest が [calc-cases.md](calc-cases.md) と 1 対 1）。共通 UI は `web/src/components/ui/`。`MatchForm` / `RuleForm` は内部ブロック分割。CI に `web` job（lint / tsc / format / vitest）と `e2e` job（Playwright が [e2e-cases.md](e2e-cases.md) と 1 対 1）。`db` job は既存。GitHub Actions（`db` / `web` / `e2e`）は緑。見た目の正は [ui-spec.md](ui-spec.md)。試合入力の行順は 素点 → 順位 → 基本 pt。0 でよい行（トビ・祝儀等）は空欄表示（プレースホルダ 0）。計算の意図は [overview.md](overview.md)。ローカル Supabase は `supabase start` で起動する。`web/.env.local` は接続情報と退会用の service role。スキーマ / RLS / RPC / `handle_new_user` の migration あり。生成型は `web/src/lib/supabase/database.types.ts`。`supabase test db` が緑。DB ケースの正は [test-cases.md](test-cases.md)。ドメインの日本語は **麻雀グループ**（表・パス・カラムは `community` のまま）。OAuth は [tech-stack.md](tech-stack.md#認証)。本番 Supabase Cloud は Tokyo の `our-mahjong-history`（`hmkyrdkqqjmomggekxbj`）。schema / RLS / RPC / `handle_new_user` を `db push` 済み。メール確認あり。Google / LINE 有効（LINE は Custom OAuth2 / Manual）。本番アプリは [our-mahjong-history.vercel.app](https://our-mahjong-history.vercel.app)。ユーザーが本番を動かして OK |
 | Git | 公開 [rabut001/our-mahjong-history](https://github.com/rabut001/our-mahjong-history)（`main`） |
-| 次のアクション | [009](changes/009-auth-form-ssr/)（ログイン・アカウント作成のサーバー描画エラー）を直す（修正済み。マージ後に本番で実ログインを確認する）。次に [011](changes/011-withdraw-auth-delete/)（退会時の Auth 削除の失敗検知）、[010](changes/010-dependency-automation/)（依存の自動更新）。その後、[セキュリティ監査を再開](#セキュリティ監査の再開)する。Phase 6 は明示依頼まで着手しない |
+| 次のアクション | [011](changes/011-withdraw-auth-delete/)（退会時の Auth 削除の失敗検知）を直す。次に [010](changes/010-dependency-automation/)（依存の自動更新）。その後、[セキュリティ監査を再開](#セキュリティ監査の再開)する。Phase 6 は明示依頼まで着手しない |
 
 ## セキュリティ監査の再開
 
@@ -27,7 +27,6 @@
 ## ユーザーの確認待ち
 
 - 本番の Redirect URLs が、パスワード再設定の戻り先に足りるか（[001](changes/001-login-signup/tasks.md) の残り 1 件）
-- 本番で Google / LINE でログインでき、`next` の画面へ戻るか（[009](changes/009-auth-form-ssr/tasks.md)）
 
 ## ブロッカー
 

@@ -23,9 +23,9 @@
 - [x] `bash scripts/check.sh web`
 - [x] `bash scripts/check.sh e2e`（先に `supabase start`。ローカル DB にテスト用の行が残る）
 - [x] 本番ビルドで `/login` と `/signup` を開き、サーバーのログに `window is not defined` が出ない
-- [ ] Google / LINE でログインでき、`next` の画面へ戻る（自動テストの対象外。ローカルとプレビューでは使えないので、マージ後に本番でユーザーが確認）
+- [x] Google / LINE でログインでき、`next` の画面へ戻る（自動テストの対象外。ローカルとプレビューでは使えないので、マージ後に本番でユーザーが確認）
 
 ## 4 完了
 
-- [ ] この変更の状態を「完了」にし、[status.md](../../status.md) の「次のアクション」を次の作業へ
-- [ ] PR。CI（`db` / `web` / `e2e`）の合格後にマージ
+- [x] この変更の状態を「完了」にし、[status.md](../../status.md) の「次のアクション」を次の作業へ
+- [x] PR。CI（`db` / `web` / `e2e`）の合格後にマージ
