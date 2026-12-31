@@ -47,13 +47,13 @@ SQL・policy・関数本体は書かない。属性・FK・判定経路・関数
 | M-04 | `private.trg_append_activity_log` | GRANT EXECUTE | `anon` / `authenticated` | 不可 | trigger は API に出さない |
 | M-05 | 業務テーブル | GRANT | `anon` | 実効的にすべて不可（GRANT を出しても RLS で 0 件・失敗。RPC は M-07） | 未ログインはすべて不可 |
 | M-06 | `private.is_community_member`、DEFINER の RPC 4 本、`private.trg_append_activity_log` | 定義 | — | SECURITY DEFINER の `search_path` が固定 | [DB の静的検査](tech-stack.md#db-の静的検査) |
-| M-07 | RPC 5 本（DEFINER の 4 本と `save_match`） | GRANT EXECUTE | `anon` | 不可 | Advisor 0028。未ログインは参加も保存もできない |
-| M-08 | RPC 5 本 | GRANT EXECUTE | `authenticated` | 可 | DEFINER の 4 本は allowlist 0029 |
+| M-07 | RPC 7 本（DEFINER の 4 本と、`save_match`、`save_point_adjustments`、`delete_tournament`） | GRANT EXECUTE | `anon` | 不可 | Advisor 0028。未ログインは参加も保存も削除もできない |
+| M-08 | RPC 7 本 | GRANT EXECUTE | `authenticated` | 可 | DEFINER の 4 本は allowlist 0029 |
 | M-09 | `private.is_community_member` | GRANT EXECUTE | `anon` | 不可 | 未ログインは所属判定を呼べない |
 | M-09b | `private.is_community_member` | GRANT EXECUTE | `authenticated` | 可（policy のため）。PostgREST の `schemas` に `private` は出ない | allowlist 0029。API の RPC には出さない |
 | M-10 | DEFINER の RPC 4 本と `private.is_community_member` | 定義 | — | 引数名に `user_id` / `auth_user_id` / `uid` および `p_` 付きを使わない。本体に `auth.uid()` がある | [DB の静的検査](tech-stack.md#db-の静的検査) |
 | M-11 | 業務テーブル | 定義 | — | `community_id` を持たないのは `profiles` / `activity_logs` / `match_results` 等、er.md のとおり。`activity_logs` に `community_id` が無い | [操作ログ](er.md#操作ログ-activity_logs) |
-| M-12 | `save_match` | 定義 | — | SECURITY INVOKER。`search_path` が固定 | RLS をそのまま効かせる（[RPC](er.md#rpc)） |
+| M-12 | `save_match`、`save_point_adjustments`、`delete_tournament` | 定義 | — | SECURITY INVOKER。`search_path` が固定 | RLS をそのまま効かせる（[RPC](er.md#rpc)） |
 
 業務テーブル: `profiles`, `communities`, `community_memberships`, `community_rules`, `community_invite_codes`, `tournaments`, `tournament_rules`, `tournament_participants`, `tournament_point_adjustments`, `matches`, `match_results`, `activity_logs`。
 
@@ -120,7 +120,7 @@ DB（CHECK / UNIQUE / FK / trigger）で落とすもの。アプリ制約のう�
 | ID | 操作 | 期待 | 根拠 |
 |----|------|------|------|
 | C-tournaments-01 | 同一 `community_id` で同じ `name` を 2 行 | 成功 | 大会名の重複は許す |
-| C-tournaments-02 | 試合または参加者が残っている大会を DELETE | FK RESTRICT | 試合・参加者が残っている間は削除不可 |
+| C-tournaments-02 | 試合または参加者が残っている大会を DELETE | FK RESTRICT | 試合・参加者が残っている間は削除不可。まとめて消すのは [`delete_tournament`](#delete_tournament) |
 | C-tournaments-03 | 子を消したあと大会を DELETE | 成功 | 空なら消せる |
 
 ### 大会参加者 `tournament_participants`
@@ -412,6 +412,30 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 | F-save_match-10 | グループ 1 の試合を編集 | B・L | 失敗。変わらない | 同上 |
 | F-save_match-11 | 新規作成・編集 | 未ログイン | 失敗。試合は増えず、変わらない | M-07 |
 
+### `save_point_adjustments`
+
+「変わらない」は、大会 1 の `tournaments` の行と、`tournament_rules`、`tournament_participants`、`tournament_point_adjustments`、`matches`、`match_results` の全行（ID と日時を含む）が、呼ぶ前と同じであること。`delete_tournament` も同じ。
+
+| ID | 操作 | アクター | 期待 | 根拠 |
+|----|------|----------|------|------|
+| F-save_point_adjustments-01 | 値がある人とまだ無い人の値を渡し、タイトルは 1 つだけ渡す | A | 値がある人は上書き、無い人は追加。渡していない人の値はそのまま。省略したタイトルは NULL | 補正の保存 |
+| F-save_point_adjustments-02 | 1 人が、もういない参加者（外された人） | A | 失敗。変わらない | 途中で失敗したら元のまま |
+| F-save_point_adjustments-03 | 1 人が、同じグループのほかの大会の参加者 | A | 失敗。変わらない。ほかの大会の値も増えない | 大会と参加者の組で確かめる |
+| F-save_point_adjustments-04 | 1 人の値が NULL | A | 失敗。変わらない | 途中で失敗したら元のまま。C-adjustments-02 |
+| F-save_point_adjustments-05 | 無い大会 | A | 失敗 | 見つからない |
+| F-save_point_adjustments-06 | グループ 1 の大会 | B・L | 失敗。変わらない | 所属していない |
+| F-save_point_adjustments-07 | グループ 1 の大会 | 未ログイン | 失敗。変わらない | M-07 |
+
+### `delete_tournament`
+
+| ID | 操作 | アクター | 期待 | 根拠 |
+|----|------|----------|------|------|
+| F-delete_tournament-01 | グループ 1 の大会 | B・L | 失敗。変わらない | 所属していない |
+| F-delete_tournament-02 | グループ 1 の大会 | 未ログイン | 失敗。変わらない | M-07 |
+| F-delete_tournament-03 | 無い大会 | A | 失敗 | 見つからない |
+| F-delete_tournament-04 | 最後の大会の行の DELETE が失敗する（テスト用の trigger） | A | 失敗。変わらない | 途中で失敗したら元のまま |
+| F-delete_tournament-05 | 試合・参加者・ルール・修正ポイントがある大会 | A | 大会と配下がすべて消える。同じグループのほかの大会は残る | 大会の削除 |
+
 ### 残った Auth の片付け `private.delete_withdrawn_auth_users`
 
 | ID | 操作 | アクター | 期待 | 根拠 |
@@ -450,13 +474,15 @@ JWT + anon キー。画面テストにはしない。GRANT と RPC 公開の通�
 | P-02 | `POST /rpc/join_community` | B の JWT + 有効コード | 成功 |
 | P-03 | `POST /rpc/leave_community` | A の JWT | 成功 |
 | P-04 | `POST /rpc/withdraw_account` | （専用フィクスチャ）JWT | 成功 |
-| P-05 | 上の 4 RPC と `save_match` | anon キーのみ | 失敗 |
+| P-05 | 上の 4 RPC と `save_match`、`save_point_adjustments`、`delete_tournament` | anon キーのみ | 失敗 |
 | P-06 | `GET /communities` | A の JWT | グループ 1 のみ |
 | P-07 | `GET /community_invite_codes` | B の JWT | グループ 1 のコードは 0 件 |
 | P-08 | `GET /activity_logs` | A の JWT | 失敗（GRANT または RLS） |
 | P-09 | `POST /community_memberships` | B の JWT | 失敗 |
 | P-10 | `POST /activity_logs` | A の JWT | 失敗 |
 | P-11 | `POST /rpc/save_match`（新規作成。結果は JSON の配列） | A の JWT | 成功。試合 ID が返る |
+| P-12 | `POST /rpc/save_point_adjustments`（値は JSON の配列） | A の JWT | 成功 |
+| P-13 | `POST /rpc/delete_tournament` | A の JWT | 成功 |
 
 ---
 

@@ -656,6 +656,7 @@ export type Database = {
         Args: { comment?: string; name: string }
         Returns: string
       }
+      delete_tournament: { Args: { tournament_id: string }; Returns: undefined }
       join_community: { Args: { code: string }; Returns: string }
       leave_community: { Args: { community_id: string }; Returns: undefined }
       save_match: {
@@ -670,6 +671,18 @@ export type Database = {
           tournament_rule_id: string
         }
         Returns: string
+      }
+      save_point_adjustments: {
+        Args: {
+          adjustment_points_1_title?: string
+          adjustment_points_2_title?: string
+          adjustment_points_3_title?: string
+          adjustment_points_4_title?: string
+          adjustment_points_5_title?: string
+          adjustments: Json
+          tournament_id: string
+        }
+        Returns: undefined
       }
       withdraw_account: { Args: never; Returns: undefined }
     }
