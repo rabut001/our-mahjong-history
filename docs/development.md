@@ -173,7 +173,7 @@ Phase 6: 拡張（MVP 後）
 
 | 作業 | 内容 |
 |------|------|
-| GitHub | 公開リポジトリ。CI（`db` / `web` / `e2e`）が Actions で走る |
+| GitHub | 公開リポジトリ。CI（`db` / `web` / `e2e`）が Actions で走る。ドキュメントだけの変更では飛ばす |
 | Supabase Cloud | migration 適用。メール確認あり（既定メール）。Google / LINE |
 | Vercel | `web/` をデプロイ。環境変数。既定の `*.vercel.app` |
 | Redirect | Site URL と `/auth/callback` を Dashboard に足す |
