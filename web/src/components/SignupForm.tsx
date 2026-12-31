@@ -7,11 +7,7 @@ import { ChevronLeftIcon } from "@/components/NavIcons";
 import { OAuthButtons } from "@/components/OAuthButtons";
 import { Field, blockButtonClass, fieldClass } from "@/components/ui";
 import { signUpWithEmailAction } from "@/lib/data/auth-actions";
-import { CALLBACK_PATH, LOGIN_PATH } from "@/lib/supabase/paths";
-
-function callbackUrl() {
-  return new URL(CALLBACK_PATH, window.location.origin).toString();
-}
+import { HOME_PATH, LOGIN_PATH } from "@/lib/supabase/paths";
 
 export function SignupForm({ callbackError }: { callbackError?: string }) {
   const [view, setView] = useState<"oauth" | "email">("oauth");
@@ -163,7 +159,7 @@ export function SignupForm({ callbackError }: { callbackError?: string }) {
       <main className="px-4 py-4">
         <OAuthButtons
           mode="signup"
-          redirectTo={callbackUrl()}
+          next={HOME_PATH}
           disabled={pending}
           callbackError={callbackError}
         />

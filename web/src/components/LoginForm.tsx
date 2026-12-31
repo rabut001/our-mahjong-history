@@ -6,25 +6,12 @@ import { AppHeader } from "@/components/AppHeader";
 import { OAuthButtons, OrDivider } from "@/components/OAuthButtons";
 import { Field, fieldClass, outlineBlockButtonClass } from "@/components/ui";
 import { signInWithEmailAction } from "@/lib/data/auth-actions";
-import {
-  CALLBACK_PATH,
-  FORGOT_PASSWORD_PATH,
-  HOME_PATH,
-  SIGNUP_PATH,
-} from "@/lib/supabase/paths";
+import { FORGOT_PASSWORD_PATH, SIGNUP_PATH } from "@/lib/supabase/paths";
 
 type LoginFormProps = {
   next: string;
   callbackError?: string;
 };
-
-function callbackUrl(next: string) {
-  const url = new URL(CALLBACK_PATH, window.location.origin);
-  if (next !== HOME_PATH) {
-    url.searchParams.set("next", next);
-  }
-  return url.toString();
-}
 
 export function LoginForm({ next, callbackError }: LoginFormProps) {
   const [email, setEmail] = useState("");
@@ -105,7 +92,7 @@ export function LoginForm({ next, callbackError }: LoginFormProps) {
         <div className="mt-6">
           <OAuthButtons
             mode="login"
-            redirectTo={callbackUrl(next)}
+            next={next}
             disabled={pending}
             callbackError={callbackError}
           />

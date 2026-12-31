@@ -38,6 +38,14 @@ export function authErrorUrl(
   return url;
 }
 
+export function oauthCallbackUrl(origin: string, next: string) {
+  const url = new URL(CALLBACK_PATH, origin);
+  if (next !== HOME_PATH) {
+    url.searchParams.set("next", next);
+  }
+  return url.toString();
+}
+
 export function recoveryCallbackUrl(origin: string) {
   const url = new URL(CALLBACK_PATH, origin);
   url.searchParams.set("next", RESET_PASSWORD_PATH);

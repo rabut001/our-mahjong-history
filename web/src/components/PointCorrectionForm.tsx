@@ -1,6 +1,11 @@
 "use client";
 
-import { useActionState, useState, type FormEvent } from "react";
+import {
+  startTransition,
+  useActionState,
+  useState,
+  type FormEvent,
+} from "react";
 import { formatPoints } from "@/lib/domain";
 import { blockButtonClass, pressableClass } from "@/components/ui";
 import type { FormState } from "@/lib/data/types";
@@ -137,7 +142,9 @@ export function PointCorrectionForm({
     formData.set("tournamentId", tournamentId);
     formData.set("titles", JSON.stringify(titles));
     formData.set("amounts", JSON.stringify(amounts));
-    formAction(formData);
+    startTransition(() => {
+      formAction(formData);
+    });
   }
 
   const canAdd = draft.length < CORRECTION_MAX;
