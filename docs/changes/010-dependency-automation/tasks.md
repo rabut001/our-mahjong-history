@@ -6,7 +6,7 @@
 
 ## 0 準備
 
-- [ ] [009](../009-auth-form-ssr/) が `main` に入っている
+- [ ] [009](../009-auth-form-ssr/) と [011](../011-withdraw-auth-delete/) が `main` に入っている
 - [ ] [notes.md](notes.md) の版と脆弱性の件数を取り直す
 - [ ] [kickoff.md](kickoff.md) の A〜G をユーザーと決め、結論を書く
 - [ ] [notes.md の未確認](notes.md#未確認のこと) のうち、設計に効くものを確かめる。Vercel の設定はユーザーに見てもらう

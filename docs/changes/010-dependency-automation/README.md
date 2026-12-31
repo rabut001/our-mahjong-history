@@ -22,7 +22,7 @@
 
 ## 順番
 
-[009](../009-auth-form-ssr/) → 本件 → セキュリティ監査（`docs/security-audit`）。同じフォルダでの並行作業はしない。
+[009](../009-auth-form-ssr/) → [011](../011-withdraw-auth-delete/) → 本件 → セキュリティ監査（`docs/security-audit`）。同じフォルダでの並行作業はしない。
 
 ## やらないこと
 
