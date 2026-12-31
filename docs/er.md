@@ -315,7 +315,7 @@ erDiagram
 
 ### RPC
 
-Server Action から `supabase.rpc` で呼ぶ。`authenticated` だけが実行できる。
+Server Action から `supabase.rpc` で呼ぶ。`authenticated` だけが実行できる。関数を作るときは、EXECUTE を `PUBLIC` と `anon` の両方から外す。既定の権限で `anon` に直接付く環境があり、`PUBLIC` から外すだけでは残る。
 
 **所属と退会**: SECURITY DEFINER。呼び出し人のユーザー ID は引数に取らず、`auth.uid()` に対応する利用中プロフィールから決める。
 
