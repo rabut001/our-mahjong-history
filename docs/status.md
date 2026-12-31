@@ -12,20 +12,20 @@
 |------|------|
 | アプリ | 本番で稼働中（[our-mahjong-history.vercel.app](https://our-mahjong-history.vercel.app)）。当初の開発は完了。今ある機能は [overview.md](overview.md#機能の範囲) |
 | 本番 DB | migration の反映は手動。反映の状況は `supabase migration list --linked` で見る（[手順](development.md#本番への-migration-の反映)） |
-| 作業中 | [010](changes/010-dependency-automation/)（依存の自動更新） |
-| 次のアクション | [026](changes/026-revoke-anon-execute/) の migration を[本番に反映](development.md#本番への-migration-の反映)する。Supabase CLI の更新 PR（[#26](https://github.com/rabut001/our-mahjong-history/pull/26)）を rebase し、`db` が通ることを確かめる。[010](changes/010-dependency-automation/tasks.md) の残りを進め、その後は[予定](#予定)の順 |
+| 作業中 | （なし） |
+| 次のアクション | [予定](#予定)の 1（027）を始める。届いた更新 PR は[手順](development.md#依存の更新-pr)に沿って見る |
 
 ## 予定
 
 この順で進める。
 
-1. [010](changes/010-dependency-automation/): 依存の自動更新。終わったら、[セキュリティ監査を再開](#セキュリティ監査の再開)できる
+1. 027（フォルダは着手時に作る）: DB の権限を、既定の権限によらず手元・CI・本番で同じにする。今は、GRANT の書き忘れが手元と CI で見えず、本番でだけ失敗する。表や関数を足す変更より先に行う
 2. [021](changes/021-supabase-cli-v3/): Supabase CLI を 3 系に上げる
-3. [022](changes/022-held-updates-check/): 据え置き中の版の点検。010 の後なら、ほかと順番を入れ替えてよい
+3. [022](changes/022-held-updates-check/): 据え置き中の版の点検。ほかと順番を入れ替えてよい
 4. [023](changes/023-staging-environment/): 検証用の環境。できたら、[マージ後に確かめる例外](development.md#pr-は完了の状態で出す)をなくす
-5. [024](changes/024-auto-merge-and-claude-fix/): 自動マージと Claude Code による修正。010 の様子を見て、始めるかを決める
+5. [024](changes/024-auto-merge-and-claude-fix/): 自動マージと Claude Code による修正。[010](changes/010-dependency-automation/) の様子を見て、始めるかを決める
 
-監査と 021〜024 のどちらを先にするかは、010 が終わったときに決める。
+[セキュリティ監査の再開](#セキュリティ監査の再開)と 021〜024 のどちらを先にするかは、[ユーザーが決める](#ユーザーの確認待ち)。
 
 ### 据え置き中の版
 
@@ -46,7 +46,7 @@
 
 ## ユーザーの確認待ち
 
-（なし）
+- 027 の後に、セキュリティ監査と 021〜024 のどちらを先にするか
 
 ## ブロッカー
 
