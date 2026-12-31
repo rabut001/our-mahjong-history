@@ -11,7 +11,7 @@
 | スタイリング | Tailwind CSS 4 | モバイルファースト。トークンは `web/src/app/globals.css` の `@theme` |
 | DB / Auth | Supabase | PostgreSQL + Auth + RLS。`pg_cron` で、退会時に消し損ねた Auth を片付ける |
 | デプロイ | Vercel | 本番はコンテナ化しない |
-| ローカル開発 | Docker | Node 24。ホストに Node は置かない |
+| ローカル開発 | Docker | Node.js の開発コンテナ。ホストに Node は置かない。版の正は [environment.md](environment.md#版の指定) |
 
 ---
 

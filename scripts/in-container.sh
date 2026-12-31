@@ -19,9 +19,12 @@ if [[ -x /usr/local/libexec/omh-supabase.sh ]]; then
 fi
 
 env_file="$root/.devcontainer/.env"
-if ! grep -qs '^LOCAL_WORKSPACE_FOLDER=' "$env_file" || ! grep -qs '^DOCKER_GID=' "$env_file"; then
-  bash "$root/.devcontainer/init-env.sh"
-fi
+for key in LOCAL_WORKSPACE_FOLDER DOCKER_GID NODE_VERSION; do
+  if ! grep -qs "^$key=." "$env_file"; then
+    bash "$root/.devcontainer/init-env.sh"
+    break
+  fi
+done
 
 compose=(docker compose -f "$root/.devcontainer/docker-compose.yml")
 # --no-recreate: Dev Container が作ったコンテナを作り直さない

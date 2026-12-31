@@ -43,15 +43,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Supabase CLI
-        uses: supabase/setup-cli@v1
-        with:
-          version: 2.114.0
-
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: "24"
+          node-version-file: web/package.json
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install
+        working-directory: web
+        run: npm ci
+
+      # supabase CLI は web/ の devDependencies で入る
+      - name: Add Supabase CLI to PATH
+        run: echo "$GITHUB_WORKSPACE/web/node_modules/.bin" >> "$GITHUB_PATH"
 
       - name: Start Supabase
         run: supabase start
@@ -97,7 +102,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: "24"
+          node-version-file: web/package.json
           cache: npm
           cache-dependency-path: web/package-lock.json
 
@@ -127,17 +132,19 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Supabase CLI
-        uses: supabase/setup-cli@v1
-        with:
-          version: 2.114.0
-
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: "24"
+          node-version-file: web/package.json
           cache: npm
           cache-dependency-path: web/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      # supabase CLI は web/ の devDependencies で入る
+      - name: Add Supabase CLI to PATH
+        run: echo "$GITHUB_WORKSPACE/web/node_modules/.bin" >> "$GITHUB_PATH"
 
       - name: Start Supabase
         working-directory: .
@@ -157,9 +164,6 @@ jobs:
         run: |
           eval "$(supabase status -o env)"
           printf 'NEXT_PUBLIC_SUPABASE_URL=%s\nNEXT_PUBLIC_SUPABASE_ANON_KEY=%s\n' "$API_URL" "$ANON_KEY" > web/.env.local
-
-      - name: Install
-        run: npm ci
 
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium

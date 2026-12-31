@@ -8,7 +8,7 @@
   "containerEnv": {
     "LOCAL_WORKSPACE_FOLDER": "${localWorkspaceFolder}"
   },
-  "postCreateCommand": "bash -lc 'if [ -f web/package.json ]; then cd web && npm install; fi'",
+  "postCreateCommand": "bash -lc 'if [ -f web/package.json ]; then cd web && npm ci; fi'",
   "customizations": {
     "vscode": {
       "extensions": [
