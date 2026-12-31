@@ -14,34 +14,6 @@ SELECT ok(
   'M-06'
 );
 SELECT ok(
-  NOT has_function_privilege('anon', 'public.create_community(text,text)', 'EXECUTE')
-  AND NOT has_function_privilege('anon', 'public.join_community(text)', 'EXECUTE')
-  AND NOT has_function_privilege('anon', 'public.leave_community(uuid)', 'EXECUTE')
-  AND NOT has_function_privilege('anon', 'public.withdraw_account()', 'EXECUTE')
-  AND NOT has_function_privilege('anon', 'public.save_match(uuid,uuid,jsonb,uuid,text,text,text,text)', 'EXECUTE')
-  AND NOT has_function_privilege('anon', 'public.save_point_adjustments(uuid,jsonb,text,text,text,text,text)', 'EXECUTE')
-  AND NOT has_function_privilege('anon', 'public.delete_tournament(uuid)', 'EXECUTE'),
-  'M-07'
-);
-SELECT ok(
-  has_function_privilege('authenticated', 'public.create_community(text,text)', 'EXECUTE')
-  AND has_function_privilege('authenticated', 'public.join_community(text)', 'EXECUTE')
-  AND has_function_privilege('authenticated', 'public.leave_community(uuid)', 'EXECUTE')
-  AND has_function_privilege('authenticated', 'public.withdraw_account()', 'EXECUTE')
-  AND has_function_privilege('authenticated', 'public.save_match(uuid,uuid,jsonb,uuid,text,text,text,text)', 'EXECUTE')
-  AND has_function_privilege('authenticated', 'public.save_point_adjustments(uuid,jsonb,text,text,text,text,text)', 'EXECUTE')
-  AND has_function_privilege('authenticated', 'public.delete_tournament(uuid)', 'EXECUTE'),
-  'M-08'
-);
-SELECT ok(
-  NOT has_function_privilege('anon', 'private.is_community_member(uuid)', 'EXECUTE'),
-  'M-09'
-);
-SELECT ok(
-  has_function_privilege('authenticated', 'private.is_community_member(uuid)', 'EXECUTE'),
-  'M-09b'
-);
-SELECT ok(
   NOT EXISTS (
     SELECT 1
     FROM pg_proc p

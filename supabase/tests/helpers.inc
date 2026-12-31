@@ -2,6 +2,8 @@
 
 DROP SCHEMA IF EXISTS omh_test CASCADE;
 CREATE SCHEMA omh_test;
+-- テスト用の関数は、後から作るものもアプリのロールで呼べるようにする
+ALTER DEFAULT PRIVILEGES IN SCHEMA omh_test GRANT EXECUTE ON FUNCTIONS TO authenticated, anon;
 
 CREATE FUNCTION omh_test.set_auth(auth_id uuid)
 RETURNS void
@@ -411,5 +413,4 @@ CREATE FUNCTION omh_test.part_t() RETURNS uuid LANGUAGE sql IMMUTABLE AS $$ SELE
 CREATE FUNCTION omh_test.part_guest() RETURNS uuid LANGUAGE sql IMMUTABLE AS $$ SELECT '11000000-0000-4000-8000-000000000006'::uuid $$;
 CREATE FUNCTION omh_test.match_1() RETURNS uuid LANGUAGE sql IMMUTABLE AS $$ SELECT '12000000-0000-4000-8000-000000000001'::uuid $$;
 GRANT USAGE ON SCHEMA omh_test TO authenticated, anon;
-GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA omh_test TO authenticated, anon;
 

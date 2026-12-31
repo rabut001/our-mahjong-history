@@ -57,6 +57,8 @@ check_db() {
   supabase_cli db lint --local --schema public --fail-on warning
   step "db: security advisors"
   bash supabase/ci/run-security-advisors.sh
+  step "db: 権限"
+  bash supabase/ci/check-grants.sh
   step "db: DEFINER 関数の auth.uid"
   bash supabase/ci/check-definer-auth-uid.sh
   step "db: pgTAP"

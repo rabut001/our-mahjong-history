@@ -103,5 +103,6 @@ PR のマージでは反映されない。migration を含む PR をマージし
 2. `supabase db push --linked --dry-run` で、反映される対象が想定どおりかを確かめる
 3. 既存のデータを消す・変える migration は、対象の行を先に SQL Editor で確かめる
 4. `supabase db push --linked` で反映し、もう一度 1 を実行して漏れがないことを確かめる
+5. `bash supabase/ci/check-grants.sh --linked` で、本番の権限が[許可の一覧](tech-stack.md#db-の静的検査)と一致することを確かめる。CI と同じ検査で、読み取りだけ。違いが出たら、そこで止めてユーザーに報告する。本番を直接直さず、原因を調べて migration で直す
 
 アプリはマージで先にデプロイされる。反映前の DB で壊れる変更は、先に migration だけを反映できるように PR を分ける。

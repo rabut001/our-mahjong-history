@@ -307,6 +307,16 @@ erDiagram
 
 `profiles` の SELECT (3) は、所属が切れたあとも対局の名前を出すため。
 
+### 権限の付け方
+
+RLS とは別に、ロールごとの権限（GRANT）が要る。どのロールに何を付けているかの正は [`check-grants.sql`](../supabase/ci/check-grants.sql) の一覧。
+
+- 既定の権限は無い。表・シーケンス・関数は、作っただけでは `postgres` しか使えない。どの環境でも同じ
+- 作る migration の中で、使うロールにだけ GRANT する。一覧も同じ変更の中で直す。権限を出さないものも「権限なし」と書く
+- `anon` と `PUBLIC` には付けない
+- `service_role` にも自動では付かない。サーバー側で使うときだけ GRANT する
+- policy の式や、SECURITY INVOKER の関数・trigger 関数の中で呼ぶ関数は、呼び出し人の権限で動く。`authenticated` にも EXECUTE が要る
+
 ---
 
 ## 関数
@@ -315,7 +325,7 @@ erDiagram
 
 ### RPC
 
-Server Action から `supabase.rpc` で呼ぶ。`authenticated` だけが実行できる。関数を作るときは、EXECUTE を `PUBLIC` と `anon` の両方から外す。既定の権限で `anon` に直接付く環境があり、`PUBLIC` から外すだけでは残る。
+Server Action から `supabase.rpc` で呼ぶ。`authenticated` だけが実行できる（[権限の付け方](#権限の付け方)）。
 
 **所属と退会**: SECURITY DEFINER。呼び出し人のユーザー ID は引数に取らず、`auth.uid()` に対応する利用中プロフィールから決める。
 
@@ -371,7 +381,7 @@ Server Action から `supabase.rpc` で呼ぶ。`authenticated` だけが実行�
 
 | 関数 | 呼ばれ方 | 内容 |
 |------|----------|------|
-| `private.is_community_member(community_id uuid)` | RLS の policy | 呼び出し人の利用中プロフィールが、その麻雀グループに所属しているか。各表の policy はこれに寄せる。policy の式は呼び出し人の権限で評価されるため、`authenticated` には `EXECUTE` を出す（0029 の許可リスト）。`anon` には出さない |
+| `private.is_community_member(community_id uuid)` | RLS の policy | 呼び出し人の利用中プロフィールが、その麻雀グループに所属しているか。各表の policy はこれに寄せる。policy の式は呼び出し人の権限で評価されるため、`authenticated` には `EXECUTE` を出す。`anon` には出さない |
 | `private.handle_new_user` | `auth.users` の INSERT の trigger | 利用中の `profiles` を 1 行作る |
 | `private.trg_append_activity_log` | 業務表の AFTER INSERT / UPDATE / DELETE の trigger | [操作ログ](#操作ログ-activity_logs)を 1 行足す。`anon` / `authenticated` に `EXECUTE` を出さない |
 | `private.delete_withdrawn_auth_users` | `pg_cron` のジョブ `delete-withdrawn-auth-users`。1 時間ごとに `postgres` として | `profiles.auth_user_id` から指されていない `auth.users` を消す。`anon` / `authenticated` に `EXECUTE` を出さない |

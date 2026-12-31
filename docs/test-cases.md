@@ -43,17 +43,13 @@ SQL・policy・関数本体は書かない。属性・FK・判定経路・関数
 | M-01 | `public` の業務テーブルすべて | 定義 | — | `ENABLE ROW LEVEL SECURITY` | [er.md RLS](er.md#rls-方針) |
 | M-02 | 業務テーブル（`activity_logs` 以外） | 定義 | — | 各表に policy が 1 本以上 | 同上 |
 | M-02b | `activity_logs` | 定義 | — | RLS 有効。アプリ向け policy は 0 本（デフォルト拒否） | trigger のみが書く |
-| M-03 | `activity_logs` | GRANT | `anon` / `authenticated` | SELECT / INSERT / UPDATE / DELETE がない | アプリロールはすべて不可 |
-| M-04 | `private.trg_append_activity_log` | GRANT EXECUTE | `anon` / `authenticated` | 不可 | trigger は API に出さない |
-| M-05 | 業務テーブル | GRANT | `anon` | 実効的にすべて不可（GRANT を出しても RLS で 0 件・失敗。RPC は M-07） | 未ログインはすべて不可 |
 | M-06 | `private.is_community_member`、DEFINER の RPC 4 本、`private.trg_append_activity_log` | 定義 | — | SECURITY DEFINER の `search_path` が固定 | [DB の静的検査](tech-stack.md#db-の静的検査) |
-| M-07 | RPC 7 本（DEFINER の 4 本と、`save_match`、`save_point_adjustments`、`delete_tournament`） | GRANT EXECUTE | `anon` | 不可 | Advisor 0028。未ログインは参加も保存も削除もできない |
-| M-08 | RPC 7 本 | GRANT EXECUTE | `authenticated` | 可 | DEFINER の 4 本は allowlist 0029 |
-| M-09 | `private.is_community_member` | GRANT EXECUTE | `anon` | 不可 | 未ログインは所属判定を呼べない |
-| M-09b | `private.is_community_member` | GRANT EXECUTE | `authenticated` | 可（policy のため）。PostgREST の `schemas` に `private` は出ない | allowlist 0029。API の RPC には出さない |
 | M-10 | DEFINER の RPC 4 本と `private.is_community_member` | 定義 | — | 引数名に `user_id` / `auth_user_id` / `uid` および `p_` 付きを使わない。本体に `auth.uid()` がある | [DB の静的検査](tech-stack.md#db-の静的検査) |
 | M-11 | 業務テーブル | 定義 | — | `community_id` を持たないのは `profiles` / `activity_logs` / `match_results` 等、er.md のとおり。`activity_logs` に `community_id` が無い | [操作ログ](er.md#操作ログ-activity_logs) |
 | M-12 | `save_match`、`save_point_adjustments`、`delete_tournament` | 定義 | — | SECURITY INVOKER。`search_path` が固定 | RLS をそのまま効かせる（[RPC](er.md#rpc)） |
+| M-13 | スキーマ `public` / `private` と、その中のすべての表・列・シーケンス・関数。これから作るものの既定の権限 | 権限 | PUBLIC / `anon` / `authenticated` / `service_role` | 許可の一覧と完全に一致する。一覧に無い権限があっても、一覧にある権限が無くても失敗 | 一覧の正は [`check-grants.sql`](../supabase/ci/check-grants.sql)。[DB の静的検査](tech-stack.md#db-の静的検査) |
+
+M-03、M-04、M-05、M-07、M-08、M-09、M-09b は [027](changes/027-same-db-privileges/) で M-13 にまとめた。番号は使い回さない。
 
 業務テーブル: `profiles`, `communities`, `community_memberships`, `community_rules`, `community_invite_codes`, `tournaments`, `tournament_rules`, `tournament_participants`, `tournament_point_adjustments`, `matches`, `match_results`, `activity_logs`。
 
@@ -207,7 +203,7 @@ C-fk-01〜04 は上表と重複してよい（実装は 1 本の pgTAP で複数
 
 書き込みの「失敗」は、INSERT/UPDATE/DELETE が 0 件またはエラー。SELECT の「見えない」は 0 件（エラーでもよい）。
 
-未ログインの実装の代表は **SELECT と INSERT**（GRANT 付け忘れは INSERT で出る）。anon の UPDATE / DELETE GRANT は M-05 で見る。
+未ログインの実装の代表は **SELECT と INSERT**（GRANT 付け忘れは INSERT で出る）。anon の UPDATE / DELETE GRANT は M-13 で見る。
 
 ### 未ログイン（全表）
 
@@ -348,7 +344,7 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 
 ## 関数
 
-実行ロールは authenticated。`auth.uid()` がその人の Auth ID。未ログインの RPC は失敗（M-07 と重複してよい）。
+実行ロールは authenticated。`auth.uid()` がその人の Auth ID。未ログインの RPC は失敗（M-13 と重複してよい）。
 
 ### `create_community`
 
@@ -410,7 +406,7 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 | F-save_match-08 | `match_id` の試合が、`tournament_id` と違う大会のもの | A | 失敗。変わらない | 大会と試合の組で探す |
 | F-save_match-09 | グループ 1 の大会に新規作成 | B・L | 失敗。試合は増えない | 所属していない |
 | F-save_match-10 | グループ 1 の試合を編集 | B・L | 失敗。変わらない | 同上 |
-| F-save_match-11 | 新規作成・編集 | 未ログイン | 失敗。試合は増えず、変わらない | M-07 |
+| F-save_match-11 | 新規作成・編集 | 未ログイン | 失敗。試合は増えず、変わらない | M-13 |
 
 ### `save_point_adjustments`
 
@@ -424,14 +420,14 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 | F-save_point_adjustments-04 | 1 人の値が NULL | A | 失敗。変わらない | 途中で失敗したら元のまま。C-adjustments-02 |
 | F-save_point_adjustments-05 | 無い大会 | A | 失敗 | 見つからない |
 | F-save_point_adjustments-06 | グループ 1 の大会 | B・L | 失敗。変わらない | 所属していない |
-| F-save_point_adjustments-07 | グループ 1 の大会 | 未ログイン | 失敗。変わらない | M-07 |
+| F-save_point_adjustments-07 | グループ 1 の大会 | 未ログイン | 失敗。変わらない | M-13 |
 
 ### `delete_tournament`
 
 | ID | 操作 | アクター | 期待 | 根拠 |
 |----|------|----------|------|------|
 | F-delete_tournament-01 | グループ 1 の大会 | B・L | 失敗。変わらない | 所属していない |
-| F-delete_tournament-02 | グループ 1 の大会 | 未ログイン | 失敗。変わらない | M-07 |
+| F-delete_tournament-02 | グループ 1 の大会 | 未ログイン | 失敗。変わらない | M-13 |
 | F-delete_tournament-03 | 無い大会 | A | 失敗 | 見つからない |
 | F-delete_tournament-04 | 最後の大会の行の DELETE が失敗する（テスト用の trigger） | A | 失敗。変わらない | 途中で失敗したら元のまま |
 | F-delete_tournament-05 | 試合・参加者・ルール・修正ポイントがある大会 | A | 大会と配下がすべて消える。同じグループのほかの大会は残る | 大会の削除 |
@@ -453,7 +449,7 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 | F-helper-01 | グループ 1 | A | true | 利用中 + メンバーシップ |
 | F-helper-02 | グループ 1 | B | false | 未所属 |
 | F-helper-03 | グループ 1 | L | false | 離脱済みは利用中でも false |
-| F-helper-04 | PostgREST `/rpc/is_community_member` | A | 失敗（`private` は API に出ない） | M-09b |
+| F-helper-04 | PostgREST `/rpc/is_community_member` | A | 失敗（`private` は API に出ない） | [er.md](er.md#db-の中だけで使う関数) |
 
 ### Auth 登録 `handle_new_user`
 
@@ -503,7 +499,8 @@ ID は付けない。
 | 本ファイル | 実装 |
 |------------|------|
 | 制約 `C-*`、`C-fk-*` | `supabase/tests/010_constraints_test.sql` |
-| RLS `R-*`、メタ `M-01`〜`M-05` `M-11` | `supabase/tests/020_rls_test.sql` |
-| 関数 `F-*`（下の 2 行を除く）、メタ `M-06`〜`M-10`（`M-09b` を含む） | `supabase/tests/030_functions_test.sql` |
+| RLS `R-*`、メタ `M-01`、`M-02`、`M-02b`、`M-11` | `supabase/tests/020_rls_test.sql` |
+| 関数 `F-*`（下の 2 行を除く）、メタ `M-06`、`M-10`、`M-12` | `supabase/tests/030_functions_test.sql` |
 | `F-signup-*` | `supabase/tests/040_auth_test.sql` |
+| メタ `M-13` | `supabase/ci/check-grants.sh`（本番にも同じものを実行する） |
 | PostgREST `P-*`、`F-helper-04` | `supabase/ci/postgrest-smoke.sh` |
