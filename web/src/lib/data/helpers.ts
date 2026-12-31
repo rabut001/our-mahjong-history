@@ -24,6 +24,11 @@ export function isUniqueViolation(error: { code?: string }): boolean {
   return error.code === "23505";
 }
 
+/** 参照が残っていて消せない（ON DELETE RESTRICT） */
+export function isForeignKeyViolation(error: { code?: string }): boolean {
+  return error.code === "23503" || error.code === "23001";
+}
+
 export function publicErrorMessage(
   error: { message?: string; code?: string } | null,
   fallback: string,

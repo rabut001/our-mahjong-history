@@ -10,6 +10,7 @@ import {
 } from "@/lib/domain";
 import { requireActiveProfile } from "@/lib/data/auth";
 import {
+  isForeignKeyViolation,
   isUniqueViolation,
   isUuid,
   publicErrorMessage,
@@ -308,6 +309,9 @@ export async function removeParticipantAction(
     .eq("id", participantId)
     .eq("tournament_id", tournamentId);
   if (error) {
+    if (isForeignKeyViolation(error)) {
+      return { formError: "試合に出ているため外せません。" };
+    }
     return {
       formError: publicErrorMessage(error, "参加者を外せませんでした。"),
     };

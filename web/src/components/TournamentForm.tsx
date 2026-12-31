@@ -33,8 +33,9 @@ export type TournamentFormValues = {
     displayName: string;
     selected: boolean;
     participantId?: string;
+    played?: boolean;
   }[];
-  guests: { displayName: string; participantId?: string }[];
+  guests: { displayName: string; participantId?: string; played?: boolean }[];
   rules: TournamentFormRule[];
   addRuleHref?: string;
   addParticipantHref?: string;

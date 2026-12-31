@@ -10,15 +10,19 @@ import {
 import type { FormState } from "@/lib/data/types";
 import { tournamentCreateDraftQuery } from "@/lib/tournament-create-query";
 
+const PLAYED_NOTE = "試合に出ている人は外せません。";
+
 export type CommunityMember = {
   userId: string;
   displayName: string;
   participantId?: string;
+  played?: boolean;
 };
 
 type GuestRow = {
   displayName: string;
   participantId?: string;
+  played?: boolean;
 };
 
 type ParticipantPickerProps = {
@@ -56,9 +60,20 @@ export function ParticipantPicker({
   const [selectedIds, setSelectedIds] = useState(initialSelectedUserIds);
   const [guests, setGuests] = useState(initialGuests);
   const [state, formAction, pending] = useActionState<FormState, FormData>(
-    removeAction ?? (async () => ({})),
+    removeAndRestoreOnError,
     {},
   );
+
+  // 先に一覧から外しているので、保存できなかったら元に戻す。
+  // 保存が終わるまで「外す」は無効なので、この時点の一覧に戻せばよい
+  async function removeAndRestoreOnError(prev: FormState, formData: FormData) {
+    const result = removeAction ? await removeAction(prev, formData) : {};
+    if (result.formError) {
+      setSelectedIds(selectedIds);
+      setGuests(guests);
+    }
+    return result;
+  }
 
   function notify(nextIds: string[], nextGuests: GuestRow[]) {
     onDraftPeopleChange?.({
@@ -70,6 +85,8 @@ export function ParticipantPicker({
   const selectedMembers = members.filter((member) =>
     selectedIds.includes(member.userId),
   );
+  const hasPlayedMember = selectedMembers.some((member) => member.played);
+  const hasPlayedGuest = guests.some((guest) => guest.played);
   const availableCount = members.length - selectedIds.length;
   const draftQuery = draftReturnPath
     ? tournamentCreateDraftQuery({
@@ -143,7 +160,7 @@ export function ParticipantPicker({
                   </span>
                   <button
                     type="button"
-                    disabled={pending}
+                    disabled={pending || member.played}
                     onClick={() => {
                       removeMember(member.userId);
                       persistRemove(member.participantId);
@@ -159,6 +176,7 @@ export function ParticipantPicker({
         </SectionCard>
         <p className="mt-3 px-1 text-sm text-muted">
           麻雀グループのメンバーから、参加者を追加します。
+          {hasPlayedMember ? PLAYED_NOTE : null}
         </p>
       </div>
 
@@ -194,7 +212,7 @@ export function ParticipantPicker({
                   </span>
                   <button
                     type="button"
-                    disabled={pending}
+                    disabled={pending || guest.played}
                     onClick={() => {
                       removeGuest(guest.participantId, index);
                       persistRemove(guest.participantId);
@@ -210,6 +228,7 @@ export function ParticipantPicker({
         </SectionCard>
         <p className="mt-3 px-1 text-sm text-muted">
           アカウントを持っていない人を、名前だけで追加します。
+          {hasPlayedGuest ? PLAYED_NOTE : null}
         </p>
       </div>
       {state.formError ? (
