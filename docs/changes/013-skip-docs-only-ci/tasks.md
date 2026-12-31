@@ -13,11 +13,11 @@
 
 - [x] 過去の PR で判定が正しい（ドキュメントだけ / コードあり）。比較できないときは「ドキュメントだけではない」になる
 - [x] `ignoreCommand` が、`web/` の変更あり・なし・比較できないときに正しい終了コードを返す
-- [ ] この変更の PR で CI がすべて動き、プレビューが作られない
-- [ ] Vercel の Environment Variables で「Enable access to System Environment Variables」が有効（ユーザー。無効なら毎回デプロイされるだけで、害はない）
+- [x] この変更の PR で CI がすべて動き、プレビューが作られない
+- [x] Vercel の Environment Variables で「Enable access to System Environment Variables」が有効（ユーザー。無効なら毎回デプロイされるだけで、害はない）
 
 ## 3 マージ後
 
-- [ ] この変更のマージで、本番デプロイが動く
+- [x] この変更のマージで、本番デプロイが動く
 - [ ] 最初のドキュメント PR で、`db` / `web` / `e2e` が飛ばされ、マージできる。マージ後の本番デプロイも飛ばされる
 - [ ] この変更の状態を「完了」にする
