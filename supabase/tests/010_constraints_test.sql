@@ -606,21 +606,18 @@ SELECT omh_test.insert_match_result(
   25000,
   1
 );
-SELECT lives_ok(
+SELECT throws_ok(
   $q$DELETE FROM public.tournament_participants WHERE id = '11000000-0000-4000-8000-0000000000c8'$q$,
+  '23503',
+  NULL,
   'C-participants-08'
 );
 SELECT is(
-  (SELECT count(*)::int FROM public.match_results
-   WHERE id = '13000000-0000-4000-8000-0000000000c8'),
-  0,
-  'C-fk-01'
-);
-SELECT is(
-  (SELECT count(*)::int FROM public.matches
-   WHERE id = '12000000-0000-4000-8000-0000000000c8'),
+  (SELECT count(*)::int FROM public.match_results r
+   JOIN public.tournament_participants p ON p.id = r.tournament_participant_id
+   WHERE r.id = '13000000-0000-4000-8000-0000000000c8'),
   1,
-  'C-participants-08 match remains'
+  'C-fk-01'
 );
 INSERT INTO public.tournament_participants (id, tournament_id, guest_display_name)
 VALUES ('11000000-0000-4000-8000-0000000000dd', omh_test.tournament_1(), '消すゲスト');

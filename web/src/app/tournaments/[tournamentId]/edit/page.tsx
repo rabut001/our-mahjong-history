@@ -45,6 +45,12 @@ export default async function TournamentEditPage({ params }: EditPageProps) {
       .map((item) => [item.userId as string, item.id]),
   );
 
+  const playedIds = new Set(
+    tournament.matches.flatMap((match) =>
+      match.results.map((result) => result.participantId),
+    ),
+  );
+
   return (
     <>
       <AppHeader
@@ -67,12 +73,14 @@ export default async function TournamentEditPage({ params }: EditPageProps) {
               displayName: member.displayName,
               selected: selectedByUserId.has(member.userId),
               participantId: selectedByUserId.get(member.userId),
+              played: playedIds.has(selectedByUserId.get(member.userId) ?? ""),
             })),
             guests: tournament.participants
               .filter((item) => item.guestDisplayName)
               .map((item) => ({
                 displayName: item.guestDisplayName ?? "",
                 participantId: item.id,
+                played: playedIds.has(item.id),
               })),
             rules: tournament.rules.map((rule) => ({
               id: rule.id,
