@@ -144,7 +144,7 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 
 ローカル: `web/.env.local`（git 管理外）。本番: Vercel の Production。検証用: Vercel の Preview のうち `staging` ブランチだけ。ほかの Preview には入れない。本番の値を Preview に入れない。変えたら、再デプロイするまで効かない。
 
-鍵は、本番も検証用も新しい形式（publishable / secret）を使う。変数の名前は古い形式（anon / service_role）のころのまま。本番の古い形式の鍵は 2027-01-01 に無効にしたので、入れても 401 になる。古い形式は Supabase が 2027 年の初めに廃止する予定（[文書](https://supabase.com/docs/guides/api/api-keys)）。使い続けるのは、ローカルの `supabase status` の鍵だけ。
+鍵は、本番も検証用も新しい形式（publishable / secret）を使う。変数の名前は古い形式（anon / service_role）のころのまま。古い形式の鍵は、本番も検証用も 2027-01-01 に無効にしたので、入れても 401 になる。古い形式は Supabase が 2027 年の初めに廃止する予定（[文書](https://supabase.com/docs/guides/api/api-keys)）。使い続けるのは、ローカルの `supabase status` の鍵だけ。
 
 | 変数 | 置き場 | 用途 |
 |------|--------|------|
