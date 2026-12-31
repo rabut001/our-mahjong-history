@@ -28,6 +28,8 @@
 
 - [x] 「PR は完了の状態で出す」を [development.md](../../development.md#pr-は完了の状態で出す) に書き、`AGENTS.md` と changes の書式を合わせる
 
+- [x] CI の `supabase start` が、ポートの衝突で失敗することがあるのを直す（この PR の CI で発生。`ci.yml` でポートを自動割り当てから外す）
+
 ## 5 完了
 
 - [x] この変更の状態を「完了」にし、[status.md](../../status.md) を更新する
