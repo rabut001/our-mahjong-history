@@ -1,15 +1,22 @@
 "use server";
 
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { pathAfterLogin, type AppClient } from "@/lib/data/auth";
 import { parseEmail, parseLoginCode } from "@/lib/domain";
 import { createClient } from "@/lib/supabase/server";
 import {
+  authQueryMessage,
   sendCodeFailure,
   verifyCodeFailureMessage,
   type SendCodeFailure,
 } from "@/lib/supabase/auth-errors";
-import { LOGIN_PATH, safeReturnPath } from "@/lib/supabase/paths";
+import {
+  LOGIN_PATH,
+  OAUTH_FROM_COOKIE,
+  oauthCallbackUrl,
+  safeReturnPath,
+} from "@/lib/supabase/paths";
 
 /** ほかのタブなどでログインした後なら、コードを使わずに先へ進む */
 async function skipIfLoggedIn(supabase: AppClient, formData: FormData) {
@@ -72,6 +79,47 @@ export async function verifyLoginCodeAction(
   redirect(
     await pathAfterLogin(supabase, safeReturnPath(formData.get("next"))),
   );
+}
+
+/** Google / LINE のログインを始める。返した URL を、ブラウザが開く */
+export async function startOAuthAction(
+  formData: FormData,
+): Promise<{ url: string } | { message: string }> {
+  const provider = formData.get("provider");
+  const mode = formData.get("mode") === "signup" ? "signup" : "login";
+  const failure = { message: authQueryMessage("oauth", mode) };
+  // アプリのホスト名と同じことは、Next.js が確かめている。無いときと "null" は、ここで断る
+  const origin = (await headers()).get("origin");
+  if (
+    (provider !== "google" && provider !== "custom:line") ||
+    !origin ||
+    !URL.canParse(origin)
+  ) {
+    return failure;
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider,
+    options: {
+      redirectTo: oauthCallbackUrl(
+        origin,
+        safeReturnPath(formData.get("next")),
+      ),
+      ...(provider === "custom:line"
+        ? { queryParams: { disable_ios_auto_login: "true" } }
+        : {}),
+    },
+  });
+  if (error) {
+    return failure;
+  }
+  (await cookies()).set(OAUTH_FROM_COOKIE, mode, {
+    path: "/",
+    maxAge: 600,
+    sameSite: "lax",
+  });
+  return { url: data.url };
 }
 
 export async function signOutToLoginAction() {

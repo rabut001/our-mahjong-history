@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useActionState } from "react";
 import { blockButtonClass } from "@/components/ui";
-import { startOAuthRedirect, type OAuthProvider } from "@/lib/supabase/oauth";
-import { OAUTH_FROM_COOKIE, oauthCallbackUrl } from "@/lib/supabase/paths";
+import { startOAuthAction } from "@/lib/data/auth-actions";
+import { CONNECTION_FAILED_MESSAGE } from "@/lib/supabase/auth-errors";
 
 export function OrDivider() {
   return (
@@ -21,45 +21,50 @@ type OAuthButtonsProps = {
   callbackError?: string;
 };
 
+async function startOAuth(_: string, formData: FormData) {
+  try {
+    const result = await startOAuthAction(formData);
+    if ("message" in result) {
+      return result.message;
+    }
+    window.location.assign(result.url);
+    return "";
+  } catch {
+    return CONNECTION_FAILED_MESSAGE;
+  }
+}
+
 export function OAuthButtons({ mode, next, callbackError }: OAuthButtonsProps) {
-  const [error, setError] = useState(callbackError ?? "");
-  const [busy, setBusy] = useState(false);
+  const [error, submit, pending] = useActionState(
+    startOAuth,
+    callbackError ?? "",
+  );
   const google = mode === "login" ? "Googleでログイン" : "Googleで登録";
   const line = mode === "login" ? "LINEでログイン" : "LINEで登録";
 
-  async function startOAuth(provider: OAuthProvider) {
-    setError("");
-    setBusy(true);
-    document.cookie = `${OAUTH_FROM_COOKIE}=${mode}; Path=/; Max-Age=600; SameSite=Lax`;
-    const result = await startOAuthRedirect(
-      provider,
-      oauthCallbackUrl(window.location.origin, next),
-    );
-    if (!result.ok) {
-      setError(result.message);
-    }
-    setBusy(false);
-  }
-
   return (
-    <div className="space-y-3">
+    <form action={submit} className="space-y-3">
+      <input type="hidden" name="mode" value={mode} />
+      <input type="hidden" name="next" value={next} />
       <button
-        type="button"
-        disabled={busy}
+        type="submit"
+        name="provider"
+        value="google"
+        disabled={pending}
         className={`${blockButtonClass} disabled:opacity-60`}
-        onClick={() => startOAuth("google")}
       >
         {google}
       </button>
       <button
-        type="button"
-        disabled={busy}
+        type="submit"
+        name="provider"
+        value="custom:line"
+        disabled={pending}
         className={`${blockButtonClass} disabled:opacity-60`}
-        onClick={() => startOAuth("custom:line")}
       >
         {line}
       </button>
-      {error ? <p className="text-sm text-muted">{error}</p> : null}
-    </div>
+      {error && !pending ? <p className="text-sm text-muted">{error}</p> : null}
+    </form>
   );
 }

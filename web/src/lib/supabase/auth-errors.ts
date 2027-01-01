@@ -2,7 +2,10 @@ export type AuthQueryKey = "denied" | "expired" | "oauth";
 
 type AuthError = { code?: string; status?: number };
 
-export const OAUTH_FAILED_MESSAGE = "この方法ではログインできませんでした。";
+// 連打の制限（docs/auth.md）で止められたときも、これを出す
+export const CONNECTION_FAILED_MESSAGE =
+  "通信できませんでした。電波の状態を確かめて、もう一度試してください。何度も続くときは、10分ほど待ってからにしてください。";
+const OAUTH_FAILED_MESSAGE = "この方法ではログインできませんでした。";
 const TOO_MANY_REQUESTS_MESSAGE =
   "混み合っています。5分ほど待ってから、もう一度試してください。";
 

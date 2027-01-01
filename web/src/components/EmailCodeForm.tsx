@@ -16,6 +16,7 @@ import {
   verifyLoginCodeAction,
 } from "@/lib/data/auth-actions";
 import { parseEmail, parseLoginCode } from "@/lib/domain";
+import { CONNECTION_FAILED_MESSAGE } from "@/lib/supabase/auth-errors";
 import { turnstileSiteKey } from "@/lib/supabase/env";
 import { LOGIN_PATH, SIGNUP_PATH, withNext } from "@/lib/supabase/paths";
 import { createTurnstile, type TurnstileResult } from "@/lib/turnstile";
@@ -43,10 +44,6 @@ type Captcha = {
   request(): Promise<TurnstileResult>;
   cancel(): void;
 };
-
-// 連打の制限（docs/auth.md）で止められたときも、ここに来る
-const CONNECTION_FAILED_MESSAGE =
-  "通信できませんでした。電波の状態を確かめて、もう一度試してください。何度も続くときは、10分ほど待ってからにしてください。";
 
 async function nextState(
   prev: State,

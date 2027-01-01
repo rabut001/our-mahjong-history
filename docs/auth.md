@@ -41,7 +41,7 @@ Supabase Auth にあるほかの経路は使わない。画面を作らないだ
 | 項目 | Google | LINE |
 |------|--------|------|
 | 種別 | 標準プロバイダ | 標準に無い。Custom **OAuth2**（Manual） |
-| クライアント | `signInWithOAuth({ provider: 'google' })` | `signInWithOAuth({ provider: 'custom:line' })`。iPhone の自動ログイン失敗を避けるため、認可 URL に `disable_ios_auto_login=true` を付ける（Google には付けない） |
+| `provider` | `google` | `custom:line`。iPhone の自動ログイン失敗を避けるため、認可 URL に `disable_ios_auto_login=true` を付ける（Google には付けない） |
 | 設定場所 | `config.toml` の `[auth.external.google]`（`enabled = false`）。本番 Dashboard | 本番 Dashboard の Custom Providers。identifier は `custom:line`。種別は OAuth2 / Manual。`config.toml` には書けない（`[auth.third_party.custom]` は、ほかの発行元のトークンを受け入れる設定で、別のもの） |
 | シークレット | `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`（本番）。`client_id` は Google のクライアント ID | LINE チャネル ID / チャネルシークレット（Dashboard。リポジトリに置かない） |
 | メールなし | 不可（既定） | あり得る。Dashboard で email optional。表示名は `name` 必須。scopes は `openid profile`（空だと LINE が `INVALID_SCOPE`） |
@@ -100,7 +100,7 @@ Vercel の Firewall の、回数を制限するルール（[文書](https://verc
 | 動作 | Rate Limit。Fixed Window、600 秒で 20 回、数える単位は IP Address |
 | 超えたとき | Too Many Requests (429)。Challenge は、確認の画面を開く動作なので、画面の中からの送信には合わない |
 
-- 1 回のログインは、コードを送るのと確かめるので 2 回。入れ直しや、同じ回線の何人かが続けて入ることを見込んで 20 回にする
+- メールでの 1 回のログインは、コードを送るのと確かめるので 2 回。Google / LINE は、始めるときの 1 回。入れ直しや、同じ回線の何人かが続けて入ることを見込んで 20 回にする
 - 無料のプランでは、回数を制限するルールは 1 つだけ。ほかに使うときは、どちらを残すかを決める
 
 入れるときは、次の順に行う。
@@ -145,7 +145,16 @@ Cloudflare の[試験用の鍵](https://developers.cloudflare.com/turnstile/trou
 
 ## Google と LINE
 
-クライアントから `signInWithOAuth`（共通は `web/src/lib/supabase/oauth.ts`）。`/auth/callback` は、戻ってきた `code` だけをログインに使う。`code` が無いとき、失敗したときは、`auth` クエリでログイン／アカウント作成へ戻す。URL のハッシュ（`#` の後）に付いた値は使わない。
+ログインの開始は、サーバーで行う。ブラウザは、Supabase のクライアントを持たない。
+
+1. ボタンを押すと、Server Action（`web/src/lib/data/auth-actions.ts` の `startOAuthAction`）が `signInWithOAuth` を呼ぶ。引き換えに使う値（PKCE）は Cookie に入れ、行き先の URL だけをブラウザに返す
+2. ブラウザは、その URL（Supabase の `/auth/v1/authorize`）を開き、Google か LINE の画面へ進む
+3. `/auth/callback` に戻ると、サーバーが `code` を Cookie の値と合わせて引き換える
+
+- 始められるのは、アプリの画面からだけ。Next.js が、Server Action の送信元（`Origin`）を、アプリのホスト名と比べる。`Origin` の無い要求と、`null` の要求は、始めずに断る
+- 戻り先の `/auth/callback` は、その `Origin` から作る。受け付けるかは、Supabase が[許可リスト](#リダイレクト)で決める
+
+`/auth/callback` は、戻ってきた `code` だけをログインに使う。`code` が無いとき、失敗したときは、`auth` クエリでログイン／アカウント作成へ戻す。URL のハッシュ（`#` の後）に付いた値は使わない。
 
 ## メールの文面
 

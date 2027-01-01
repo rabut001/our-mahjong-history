@@ -199,3 +199,52 @@ test("E-31 Server Action は、画面ではないパスでもログインが要�
     expect(response.status(), path).toBe(404);
   }
 });
+
+test("E-32 Google と LINE のログインを始める", async ({ page, baseURL }) => {
+  // ローカルの Auth には Google と LINE が無いので、移動の先は差し替える
+  await page.route("**/auth/v1/authorize?*", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<h1>authorize</h1>" }),
+  );
+  await page.goto("/join?code=ABC");
+  const google = page.getByRole("button", { name: "Googleでログイン" });
+  const line = page.getByRole("button", { name: "LINEでログイン" });
+  const challenges = new Set<string | null>();
+  for (const { button, provider, autoLogin } of [
+    { button: google, provider: "google", autoLogin: null },
+    { button: line, provider: "custom:line", autoLogin: "true" },
+  ]) {
+    await button.click();
+    await page.waitForURL("**/auth/v1/authorize?*");
+    const query = new URL(page.url()).searchParams;
+    expect(query.get("provider")).toBe(provider);
+    expect(query.get("disable_ios_auto_login")).toBe(autoLogin);
+    expect(query.get("code_challenge_method")).toBe("s256");
+    expect(query.get("code_challenge")).toMatch(/^[\w-]{43}$/);
+    challenges.add(query.get("code_challenge"));
+    const returnUrl = new URL(query.get("redirect_to")!);
+    expect(returnUrl.origin + returnUrl.pathname).toBe(
+      `${baseURL}/auth/callback`,
+    );
+    expect([...returnUrl.searchParams]).toEqual([["next", "/join?code=ABC"]]);
+    await page.goBack();
+    await expectHeading(page, "ログイン");
+    await expect(google).toBeEnabled();
+    await expect(line).toBeEnabled();
+  }
+  expect(challenges.size).toBe(2);
+
+  await page.route("**/login?*", (route) =>
+    route.request().method() === "POST" ? route.abort() : route.continue(),
+  );
+  await google.click();
+  await expect(
+    page.getByText("通信できませんでした。電波の状態を確かめて"),
+  ).toBeVisible();
+
+  await page.goto("/signup");
+  await page.getByRole("button", { name: "Googleで登録" }).click();
+  await page.waitForURL("**/auth/v1/authorize?*");
+  await page.goto("/auth/callback?error=access_denied");
+  await expectHeading(page, "アカウント作成");
+  await expect(page.getByText("登録がキャンセルされました。")).toBeVisible();
+});

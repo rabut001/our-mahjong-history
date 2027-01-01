@@ -166,6 +166,8 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 
 ローカル: `web/.env.local`（git 管理外）。本番: Vercel の Production。検証用: Vercel の Preview のうち `staging` ブランチだけ。ほかの Preview には入れない。本番の値を Preview に入れない。変えたら、再デプロイするまで効かない。
 
+`NEXT_PUBLIC_SUPABASE_…` の 2 つは、名前に `NEXT_PUBLIC_` が付くが、サーバーだけで使い、ブラウザには届かない。ブラウザで動くコードから `web/src/lib/supabase/env.ts` の `getSupabaseEnv` を呼ばない。
+
 鍵は、本番も検証用も新しい形式（publishable）を使う。変数の名前は古い形式（anon）のころのまま。古い形式の鍵は、本番も検証用も 2027-01-01 に無効にしたので、入れても 401 になる。古い形式は Supabase が 2027 年の初めに廃止する予定（[文書](https://supabase.com/docs/guides/api/api-keys)）。使い続けるのは、ローカルの `supabase status` の鍵だけ。
 
 | 変数 | 置き場 | 用途 |
@@ -187,7 +189,7 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 
 | 鍵 | 方式 | 守るもの | 置き場 |
 |----|------|----------|--------|
-| publishable キー | 決まった文字列 | 無い。アプリを見分けるだけで、公開してよい。記録は RLS と[権限](er.md#権限の付け方)で守る | Vercel の環境変数、ブラウザ |
+| publishable キー | 決まった文字列 | 無い。アプリを見分けるだけで、公開してよい。記録は RLS と[権限](er.md#権限の付け方)で守る | Vercel の環境変数 |
 | トークンの署名鍵 | ES256（楕円曲線 P-256） | 全員のログインの状態 | Supabase の中だけ。秘密の側は取り出せない。確かめるための公開の側は、誰でも読める |
 | Google のクライアントシークレット | 決まった文字列 | Google でのログイン | Supabase の Dashboard、Google Cloud |
 | LINE のチャネルシークレット | 決まった文字列 | LINE でのログイン | Supabase の Dashboard、LINE Developers |
@@ -203,7 +205,7 @@ GitHub Actions には鍵を登録していない。job ごとに出る `GITHUB_T
 
 | 鍵 | 発行 | 入れ替えと、古いものの廃棄 | 漏れたとき |
 |----|------|----------------------------|------------|
-| publishable キー | Supabase の Settings → API Keys | 新しいキーを作り、Vercel に入れて再デプロイしてから、古いキーを消す。開いたままの画面は、読み込み直すまで動かない | 何もしなくてよい |
+| publishable キー | Supabase の Settings → API Keys | 新しいキーを作り、Vercel に入れて再デプロイしてから、古いキーを消す | 何もしなくてよい |
 | トークンの署名鍵 | Supabase が作る | Settings → JWT Keys で Rotate する。誰もログアウトしない。トークンの期限（1 時間）が過ぎるのを、1 時間 15 分待ってから、古い鍵を Revoke する（[文書](https://supabase.com/docs/guides/auth/signing-keys)） | 待たずに Revoke する。発行済みのトークンは使えなくなる |
 | Google のクライアントシークレット | Google Cloud の Clients | 2 つ目を足し、Supabase に入れ、Google でログインできることを見てから、古いほうを Disable して消す（[文書](https://support.google.com/cloud/answer/15549257)） | 同じ手順を、すぐに行う |
 | LINE のチャネルシークレット | LINE Developers の「チャネル基本設定」 | 発行し直すと古いものはすぐに使えなくなるので、続けて Supabase に入れる。その間は LINE でログインできない | 同じ手順を、すぐに行う |
@@ -270,7 +272,7 @@ Google / LINE でのログインから戻るとき、`/auth/callback` のクエ�
 | 元 | 先 | 用途 |
 |----|----|------|
 | ブラウザ | Vercel | 画面、更新 |
-| ブラウザ | Supabase Auth | Google / LINE のログインの開始と、戻り |
+| ブラウザ | Supabase Auth | Google / LINE のログインで、画面を移る途中に通る。スクリプトからは通信しない |
 | ブラウザ | Google、LINE | ログインの画面。アイコンの画像（`avatar_url` の場所から、見る人のブラウザが直接読む。サーバーは読まない） |
 | ブラウザ | Cloudflare（`challenges.cloudflare.com`） | メールでのログインの画面（`/login/email`、`/signup/email`）だけ。[ロボット対策の確認](auth.md#ロボット対策の確認)のスクリプトと欄 |
 | Vercel のサーバー | Supabase | 認証とデータ API。ほかへは通信しない。別の場所への転送が返ってきても、追わずに失敗として扱う（`web/src/lib/supabase/server-fetch.ts`） |

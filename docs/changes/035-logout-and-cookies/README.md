@@ -47,7 +47,7 @@
 | 画面 | [ui/auth.md](../../ui/auth.md#google-と-line) |
 | E2E | [e2e-cases.md](../../e2e-cases.md#認証)（E-07、E-32、E-33） |
 
-Cookie の属性、分かれた Cookie、`https://` のときの名前は Vitest（`web/src/lib/supabase/client.test.ts`）。
+Cookie の属性、分かれた Cookie、`https://` のときの名前は Vitest（`web/src/lib/supabase/client.test.ts`）。ログインを始めるときの戻り先と送信元も Vitest（`web/src/lib/data/auth-actions.test.ts`）。
 
 ## 作業文書
 
