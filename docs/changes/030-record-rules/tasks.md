@@ -22,12 +22,12 @@ migration（古いアプリでも動く）:
 アプリ:
 
 - [x] 自分のプロフィールを `get_own_profile` で読む
-- [ ] 招待コードを `issue_invite_code` で発行する
+- [x] 招待コードを `issue_invite_code` で発行する
 
 確かめること:
 
 - [x] `bash scripts/check.sh` の `web`、`db`、`e2e`
-- [ ] 上の migration までの DB で、前のアプリと新しいアプリの両方の `e2e`
+- [x] 上の migration までの DB で、前のアプリと新しいアプリの両方の `e2e`
 
 ## 反映の前に本番で数える
 

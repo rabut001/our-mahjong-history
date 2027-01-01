@@ -3,18 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
-  inviteExpiresAt,
   isInviteCodeFormat,
   parseCommunityName,
   trimToNull,
 } from "@/lib/domain";
 import { requireActiveProfile } from "@/lib/data/auth";
-import { generateInviteCode } from "@/lib/data/invite-code";
-import {
-  isUniqueViolation,
-  isUuid,
-  publicErrorMessage,
-} from "@/lib/data/helpers";
+import { isUuid, publicErrorMessage } from "@/lib/data/helpers";
 import type { FormState } from "@/lib/data/types";
 import { HOME_PATH } from "@/lib/supabase/paths";
 
@@ -146,46 +140,9 @@ export async function leaveCommunityAction(
   redirect(HOME_PATH);
 }
 
-export async function issueInviteAction(
-  _prev: FormState,
+async function issueInvite(
   formData: FormData,
-): Promise<FormState> {
-  const communityId = String(formData.get("communityId") ?? "");
-  if (!isUuid(communityId)) {
-    return { formError: "麻雀グループが見つかりません。" };
-  }
-
-  const { supabase, profile } = await requireActiveProfile();
-  const expiresAt = inviteExpiresAt();
-
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    const { error } = await supabase.from("community_invite_codes").insert({
-      community_id: communityId,
-      code: generateInviteCode(),
-      expires_at: expiresAt,
-      created_by: profile.id,
-    });
-
-    if (!error) {
-      revalidateCommunity(communityId);
-      redirect(`/communities/${communityId}/invite`);
-    }
-    if (!isUniqueViolation(error)) {
-      return {
-        formError: publicErrorMessage(
-          error,
-          "招待コードを発行できませんでした。",
-        ),
-      };
-    }
-  }
-
-  return { formError: "招待コードを発行できませんでした。" };
-}
-
-export async function reissueInviteAction(
-  _prev: FormState,
-  formData: FormData,
+  failedMessage: string,
 ): Promise<FormState> {
   const communityId = String(formData.get("communityId") ?? "");
   if (!isUuid(communityId)) {
@@ -193,21 +150,30 @@ export async function reissueInviteAction(
   }
 
   const { supabase } = await requireActiveProfile();
-  const { error: deleteError } = await supabase
-    .from("community_invite_codes")
-    .delete()
-    .eq("community_id", communityId);
-
-  if (deleteError) {
-    return {
-      formError: publicErrorMessage(
-        deleteError,
-        "招待コードを再発行できませんでした。",
-      ),
-    };
+  // コードと期限は DB が決める。今のコードがあれば差し替わる
+  const { error } = await supabase.rpc("issue_invite_code", {
+    community_id: communityId,
+  });
+  if (error) {
+    return { formError: publicErrorMessage(error, failedMessage) };
   }
 
-  return issueInviteAction(_prev, formData);
+  revalidateCommunity(communityId);
+  redirect(`/communities/${communityId}/invite`);
+}
+
+export async function issueInviteAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return issueInvite(formData, "招待コードを発行できませんでした。");
+}
+
+export async function reissueInviteAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return issueInvite(formData, "招待コードを再発行できませんでした。");
 }
 
 export async function removeMemberAction(
