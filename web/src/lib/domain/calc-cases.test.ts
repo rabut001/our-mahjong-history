@@ -11,6 +11,16 @@ import type { MatchRule, ScoreRow, Seat } from "@/lib/domain";
 const SEATS_4: Seat[] = ["east", "south", "west", "north"];
 const SEATS_3: Seat[] = ["east", "south", "west"];
 
+const NO_SLOTS = {
+  tobiEnabled: false,
+  yakitoriEnabled: false,
+  otherPoints1Name: "",
+  otherPoints2Name: "",
+  otherPoints3Name: "",
+  otherPoints4Name: "",
+  otherPoints5Name: "",
+};
+
 const R4: MatchRule = {
   playerCount: 4,
   startingScore: 25000,
@@ -20,6 +30,7 @@ const R4: MatchRule = {
   umaTieHandling: "kamicha",
   umaPoints1: 30,
   umaPoints2: 10,
+  ...NO_SLOTS,
   rate: 1,
 };
 
@@ -32,6 +43,7 @@ const R3: MatchRule = {
   umaTieHandling: "kamicha",
   umaPoints1: 10,
   umaPoints2: null,
+  ...NO_SLOTS,
   rate: 1,
 };
 
@@ -346,14 +358,25 @@ describe("P-sum-03", () => {
   });
 });
 
+const SLOT_VALUES: Partial<ScoreRow>[] = [
+  { tobiPoints: 5 },
+  { yakitoriPoints: -2 },
+  { otherPoints: [1, 0, 0, 0, 0] },
+  { manualPoints: [3, 0, 0] },
+];
+
 describe("P-sum-04", () => {
   it("手入力内訳を加算してからレート", () => {
-    const rows = calc([40000, 30000, 20000, 10000], R4, [
-      { tobiPoints: 5 },
-      { yakitoriPoints: -2 },
-      { otherPoints: [1, 0, 0, 0, 0] },
-      { manualPoints: [3, 0, 0] },
-    ]);
+    const rows = calc(
+      [40000, 30000, 20000, 10000],
+      {
+        ...R4,
+        tobiEnabled: true,
+        yakitoriEnabled: true,
+        otherPoints1Name: "役満ご祝儀",
+      },
+      SLOT_VALUES,
+    );
     expect(tenths(rows.map((row) => row.totalPoints))).toEqual([
       65, 8, -19, -47,
     ]);
@@ -367,6 +390,21 @@ describe("P-sum-05", () => {
       70, 10, -15, -65,
     ]);
     expect(tenths(rows.map((row) => row.points))).toEqual([70, 10, -15, -65]);
+  });
+});
+
+describe("P-sum-06", () => {
+  it("ルールで使わない枠の値は 0 として計算する", () => {
+    const rows = calc([40000, 30000, 20000, 10000], R4, SLOT_VALUES);
+    expect(tenths(rows.map((row) => row.totalPoints))).toEqual([
+      60, 10, -20, -47,
+    ]);
+    for (const row of rows) {
+      expect(row.tobiPoints).toBe(0);
+      expect(row.yakitoriPoints).toBe(0);
+      expect(row.otherPoints).toEqual([0, 0, 0, 0, 0]);
+    }
+    expect(rows[3]?.manualPoints).toEqual([3, 0, 0]);
   });
 });
 

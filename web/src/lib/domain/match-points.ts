@@ -41,6 +41,25 @@ function umaForPlace(place: number, rule: MatchRule): number {
   return 0;
 }
 
+/** ルールで使わない枠の値は 0 にする。ルールを選び直すと、前のルールで入れた値が残るため */
+function withoutUnusedSlots(row: ScoreRow, rule: MatchRule): ScoreRow {
+  const otherNames = [
+    rule.otherPoints1Name,
+    rule.otherPoints2Name,
+    rule.otherPoints3Name,
+    rule.otherPoints4Name,
+    rule.otherPoints5Name,
+  ];
+  return {
+    ...row,
+    tobiPoints: rule.tobiEnabled ? row.tobiPoints : 0,
+    yakitoriPoints: rule.yakitoriEnabled ? row.yakitoriPoints : 0,
+    otherPoints: row.otherPoints.map((value, index) =>
+      otherNames[index]?.trim() ? value : 0,
+    ),
+  };
+}
+
 function extrasOf(row: ScoreRow): number {
   return (
     row.tobiPoints +
@@ -145,9 +164,10 @@ function umaPointsForRows(
 }
 
 export function calculateMatchPoints(
-  rows: ScoreRow[],
+  input: ScoreRow[],
   rule: MatchRule,
 ): CalculatedRow[] {
+  const rows = input.map((row) => withoutUnusedSlots(row, rule));
   const ranks = ranksFromValues(rows.map((row) => row.score));
   const firstTied = ranks.filter((rank) => rank === 1).length > 1;
   const useManualBase = rule.okaTieHandling === "manual" && firstTied;

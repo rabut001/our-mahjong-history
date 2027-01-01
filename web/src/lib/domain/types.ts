@@ -13,6 +13,14 @@ export type MatchRule = {
   umaTieHandling: TieHandling | null;
   umaPoints1: number | null;
   umaPoints2: number | null;
+  tobiEnabled: boolean;
+  yakitoriEnabled: boolean;
+  /** 空なら、その枠は使わない */
+  otherPoints1Name: string;
+  otherPoints2Name: string;
+  otherPoints3Name: string;
+  otherPoints4Name: string;
+  otherPoints5Name: string;
   rate: number;
 };
 
