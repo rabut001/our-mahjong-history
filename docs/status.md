@@ -22,6 +22,7 @@
 
 - [セキュリティ監査の再開](#セキュリティ監査の再開)と [024](changes/024-auto-merge-and-claude-fix/)（自動マージと Claude Code による修正）。どちらを先にするかは、[ユーザーが決める](#ユーザーの確認待ち)。024 は、[010](changes/010-dependency-automation/) の様子を見て、始めるかを決める
 - [028](changes/028-node-26/): Node.js を 26 に上げる。急がない
+- [036](changes/036-atomic-tournament-create/): 大会の作成を、1 つの処理にまとめる。急がない
 
 ### 据え置き中の版
 

@@ -41,7 +41,7 @@
 | ポイント計算を変える | [docs/calc-cases.md](docs/calc-cases.md)（式とケース） |
 | DB・RLS・関数を変える | [docs/er.md](docs/er.md)（表・制約・RLS・関数）、[docs/test-cases.md](docs/test-cases.md)（DB テストのケース） |
 | ログイン・登録・OAuth を変える | [docs/auth.md](docs/auth.md)、[docs/ui/auth.md](docs/ui/auth.md) |
-| コードの構成・テスト・CI・デプロイを変える | [docs/tech-stack.md](docs/tech-stack.md) |
+| コードの構成・テスト・CI・デプロイ・鍵・ログを変える | [docs/tech-stack.md](docs/tech-stack.md) |
 | 開発環境を作る・直す、スマホで確かめる | [docs/environment.md](docs/environment.md) |
 
 次の 2 つは過去の記録で、開発の参照には使わない。検索の対象からも外し、書き換えない。
