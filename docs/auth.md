@@ -192,7 +192,7 @@ Cloudflare の[試験用の鍵](https://developers.cloudflare.com/turnstile/trou
 
 | 名前 | 中身 | 消えるとき |
 |------|------|------------|
-| `__Host-omh-auth`。長いときは `.0`、`.1` … に分かれる | アクセストークン、更新用のトークン、期限。利用者の情報は入れない。要るときは Auth に聞く | ログアウトしたとき、使えなくなったとき。使わなければ 400 日 |
+| `__Host-omh-auth`。長いときは `.0`、`.1` … に分かれる | アクセストークン、更新用のトークン、期限。利用者の情報は入れない。要るときは Auth に聞く | [ログアウト](#ログアウト)したとき、使えなくなったとき。使わなければ 400 日 |
 | `__Host-omh-auth-code-verifier` | Google / LINE で始めたログインを、同じブラウザで終えるための値（PKCE） | ログインできたとき。または 10 分 |
 | `__Host-omh-oauth-from` | 始めた画面（`login` か `signup`）。失敗したときに戻す | `/auth/callback` に戻ったとき。または 10 分 |
 
@@ -206,9 +206,23 @@ Cloudflare の[試験用の鍵](https://developers.cloudflare.com/turnstile/trou
 
 `sb-<ref>-auth-token…` と `omh_oauth_from` は、前に使っていた名前。読まずに、どの画面を開いても消す（`web/src/lib/supabase/update-session.ts`）。残りうるのは、名前を変えてから 400 日。過ぎたら、消す処理を外してよい。
 
-## ログアウトとトークン
+## ログアウト
 
-ログアウトすると、Auth がそのセッションを消す。発行済みのトークンは、期限が残っていても、画面でもデータ API でも使えなくなる。画面は `getUser` が、データ API は[入口の関数](er.md#データ-api-の入口)が、セッションが続いているかを確かめる。
+終わらせる範囲は、操作ごとに決まっている。Server Action を範囲ごとに分け、画面からは範囲を受け取らない（`web/src/lib/data/`）。
+
+| 操作 | 終わらせるログイン | Server Action |
+|------|--------------------|---------------|
+| [プロフィール](ui/community.md#プロフィール)の「ログアウト」、[表示名の登録](ui/auth.md#表示名の登録display-name)の「戻る」 | 押した端末だけ | `signOutToLoginAction` |
+| プロフィールの「ほかの端末もログアウト」 | 押した端末のほかの、すべての端末 | `signOutOtherDevicesAction` |
+| [退会](overview.md#退会墓石)と、その続き | すべての端末。DB が、退会と一緒に消す | `withdrawAccountAction`、`finishWithdrawalAction` |
+| 退会が終わっていない人への[案内](ui/community.md#トップcommunities)の「ログアウト」 | すべての端末 | `signOutEverywhereAction` |
+| ログインし直したとき | そのブラウザの、前のログインだけ | `verifyLoginCodeAction` と `/auth/callback` |
+
+- 1 回のログインを、1 つの端末と数える。同じスマホでも、別のブラウザは別の端末になる
+- ログアウトすると、Auth がそのセッションを消す。発行済みのトークンは、期限が残っていても、画面でもデータ API でもすぐに使えなくなる。画面は `getUser` が、データ API は[入口の関数](er.md#データ-api-の入口)が、セッションが続いているかを確かめる
+- Auth への要求が失敗しても、押した端末の [Cookie](#cookie) は必ず消し、ログイン画面へ進む。待つのは 5 秒まで。失敗は[ログ](tech-stack.md#失敗した要求の記録)に残る。Cookie が消えるので、その端末からは、もう使えない
+- 「ほかの端末もログアウト」だけは、できなかったことを画面に出す。やり直せるように、Cookie は残す
+- ログインし直したときは、新しいログインができた後に、前のものを終わらせる。できなくても、新しいログインは続ける
 
 ## 認証の記録
 
