@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { e2eDisplayName, e2eEmail } from "./env";
 import {
   codeField,
@@ -6,26 +6,12 @@ import {
   expectHeading,
   goBack,
   headingTimeout,
+  readSession,
   requestCode,
   submitLogin,
 } from "./helpers";
 
 const SESSION_COOKIE = "omh-auth";
-
-// ログインの Cookie の中身。長いと、名前に番号の付いたいくつかに分かれる
-async function readSession(context: BrowserContext) {
-  const value = (await context.cookies())
-    .filter(({ name }) => /^omh-auth(\.\d+)?$/.test(name))
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .map((cookie) => cookie.value)
-    .join("");
-  return {
-    value,
-    session: JSON.parse(
-      Buffer.from(value.replace(/^base64-/, ""), "base64url").toString(),
-    ),
-  };
-}
 
 // ログイン中のブラウザのトークンを、URL のハッシュの形にする
 async function sessionHash(page: Page) {
@@ -344,7 +330,7 @@ test("E-33 Cookie はスクリプトから読めず、前の名前のものは�
   await other.close();
 
   await page.goto("/profile");
-  await page.getByRole("button", { name: "ログアウト" }).click();
+  await page.getByRole("button", { name: "ログアウト", exact: true }).click();
   await expectHeading(page, "ログイン");
   await expectCookies(["omh-oauth-from"]);
 });

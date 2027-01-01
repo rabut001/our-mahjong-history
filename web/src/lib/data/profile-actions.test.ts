@@ -12,10 +12,11 @@ vi.mock("next/navigation", () => ({
     throw new Error(`redirect:${path}`);
   },
 }));
+vi.mock("@/lib/data/sign-out", () => ({ signOut: mocks.signOut }));
 vi.mock("@/lib/data/auth", () => {
   const session = {
     user: { id: "auth-id" },
-    supabase: { rpc: mocks.rpc, auth: { signOut: mocks.signOut } },
+    supabase: { rpc: mocks.rpc },
   };
   return {
     getOwnProfile: mocks.profile,
@@ -43,7 +44,6 @@ function expectWithdrawnThenSignedOut() {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.rpc.mockResolvedValue({ error: null });
-  mocks.signOut.mockResolvedValue({ error: null });
   mocks.profile.mockResolvedValue({ data: null, error: null });
 });
 

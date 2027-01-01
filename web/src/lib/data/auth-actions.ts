@@ -3,6 +3,7 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { pathAfterLogin, type AppClient } from "@/lib/data/auth";
+import { signOut } from "@/lib/data/sign-out";
 import { parseEmail, parseLoginCode } from "@/lib/domain";
 import { cookieSettings, LOGIN_ATTEMPT_MAX_AGE } from "@/lib/supabase/cookies";
 import { createClient } from "@/lib/supabase/server";
@@ -122,8 +123,14 @@ export async function startOAuthAction(
   return { url: data.url };
 }
 
+/** この端末だけログアウトする */
 export async function signOutToLoginAction() {
-  const supabase = await createClient();
-  await supabase.auth.signOut();
+  await signOut(await createClient(), "local");
+  redirect(LOGIN_PATH);
+}
+
+/** すべての端末でログアウトする */
+export async function signOutEverywhereAction() {
+  await signOut(await createClient(), "global");
   redirect(LOGIN_PATH);
 }

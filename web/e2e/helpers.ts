@@ -1,4 +1,9 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import {
+  expect,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import { e2eEmail } from "./env";
 import { receiveCode } from "./mailpit";
 
@@ -82,4 +87,47 @@ export async function submitExpectingDisabled(page: Page, button: Locator) {
 
 export async function goBack(page: Page) {
   await page.getByRole("link", { name: "戻る" }).click();
+}
+
+/** ログインの Cookie の中身。長いと、名前に番号の付いたいくつかに分かれる */
+export async function readSession(context: BrowserContext) {
+  const value = (await context.cookies())
+    .filter(({ name }) => /^omh-auth(\.\d+)?$/.test(name))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((cookie) => cookie.value)
+    .join("");
+  return {
+    value,
+    session: JSON.parse(
+      Buffer.from(value.replace(/^base64-/, ""), "base64url").toString(),
+    ),
+  };
+}
+
+/** ログイン中のブラウザのトークンで、今もデータ API が使えるかを見る関数を返す */
+export async function dataApiCheck(page: Page) {
+  const { session } = await readSession(page.context());
+  return async function expectToken(state: "使える" | "使えない") {
+    const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+    const response = await fetch(
+      `${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/rpc/get_own_profile`,
+      {
+        method: "POST",
+        headers: {
+          apikey: key,
+          authorization: `Bearer ${session.access_token}`,
+          "content-type": "application/json",
+        },
+        body: "{}",
+      },
+    );
+    const body = await response.json();
+    if (state === "使える") {
+      expect(response.status).toBe(200);
+      expect(body).toHaveLength(1);
+    } else {
+      expect(response.status).toBe(401);
+      expect(body.code).toBe("session_invalid");
+    }
+  };
 }

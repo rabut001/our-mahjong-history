@@ -16,6 +16,12 @@ export function cookieSettings() {
   } as const;
 }
 
+/** ログインの Cookie。長いと、番号の付いたいくつかに分かれる */
+export function isSessionCookie(name: string) {
+  const { sessionName } = cookieSettings();
+  return name === sessionName || name.startsWith(`${sessionName}.`);
+}
+
 /** 前に使っていた名前。読まずに消す */
 export function isOldCookie(name: string) {
   return (
