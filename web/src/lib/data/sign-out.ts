@@ -32,3 +32,19 @@ export async function signOutOtherDevices(supabase: AppClient) {
   );
   return !error;
 }
+
+/**
+ * ログインし、できたら、このブラウザの前のログインだけを終わらせる。
+ * 終わらせられなくても、新しいログインは続ける
+ */
+export async function replaceLogin<T extends { error: unknown }>(
+  supabase: AppClient,
+  logIn: () => Promise<T>,
+): Promise<T> {
+  const { data } = await supabase.auth.getSession();
+  const result = await logIn();
+  if (!result.error && data.session) {
+    await supabase.auth.admin.signOut(data.session.access_token, "local");
+  }
+  return result;
+}

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { pathAfterLogin } from "@/lib/data/auth";
+import { replaceLogin } from "@/lib/data/sign-out";
 import { createClient } from "@/lib/supabase/server";
 import {
   authQueryKeyFromCallback,
@@ -52,7 +53,9 @@ export async function GET(request: Request) {
 
   if (code) {
     const supabase = await createClient();
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    const { error } = await replaceLogin(supabase, () =>
+      supabase.auth.exchangeCodeForSession(code),
+    );
     if (!error) {
       const path = await pathAfterLogin(supabase, next);
       return NextResponse.redirect(new URL(path, requestUrl.origin));

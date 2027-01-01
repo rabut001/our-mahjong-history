@@ -21,10 +21,12 @@ vi.mock("next/headers", () => ({
   }),
 }));
 
+import { GET } from "@/app/auth/callback/route";
 import {
   signOutEverywhereAction,
   signOutOtherDevicesAction,
   signOutToLoginAction,
+  verifyLoginCodeAction,
 } from "@/lib/data/auth-actions";
 import {
   finishWithdrawalAction,
@@ -195,5 +197,94 @@ describe("ほかの端末もログアウト", () => {
       "ログアウトできませんでした。時間をおいて、もう一度試してください。",
     );
     expect([...mocks.jar.keys()]).toContain(`${SESSION}.0`);
+  });
+});
+
+describe("ログインし直したとき", () => {
+  const withCode = () => {
+    const formData = new FormData();
+    formData.set("email", "sato@example.com");
+    formData.set("code", "12345678");
+    return verifyLoginCodeAction(formData);
+  };
+  const withGoogle = async () => {
+    const response = await GET(
+      new Request("https://app.example/auth/callback?code=x"),
+    );
+    throw new Error(`redirect:${response.headers.get("location")}`);
+  };
+  const currentToken = () => {
+    const value = [...mocks.jar]
+      .filter(([name]) => /^__Host-omh-auth(\.\d)?$/.test(name))
+      .map(([, value]) => value)
+      .join("");
+    return JSON.parse(
+      Buffer.from(value.replace("base64-", ""), "base64url").toString(),
+    ).access_token;
+  };
+  /** 新しいログインができた時点で、終わらせたもの */
+  let endedBefore: string[] | undefined;
+
+  beforeEach(() => {
+    endedBefore = undefined;
+    const newLogin = () => {
+      endedBefore = [...logouts];
+      return Response.json(session("new"));
+    };
+    answers["/auth/v1/verify"] = newLogin;
+    answers["/auth/v1/token"] = newLogin;
+    logIn("old");
+    mocks.jar.set(`${SESSION}-code-verifier`, JSON.stringify("verifier"));
+    // ログイン中だと確かめられなければ、コードでもログインし直せる
+    answers["/auth/v1/user"] = refuse(503, "unavailable");
+  });
+
+  const ways = [
+    { name: "メールのコード", run: withCode },
+    { name: "Google / LINE", run: withGoogle },
+  ];
+
+  it.each(ways)(
+    "$name: 新しいログインの後に、このブラウザの前のものだけを終える",
+    async ({ run }) => {
+      await expect(run()).rejects.toThrow("redirect:");
+      expect(endedBefore).toEqual([]);
+      expect(logouts).toEqual(["local Bearer old"]);
+      expect(currentToken()).toBe("new");
+    },
+  );
+
+  it.each(ways)(
+    "$name: 前のものを終えられなくても、ログインは続ける",
+    async ({ run }) => {
+      answers["/auth/v1/logout"] = refuse(503, "unavailable");
+      await expect(run()).rejects.toThrow("/communities");
+      expect(currentToken()).toBe("new");
+      expect(vi.mocked(console.error).mock.calls).toContainEqual([
+        "[failure] POST auth/logout status=503 code=unavailable",
+      ]);
+    },
+  );
+
+  it.each(ways)(
+    "$name: ログインできなければ、前のものは終えない",
+    async ({ run }) => {
+      answers["/auth/v1/verify"] = refuse(403, "otp_expired");
+      answers["/auth/v1/token"] = refuse(400, "bad_code_verifier");
+      await run().catch(() => {});
+      expect(logouts).toEqual([]);
+      expect(currentToken()).toBe("old");
+    },
+  );
+
+  it.each(ways)("$name: 前のものが無ければ、何も終えない", async ({ run }) => {
+    for (const name of [...mocks.jar.keys()]) {
+      if (name.startsWith(`${SESSION}.`)) {
+        mocks.jar.delete(name);
+      }
+    }
+    await expect(run()).rejects.toThrow("redirect:");
+    expect(logouts).toEqual([]);
+    expect(currentToken()).toBe("new");
   });
 });

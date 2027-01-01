@@ -7,7 +7,11 @@ import {
   requireActiveProfile,
   type AppClient,
 } from "@/lib/data/auth";
-import { signOut, signOutOtherDevices } from "@/lib/data/sign-out";
+import {
+  replaceLogin,
+  signOut,
+  signOutOtherDevices,
+} from "@/lib/data/sign-out";
 import { parseEmail, parseLoginCode } from "@/lib/domain";
 import { cookieSettings, LOGIN_ATTEMPT_MAX_AGE } from "@/lib/supabase/cookies";
 import { createClient } from "@/lib/supabase/server";
@@ -73,11 +77,13 @@ export async function verifyLoginCodeAction(
 
   const supabase = await createClient();
   await skipIfLoggedIn(supabase, formData);
-  const { error } = await supabase.auth.verifyOtp({
-    email: email.value,
-    token: code.value,
-    type: "email",
-  });
+  const { error } = await replaceLogin(supabase, () =>
+    supabase.auth.verifyOtp({
+      email: email.value,
+      token: code.value,
+      type: "email",
+    }),
+  );
   if (error) {
     return verifyCodeFailureMessage(error);
   }
