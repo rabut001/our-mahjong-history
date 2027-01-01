@@ -49,4 +49,5 @@
 | 031 | [031-session-and-withdraw](031-session-and-withdraw/) | 作業中 | データ API の入口で、トークンのセッションと宛先を確かめる。退会を 1 つの関数で終わらせ、アプリから管理用の鍵を無くす |
 | 032 | [032-input-limits](032-input-limits/) | 作業中 | 文字の長さ、件数、1 日に残せる記録の数に、上限を決める |
 | 033 | [033-docs-and-logs](033-docs-and-logs/) | 作業中 | 画面の戻り先の決まりをそろえる。文書、応答とログ、大会を作る途中の下書きを整える |
+| 034 | [034-email-code-login](034-email-code-login/) | 作業中 | メールでのログインを、パスワードから、メールに届くコードに変える。表示名は、最初のログインの後に本人が決める |
 | 036 | [036-atomic-tournament-create](036-atomic-tournament-create/) | 未着手 | 大会の作成を、1 つの処理にまとめる |

@@ -63,7 +63,8 @@ erDiagram
 |------|--------|----|------|------------|
 | ID | `id` | UUID | ✓ | アプリ側の人の ID。生涯不変。`auth.users.id` とは別 |
 | Auth | `auth_user_id` | UUID | 条件 | ログイン中のみ。UNIQUE。Auth 削除時は NULL（墓石）。出鱈目な値は使わない |
-| 表示名 | `display_name` | 文字列 | ✓ | メンバーが大会に出るときの名前。退会後は「退会済みユーザ」。麻雀グループ別ニックネームは持たない。登録時は `handle_new_user` が、`user_metadata.display_name` → `full_name` → `name` → メールの `@` より前の順に、最初の使えるものを選ぶ（[登録のときの名前](#登録のときの名前)） |
+| 表示名 | `display_name` | 文字列 | ✓ | メンバーが大会に出るときの名前。退会後は「退会済みユーザ」。麻雀グループ別ニックネームは持たない。最初の値は[登録のときの名前](#登録のときの名前) |
+| 表示名を決めた日時 | `display_name_decided_at` | timestamptz | — | 本人が表示名を決めた日時。Google / LINE で登録した人は、登録の日時。空なら、まだ決めていない。付けるのは `handle_new_user` と [`decide_display_name`](#rpc) だけ |
 | コメント | `comment` | 文字列 | — | 自己紹介。空なら未設定。退会後は空にする |
 | アイコン | `avatar_url` | 文字列 | — | Google / LINE ログイン時に Auth の `user_metadata.avatar_url` または `picture` をコピー（provider が `email` 以外のとき）。メール登録は空。アプリからのアップロードはしない。退会後は空。CHECK で `https://` に限り、2,048 文字まで。登録のときに違う値が来たら空にする（登録は止めない） |
 | 退会日時 | `withdrawn_at` | timestamptz | — | 入っていれば墓石。ログイン不可 |
@@ -274,9 +275,22 @@ DB で確かめないもの:
 
 ### 登録のときの名前
 
-Google / LINE から届く名前は、長さも中身も決められない。登録を止めないよう、`handle_new_user` が前後の空白を除き、50 文字に短くしてから使う。
+`handle_new_user` が、登録の方法で分ける。
 
-- 見える文字が無い名前と「退会済みユーザ」は、次の候補へ進む
+| 登録の方法 | 表示名 | [決めた日時](#プロフィール-profiles) |
+|------------|--------|------|
+| Google / LINE | 届いた名前 | 登録の日時 |
+| メール | 「名前未設定」 | 空。本人が決めるまでの仮の名前 |
+
+**メール**: 登録を申し込むときに届く情報（`user_metadata`）は、名前にもアイコンにも使わない。表示名は、ログインした本人が決める。メールアドレスの一部も使わない。表示名は、同じ麻雀グループの人に見えるため。
+
+- 本人がログインした後に、[`decide_display_name`](#rpc) が表示名と日時を一緒に書く。日時は 1 度入ったら変わらない
+- 表示名の直接の UPDATE（プロフィールの編集）では、日時を変えない。アプリは、まだ決めていない人を、先に表示名を決める画面へ送る
+- メールで申し込んだ後、確かめる前に、同じアドレスの Google でログインすると、同じ利用者になる。このときも、表示名は本人が決める
+
+**Google / LINE**: 届く名前は、長さも中身も決められない。登録を止めないよう、前後の空白を除き、50 文字に短くしてから使う。
+
+- 候補は `display_name`、`full_name`、`name`、メールの `@` より前の順。見える文字が無いものと「退会済みユーザ」は、次へ進む
 - 使える候補が無ければ（LINE でメールアドレスも無いときなど）「名前未設定」にする。本人がプロフィールで変えられる
 
 ### 登録のときに届く情報の大きさ
@@ -442,6 +456,7 @@ Google / LINE から届く名前は、長さも中身も決められない。登
 | `id` | 可 | 不可 | 省けば DB が決める |
 | `created_at` / `updated_at` | **不可** | **不可** | DB が入れる（既定値と trigger）。試合の並びは `created_at` で決まる |
 | `profiles` の `avatar_url` | — | **不可** | 登録のときに Google / LINE から入る。変える機能は無い |
+| `profiles` の `display_name_decided_at` | — | **不可** | [`decide_display_name`](#rpc) が書く |
 | 招待コードの全列 | **不可** | **不可** | 発行は `issue_invite_code` が行い、コード・期限・発行者を決める。再発行は差し替え |
 
 ### 権限の付け方
@@ -486,7 +501,8 @@ Server Action から `supabase.rpc` で呼ぶ。`authenticated` だけが実行�
 | `create_community(name text, comment text 省略可)` | 麻雀グループ ID | `communities` と、自分の `community_memberships` を INSERT |
 | `join_community(code text)` | 麻雀グループ ID | 招待コードを正規化して照合し、自分の `community_memberships` を INSERT。既に所属していれば何もしない。除名と重なったときは、除名の確定を待ってから照合する |
 | `issue_invite_code(community_id uuid)` | なし | 所属メンバーとして、招待コードを発行する。今のコードがあれば差し替える。コード（暗号用の乱数で 10 文字）、期限（日本時間の 7 日後の正午）、発行者は関数が決める。除名と重なったときは、除名の確定を待ち、その後の所属で判定する |
-| `get_own_profile()` | 0 か 1 行 | 自分の利用中プロフィールの `id`、`display_name`、`comment`、`avatar_url`。無ければ 0 行 |
+| `get_own_profile()` | 0 か 1 行 | 自分の利用中プロフィールの `id`、`display_name`、`comment`、`avatar_url`、`display_name_decided_at`。無ければ 0 行 |
+| `decide_display_name(display_name text)` | なし | 自分の表示名を書き、[決めた日時](#登録のときの名前)が空なら今の日時を入れる。使えない名前なら失敗する |
 | `leave_community(community_id uuid)` | なし | 自分のメンバーシップを DELETE。最後の 1 人なら麻雀グループごと消える |
 | `withdraw_account()` | なし | すべての麻雀グループから離脱し（最後の 1 人なら麻雀グループごと消える）、[墓石](#プロフィール-profiles)にする。操作ログに本人が残るよう、この順にする。最後に、自分の `auth.users` を消す。プロフィールがもう墓石なら、`auth.users` を消すだけ |
 

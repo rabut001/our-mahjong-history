@@ -62,7 +62,11 @@ BEGIN
   FROM auth.users u
   WHERE u.id IN (auth_1, auth_2, auth_left, auth_withdrawn, auth_new);
 
-  -- profiles は登録の trigger が作る
+  -- profiles は登録の trigger が作る。表示名は、本人が決めた後の形にする。「所属なし四郎」だけは、まだ決めていない
+  UPDATE public.profiles p
+  SET display_name = u.raw_user_meta_data->>'display_name', display_name_decided_at = now()
+  FROM auth.users u
+  WHERE u.id = p.auth_user_id AND u.id IN (auth_1, auth_2, auth_left, auth_withdrawn);
   SELECT id INTO STRICT profile_1 FROM public.profiles WHERE auth_user_id = auth_1;
   SELECT id INTO STRICT profile_2 FROM public.profiles WHERE auth_user_id = auth_2;
   SELECT id INTO STRICT profile_left FROM public.profiles WHERE auth_user_id = auth_left;

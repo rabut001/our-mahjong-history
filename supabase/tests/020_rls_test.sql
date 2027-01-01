@@ -977,7 +977,11 @@ FROM unnest(ARRAY[
 SELECT throws_ok(
   format('SELECT %I FROM public.profiles WHERE id = %L', c, omh_test.profile_a()), '42501', NULL, 'R-columns-08 ' || c
 )
-FROM unnest(ARRAY['auth_user_id', 'withdrawn_at', 'created_at', 'updated_at']) AS c;
+FROM unnest(ARRAY['auth_user_id', 'withdrawn_at', 'created_at', 'updated_at', 'display_name_decided_at']) AS c;
+SELECT throws_ok(
+  'UPDATE public.profiles SET display_name_decided_at = now() WHERE id = omh_test.profile_a()',
+  '42501', NULL, 'R-columns-09'
+);
 RESET ROLE;
 
 -- logs
