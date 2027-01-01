@@ -224,6 +224,28 @@ Cloudflare の[試験用の鍵](https://developers.cloudflare.com/turnstile/trou
 - 「ほかの端末もログアウト」だけは、できなかったことを画面に出す。やり直せるように、Cookie は残す
 - ログインし直したときは、新しいログインができた後に、前のものを終わらせる。できなくても、新しいログインは続ける
 
+## ログインの期限
+
+ログインに期限は付けない。一度ログインした端末は、ログアウトするか、400 日使わないまで、ログインしたままになる。同時にログインできる端末の数にも、上限は無い。
+
+- 理由: 対局の合間に、スマホですぐ記録できることを優先する。扱うのは対局の記録だけ。Supabase で期限や端末の数を決める[設定](https://supabase.com/docs/guides/auth/sessions)は、有料のプランにしか無い
+- 代わりに、ほかの端末をいつでも[ログアウト](#ログアウト)できるようにする。アクセストークンは 1 時間で切れ、更新用のトークンは 1 回使うと替わる。古いものがもう一度使われると、そのログインは終わる（`config.toml` の `enable_refresh_token_rotation`）
+- 決め直すのは、有料のプランにしたとき、対局の記録のほかに本人の情報を扱うとき
+
+### 端末をなくしたとき
+
+1. なくした端末で、Google、LINE、メールにログインしたままなら、それぞれのサービスの画面で、その端末をログアウトする。残っていると、その端末から、またログインできるため
+2. 別の端末で、いつもの方法でログインする
+3. トップの「編集」からプロフィールを開き、「ほかの端末もログアウト」を押す。なくした端末は、すぐに使えなくなる
+
+本人がログインできないときは、本人からの頼みだと確かめてから、開発者が Supabase の SQL Editor で、その人のすべてのログインを終わらせる。
+
+```sql
+-- 先に、その人の auth_user_id を調べる（同じ表示名の人がいることがある）
+select id, auth_user_id, display_name, created_at from public.profiles where display_name = '<表示名>';
+delete from auth.sessions where user_id = '<auth_user_id>';
+```
+
 ## 認証の記録
 
 Supabase Auth の記録（Audit Logs）を DB に書く設定（Dashboard の Authentication → Audit Logs）は、本番も検証用も切ったままにする。書くと、`auth.audit_log_entries` にメールアドレスが残り続け、退会しても消えない。登録やログインの記録は、短い期間だけ残る [Auth のログ](tech-stack.md#ログ)で見る。
