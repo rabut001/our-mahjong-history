@@ -29,6 +29,12 @@ export function Avatar({
           alt=""
           className="h-full w-full object-cover"
           onError={() => setFailed(true)}
+          // 画面の読み込みの前に失敗していると、onError は呼ばれない
+          ref={(image) => {
+            if (image?.complete && image.naturalWidth === 0) {
+              setFailed(true);
+            }
+          }}
         />
       ) : (
         name.slice(0, 1)
