@@ -170,6 +170,30 @@ code="$(req POST /rpc/save_match "" "$save_match_body")"
 code="$(req POST /rpc/save_match "$token_a" "$save_match_body")"
 [[ "$code" == "200" ]] || fail "P-11 expected 200 got $code"
 grep -qE '[0-9a-f-]{36}' /tmp/omh-pgrst-body || fail "P-11 uuid"
+saved_match="$(tr -d '"' </tmp/omh-pgrst-body)"
+
+# 試合と結果の中身。失敗する操作の前後で比べる
+matches_now() {
+  local code
+  code="$(req GET "/matches?select=id,updated_at,match_results(id,score,rank)&order=id&match_results.order=id" "$token_a")"
+  [[ "$code" == "200" ]] || fail "試合を読めません（$code）"
+  cat /tmp/omh-pgrst-body
+}
+# $1 の JSON を、JavaScript の式 $2 で直す（b が本体）
+edit_body() {
+  BODY="$1" node --input-type=module -e "const b = JSON.parse(process.env.BODY); $2; process.stdout.write(JSON.stringify(b));"
+}
+matches_before="$(matches_now)"
+
+code="$(req POST /rpc/save_match "$token_a" "$(edit_body "$save_match_body" 'b.results.pop()')")"
+[[ "$code" == "400" ]] || fail "P-16 結果が 3 件: expected 400 got $code"
+code="$(req POST /rpc/save_match "$token_a" \
+  "$(edit_body "$save_match_body" "b.match_id = '$saved_match'; b.results[0].rank = 2")")"
+[[ "$code" == "400" ]] || fail "P-16 順位: expected 400 got $code"
+code="$(req POST /matches "$token_a" \
+  '{"tournament_id":"e0000000-0000-4000-8000-000000000001","tournament_rule_id":"f0000000-0000-4000-8000-000000000001"}')"
+[[ "$code" == "400" ]] || fail "P-17 expected 400 got $code"
+[[ "$(matches_now)" == "$matches_before" ]] || fail "P-16 / P-17 試合が変わっています"
 
 save_point_adjustments_body='{"tournament_id":"e0000000-0000-4000-8000-000000000001","adjustment_points_1_title":"席順","adjustments":[{"tournament_participant_id":"11000000-0000-4000-8000-000000000001","adjustment_points_1":1.5,"adjustment_points_2":0,"adjustment_points_3":0,"adjustment_points_4":0,"adjustment_points_5":0}]}'
 delete_tournament_body='{"tournament_id":"e0000000-0000-4000-8000-000000000001"}'
@@ -206,7 +230,7 @@ code="$(req POST /rpc/leave_community "$token_a" '{"community_id":"c0000000-0000
 code="$(req POST /rpc/withdraw_account "$token_w" '{}')"
 [[ "$code" == "204" || "$code" == "200" ]] || fail "P-04 expected 200/204 got $code"
 
-echo "postgrest-smoke: P-01..P-15 / F-helper-04 OK"
+echo "postgrest-smoke: P-01..P-17 / F-helper-04 OK"
 
 docker exec -i "$container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 >/dev/null <<'SQL'
 SELECT omh_test.cleanup_standard();

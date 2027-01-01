@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# メンバーの出入りが同時に起きたときの結果（docs/test-cases.md の X-*）。
+# 2 つの操作が同時に起きたときの結果（docs/test-cases.md の X-*）。
 # pgTAP は 1 つの接続で動くので、2 つの接続が要るものだけをここで見る。
 set -euo pipefail
 
@@ -20,6 +20,7 @@ profile_b="b0000000-0000-4000-8000-000000000002"
 profile_c="b0000000-0000-4000-8000-000000000003"
 profile_l="b0000000-0000-4000-8000-000000000004"
 group="c0000000-0000-4000-8000-000000000001"
+match="12000000-0000-4000-8000-000000000001"
 first_app="omh-concurrency-first"
 
 db() {
@@ -128,6 +129,20 @@ overlap "$auth_a" "$issue" "$auth_c" "$issue"
 [[ "$(count "public.community_invite_codes WHERE community_id = '$group' AND created_by = '$profile_c'")" == 1 ]] \
   || fail "X-06 後から発行したコードが残っていません"
 
+# 点数を 40000 / 30000 / 20000 / 10000 にしてから、3 位と 4 位を別々に変える
+set_score() {
+  echo "UPDATE public.match_results SET score = $2 WHERE match_id = '$match' AND seat = '$1'"
+}
+overlap \
+  "$auth_a" "$(set_score west 12000); SET CONSTRAINTS ALL IMMEDIATE" \
+  "$auth_c" "$(set_score north 15000)" \
+  "UPDATE public.match_results r SET score = v.score, rank = v.rank
+   FROM (VALUES ('east', 40000, 1), ('south', 30000, 2), ('west', 20000, 3), ('north', 10000, 4)) AS v (seat, score, rank)
+   WHERE r.match_id = '$match' AND r.seat::text = v.seat;"
+[[ "$second_status" != 0 && "$second_out" == *順位は、点数の高い順であること* ]] || fail "X-07 後の変更は失敗するはずでした"
+[[ "$(db -c "SELECT string_agg(score::text, ' ' ORDER BY seat) FROM public.match_results WHERE match_id = '$match'")" == "40000 30000 12000 10000" ]] \
+  || fail "X-07 先の変更だけが残るはずでした"
+
 remove_a="DELETE FROM public.community_memberships WHERE community_id = '$group' AND user_id = '$profile_a'"
 
 overlap "$auth_a" "$remove_c" "$auth_c" "$remove_a"
@@ -155,4 +170,23 @@ overlap "$auth_l" "$join" "$auth_l" "$withdraw"
 [[ "$second_status" == 0 ]] || fail "X-12 退会も成功するはずでした"
 [[ "$(count "public.community_memberships WHERE user_id = '$profile_l'")" == 0 ]] || fail "X-12 退会した人が所属しています"
 
-echo "membership-concurrency: X-01..X-03 / X-05 / X-06 / X-08..X-12 OK"
+# 未使用のルールのレートを変えるのと、そのルールでレート 1 の試合を足すのを重ねる
+rule="f0000000-0000-4000-8000-000000000002"
+set_rate="UPDATE public.tournament_rules SET rate = 2 WHERE id = '$rule'"
+save_match="SELECT public.save_match(
+  'e0000000-0000-4000-8000-000000000001', '$rule',
+  (SELECT jsonb_agg(jsonb_build_object(
+     'tournament_participant_id', r.tournament_participant_id, 'seat', r.seat, 'score', r.score, 'rank', r.rank,
+     'base_points', 10, 'uma_points', 0, 'tobi_points', 0, 'yakitori_points', 0,
+     'other_points_1', 0, 'other_points_2', 0, 'other_points_3', 0, 'other_points_4', 0, 'other_points_5', 0,
+     'manual_points_1', 0, 'manual_points_2', 0, 'manual_points_3', 0, 'points', 10))
+   FROM public.match_results r WHERE r.match_id = '$match'))"
+overlap "$auth_a" "$set_rate" "$auth_c" "$save_match"
+[[ "$second_status" != 0 && "$second_out" == *内訳の合計にレートを掛けた値であること* ]] || fail "X-13 試合の保存は失敗するはずでした"
+[[ "$(count "public.matches WHERE tournament_rule_id = '$rule'")" == 0 ]] || fail "X-13 試合が残っています"
+
+overlap "$auth_a" "$save_match; SET CONSTRAINTS ALL IMMEDIATE" "$auth_c" "$set_rate"
+[[ "$second_status" != 0 && "$second_out" == *使用中の大会ルールは修正できない* ]] || fail "X-14 ルールの変更は失敗するはずでした"
+[[ "$(db -c "SELECT rate FROM public.tournament_rules WHERE id = '$rule'")" == 1 ]] || fail "X-14 ルールが変わっています"
+
+echo "membership-concurrency: X-01..X-03 / X-05..X-14 OK"
