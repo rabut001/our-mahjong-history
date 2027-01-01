@@ -12,6 +12,15 @@ export {
   trimToNull,
   WITHDRAWN_DISPLAY_NAME,
 } from "./text";
+export {
+  isInRange,
+  POINT_RANGE,
+  POINT_RANGE_MESSAGE,
+  RATE_RANGE,
+  RULE_SCORE_RANGE,
+  SCORE_RANGE,
+  SCORE_RANGE_MESSAGE,
+} from "./limits";
 export { calculateMatchPoints, okaPool } from "./match-points";
 export { ranksFromValues } from "./ranks";
 export {
