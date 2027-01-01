@@ -50,6 +50,65 @@ Server Action の応答には、アプリから種類を付けない。`headers`
 
 画像の変換（`/_next/image`）は使っていないので、止めている（`images.unoptimized`）。要求には 404 の画面を返す。
 
+## ブラウザの守り
+
+どの応答にも、次のヘッダーを付ける。画面、リダイレクト、静的ファイル、404、Server Action の応答のどれも同じ。正は `web/src/lib/security-headers.ts`、付ける所は `web/next.config.ts` の `headers`。
+
+| ヘッダー | 決まり |
+|----------|--------|
+| `Content-Security-Policy` | 画面が読み込む相手を、下の表に限る。ほかのサイトの枠には表示させない |
+| `X-Content-Type-Options` | `nosniff`。[応答の種類](#応答の種類)のとおりに扱わせる |
+| `Referrer-Policy` | `strict-origin-when-cross-origin`。ほかのサイトには、アプリの URL のうちホスト名までしか伝えない。`no-referrer` にすると、ブラウザが送信元（`Origin`）を伝えなくなり、Server Action が断られる |
+
+`https://` に限る指定（HSTS）は Vercel が付ける。`http://` を `https://` に読み替える指定（`upgrade-insecure-requests`）は使わない。手元と[スマホでの確認](environment.md#同一-lan-のスマホから見る)は `http://` なので、画面が動かなくなる。
+
+### 読み込む相手
+
+先が増えるときは、[外との通信](#外との通信)とこの表を一緒に直す。
+
+| 種類 | 許すもの |
+|------|----------|
+| スクリプト | 自分のサイト、画面に埋め込まれたもの、`challenges.cloudflare.com`（[ロボット対策の確認](auth.md#ロボット対策の確認)） |
+| 枠（iframe） | `challenges.cloudflare.com` |
+| 画像 | 自分のサイト、アイコンの置き場（`googleusercontent.com` と `line-scdn.net` の下）。ほかの場所のアイコンは読まず、名前の 1 文字目を出す |
+| スタイル | 自分のサイト、画面に埋め込まれたもの |
+| 通信、フォームの送り先、フォントなど、ほかのすべて | 自分のサイト。Google Fonts の書体は、ビルドのときに取り込む |
+| `<object>`、`<base>` | 無し |
+
+- 画面に埋め込まれたスクリプトは止めない。Next.js が画面のデータを、React が、読み込みの前に押された送信の受け止め（[E-29](e2e-cases.md#認証)）を、埋め込んで渡すため。1 つずつ見分ける方式（nonce）は、すべての画面を要求のたびに作る形に変えることになるので、使わない
+- Google / LINE のログインは、画面の移動で始める。移動はこの表の対象ではないので、先を足さなくてよい
+- 開発サーバーでは、スクリプトに `unsafe-eval` も許す（React が開発のときだけ使う）
+- 検証用の Preview に出る Vercel のツールバー（`vercel.live`）は許さない。本番と同じ決まりで確かめるため。効かせると、ツールバーは出なくなる
+
+### 知らせるだけのモードと、止めるモード
+
+`CSP_MODE` で切り替える（[環境変数](#環境変数)）。
+
+| `CSP_MODE` | 動き |
+|------------|------|
+| 無い、`report-only` | 枠、`<object>`、`<base>` の決まりだけを効かせる。表の残りは止めず、外れたものをブラウザの開発者ツールに知らせる |
+| `enforce` | すべて効かせる |
+| ほかの値 | ビルドが失敗する。書き間違いで、知らせるだけのままになるのを防ぐ |
+
+枠などの 3 つは、アプリが使っていないので、初めから効かせる。`X-Content-Type-Options` と `Referrer-Policy` も、モードによらず効く。
+
+知らせは、開いている人のブラウザの開発者ツールの Console に出るだけで、どこにも送らない。`Content Security Policy` で絞り込む。E2E は、どちらのモードでも、知らせが 1 件でもあると失敗する（[e2e-cases.md](e2e-cases.md#どのケースでも見ること)）。
+
+止めるモードに変える手順。検証用、本番の順に行う。
+
+1. 知らせるだけのまま、PC のブラウザで開発者ツールを開き、Google、LINE、メールのコードでのログイン、アイコンの出る画面、試合の保存を通す。知らせが無いことを見る。検証用では、`vercel.live` と `vercel.com` のものは無視してよい
+2. アイコンが、どれも許した置き場にあることを、Supabase の SQL Editor で数える。0 なら進む
+
+   ```sql
+   select count(*) from public.profiles
+   where avatar_url !~ '^https://([a-z0-9-]+\.)+(googleusercontent\.com|line-scdn\.net)/';
+   ```
+
+3. Vercel の Settings → Environment Variables に `CSP_MODE` = `enforce` を足し（検証用は Preview の `staging` だけ、本番は Production）、再デプロイする
+4. もう一度 1 を通す。スマホの実機でも、メールのコードを送れることを見る
+
+戻すときは、`CSP_MODE` を消して再デプロイする。急ぐときは、Vercel で 1 つ前のデプロイに戻す。
+
 ---
 
 ## ディレクトリ構成
@@ -175,6 +234,7 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 | `NEXT_PUBLIC_SUPABASE_URL` | `web/.env.local` / Vercel | プロジェクト URL（ローカルは `http://127.0.0.1:25321`）。`http://` のときだけ、[Cookie](auth.md#cookie) の `Secure` を外す |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | 同上 | 公開してよいキー。Vercel には publishable キー、ローカルは `supabase status` の anon キー |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Vercel（本番と検証用で別の値）。ローカルと CI では空 | [ロボット対策の確認](auth.md#ロボット対策の確認)のサイトキー。公開してよい。無ければ確認をしない |
+| `CSP_MODE` | Vercel（本番と検証用）。ローカルと CI では空 | [読み込む相手の決まり](#知らせるだけのモードと止めるモード)を、知らせるだけにするか、止めるか。ビルドのときに決まる |
 
 環境変数にしない鍵は、[鍵と証明書](#鍵と証明書)にある。
 
@@ -277,4 +337,6 @@ Google / LINE でのログインから戻るとき、`/auth/callback` のクエ�
 | ブラウザ | Cloudflare（`challenges.cloudflare.com`） | メールでのログインの画面（`/login/email`、`/signup/email`）だけ。[ロボット対策の確認](auth.md#ロボット対策の確認)のスクリプトと欄 |
 | Vercel のサーバー | Supabase | 認証とデータ API。ほかへは通信しない。別の場所への転送が返ってきても、追わずに失敗として扱う（`web/src/lib/supabase/server-fetch.ts`） |
 | Supabase Auth | Google、LINE、SMTP のサーバー、Cloudflare | ログインの確認、メールの送信、ロボット対策の確認。Cloudflare に渡すのは、トークンと、呼び出し元の IP アドレス |
-| GitHub Actions、Vercel のビルド | npm などの配布元 | 依存の取得 |
+| GitHub Actions、Vercel のビルド | npm などの配布元 | 依存の取得。Vercel のビルドは、Google Fonts から書体も取り込む |
+
+ブラウザが画面の中で読み込む相手は、[ヘッダーでも限る](#読み込む相手)。
