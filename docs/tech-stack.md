@@ -21,7 +21,7 @@
 - **読み取り**: React Server Components から Supabase クライアント
 - **更新**: Server Action 内で Supabase クライアントを呼ぶ（薄いラッパー）
 - RLS だけでは循環する更新（麻雀グループの作成・参加、退会など）と、途中で失敗すると中途半端な状態が残る更新（試合とポイントの補正の保存、大会の削除）は、同じ経路で `supabase.rpc`（[Postgres 関数](er.md#関数)）を呼ぶ
-- 認証セッションは `@supabase/ssr`（cookie）
+- 認証セッションは `@supabase/ssr`（[Cookie](auth.md#cookie)）。クライアントは `web/src/lib/supabase/client.ts` の `createSupabaseClient` だけで作り、サーバーだけで使う
 - アプリは、いつもログイン中の本人として Supabase を呼ぶ。管理用のキー（secret / service_role）は使わないので、環境変数にも置かない。退会も [`withdraw_account`](er.md#rpc) で終わる
 
 ## DB の変更
@@ -172,7 +172,7 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 
 | 変数 | 置き場 | 用途 |
 |------|--------|------|
-| `NEXT_PUBLIC_SUPABASE_URL` | `web/.env.local` / Vercel | プロジェクト URL（ローカルは `http://127.0.0.1:25321`） |
+| `NEXT_PUBLIC_SUPABASE_URL` | `web/.env.local` / Vercel | プロジェクト URL（ローカルは `http://127.0.0.1:25321`）。`http://` のときだけ、[Cookie](auth.md#cookie) の `Secure` を外す |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | 同上 | 公開してよいキー。Vercel には publishable キー、ローカルは `supabase status` の anon キー |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Vercel（本番と検証用で別の値）。ローカルと CI では空 | [ロボット対策の確認](auth.md#ロボット対策の確認)のサイトキー。公開してよい。無ければ確認をしない |
 

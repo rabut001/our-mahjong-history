@@ -66,7 +66,7 @@ global-setup が既定ルールまで API で入れている場合、差し替�
 
 | 画面 | ルートの目安 | ケース | 期待する見出し |
 |------|--------------|--------|----------------|
-| ログイン | `/login` | E-01 / E-03 / E-07 / E-20 / E-32 | ログイン |
+| ログイン | `/login` | E-01 / E-03 / E-07 / E-20 / E-32 / E-33 | ログイン |
 | ログイン（メールアドレス） | `/login/email` | E-03 / E-27 / E-28 / E-29 / E-30 | ログイン |
 | ログイン（コード） | `/login/email`（同一ルート） | E-03 / E-27 / E-28 / E-30 | ログイン |
 | アカウント作成 | `/signup` | E-02 / E-26 / E-32 | 登録 |
@@ -147,7 +147,8 @@ global-setup が既定ルールまで API で入れている場合、差し替�
 | E-29 | 認証 | `/login/email` を、JavaScript の読み込みを待たせて開き、アドレスを入れて送信する。その後に読み込む | ログイン（メールアドレス、コード） | — | 読み込みの後に送られ、コードの画面へ進む。どの要求の URL にも、アドレスが無い |
 | E-30 | 認証 | 1 つ目のタブで `/join?code=ABC` からアドレスの画面へ進み、アドレスを入れる。2 つ目のタブで `/login/email` を開き、コードの画面まで進む。3 つ目のタブでログインする。1 つ目で「コードを送る」、2 つ目で「ログインする」を押す | ログイン（メールアドレス、コード）、招待コードで参加、トップ | — | 1 つ目は `/join?code=ABC`、2 つ目は `/communities` へ進む |
 | E-31 | 応答 | 未ログインで、画面ではないパス（`/none.svg`、`/favicon.ico`、`/_next/image`、`/_next/static/none.js`）へ、Server Action の 2 つの形（`Next-Action` のヘッダー、`multipart/form-data` のフォーム）で POST する。同じパスを GET する。移動は追わない | —（応答だけ） | — | POST は、どれも `/login` への 307。GET は 404 のままで、ログインへ送らない |
-| E-32 | 認証 | 未ログインで `/join?code=ABC` を開き、Google と LINE のボタンを順に押す。Supabase の `/auth/v1/authorize` への移動は、途中で止めて URL だけを見る。通信を切って押す。アカウント作成で Google を押した後、`/auth/callback?error=access_denied` を開く | ログイン、アカウント作成 | — | どちらも `/auth/v1/authorize` へ移る。URL に、サービスの名前、`/auth/callback?next=/join?code=ABC` への戻り先、`code_challenge`（方式は `s256`）が付く。`disable_ios_auto_login` は LINE だけ。戻ると、もう一度押せる。通信を切ると[決めた文](ui/auth.md#google-と-line)が出る。最後はアカウント作成に戻り、キャンセルのメッセージ |
+| E-32 | 認証 | 未ログインで `/join?code=ABC` を開き、Google と LINE のボタンを順に押す。Supabase の `/auth/v1/authorize` への移動は、途中で止めて URL だけを見る。通信を切って押す。アカウント作成で Google を押した後、`/auth/callback?error=access_denied` を開く | ログイン、アカウント作成 | — | どちらも `/auth/v1/authorize` へ移る。URL に、サービスの名前、`/auth/callback?next=/join?code=ABC` への戻り先、`code_challenge`（方式は `s256`）が付く。`disable_ios_auto_login` は LINE だけ。戻ると、もう一度押せる。通信を切ると[決めた文](ui/auth.md#google-と-line)が出る。最後はアカウント作成に戻り、キャンセルのメッセージ。始めた画面の Cookie は消える |
+| E-33 | 認証 | `/login` で Google を押し、`/auth/v1/authorize` への移動は途中で止める。メールのコードでログインし、`/profile` を開き、ログアウトする。別のブラウザに、そのログインの Cookie を[前の名前](auth.md#前の名前の-cookie)で入れて `/communities` を開く。もう一度前の名前で入れ、`/auth/callback?code=x` を開く | ログイン、トップ、プロフィール編集 | — | どの Cookie も `HttpOnly`、`SameSite=Lax`、`Path=/` で、画面のスクリプトからは 1 つも読めない。ログインの途中の Cookie は、Google を押したときだけでき、10 分以内に消える。コードを送っても増えない。ログインの Cookie に、利用者の情報は無い。ログアウトすると、ログインの Cookie は消える。前の名前の Cookie ではログインにならず、どちらもログイン画面になり、前の名前の Cookie は消える |
 
 E-22 は、[応答の種類](tech-stack.md#応答の種類)のうち、アプリの側で決めたものを見る。
 
@@ -156,6 +157,8 @@ E-28 の、送信の回数が多すぎて断られたときなど、手元で起
 E2E では、[ロボット対策の確認](auth.md#ロボット対策の確認)の鍵を入れない。手元と CI の Auth でも無効なので、E-28 は、鍵が無いときに今の画面のまま動くことを見る。確認の結果ごとの動きは Vitest（`web/src/lib/turnstile.test.ts`）、通しは[試験用の鍵](auth.md#手元で試す)で見る。
 
 E-32 は、Google / LINE のログインを始める所までを見る。手元と CI の Auth では、どちらも無効なので、ログインは終えられない。通しは[検証用の環境](development.md#検証用の環境で確かめる)で見る。
+
+`https://` のときの Cookie の名前と `Secure` は、手元の E2E では見られないので、Vitest（`web/src/lib/supabase/client.test.ts`）で見る。
 
 E-08 / E-09 は、サーバー側の描画が失敗していないことを見る。失敗してもブラウザが描画し直すので、画面を開くケースでは気づけない。
 

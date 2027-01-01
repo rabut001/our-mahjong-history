@@ -6,7 +6,6 @@ export const DISPLAY_NAME_PATH = "/display-name";
 export const HOME_PATH = "/communities";
 export const CALLBACK_PATH = "/auth/callback";
 export const AUTH_ERROR_PARAM = "auth";
-export const OAUTH_FROM_COOKIE = "omh_oauth_from";
 
 /** ログインとアカウント作成の画面。ログイン中の人には出さない */
 export function isLoginPage(pathname: string) {

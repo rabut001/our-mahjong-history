@@ -91,6 +91,22 @@ describe("serverFetch", () => {
     ]);
   });
 
+  it("Google / LINE のトークンは渡さない", async () => {
+    const session = { access_token: "a", refresh_token: "r" };
+    fetchMock.mockResolvedValue(
+      json(200, {
+        ...session,
+        provider_token: SECRET,
+        provider_refresh_token: SECRET,
+      }),
+    );
+    const response = await serverFetch(
+      `${BASE}/auth/v1/token?grant_type=pkce`,
+      { method: "POST" },
+    );
+    await expect(response.json()).resolves.toEqual(session);
+  });
+
   it("別の場所への転送は追わず、失敗として残す", async () => {
     const paths: (string | undefined)[] = [];
     const server = createServer((request, response) => {

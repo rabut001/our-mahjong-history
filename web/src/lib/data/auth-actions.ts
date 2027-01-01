@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { pathAfterLogin, type AppClient } from "@/lib/data/auth";
 import { parseEmail, parseLoginCode } from "@/lib/domain";
+import { cookieSettings, LOGIN_ATTEMPT_MAX_AGE } from "@/lib/supabase/cookies";
 import { createClient } from "@/lib/supabase/server";
 import {
   authQueryMessage,
@@ -13,7 +14,6 @@ import {
 } from "@/lib/supabase/auth-errors";
 import {
   LOGIN_PATH,
-  OAUTH_FROM_COOKIE,
   oauthCallbackUrl,
   safeReturnPath,
 } from "@/lib/supabase/paths";
@@ -98,7 +98,7 @@ export async function startOAuthAction(
     return failure;
   }
 
-  const supabase = await createClient();
+  const supabase = await createClient({ startsOAuth: true });
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider,
     options: {
@@ -114,10 +114,10 @@ export async function startOAuthAction(
   if (error) {
     return failure;
   }
-  (await cookies()).set(OAUTH_FROM_COOKIE, mode, {
-    path: "/",
-    maxAge: 600,
-    sameSite: "lax",
+  const { oauthFromName, options } = cookieSettings();
+  (await cookies()).set(oauthFromName, mode, {
+    ...options,
+    maxAge: LOGIN_ATTEMPT_MAX_AGE,
   });
   return { url: data.url };
 }

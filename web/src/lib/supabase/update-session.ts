@@ -1,8 +1,6 @@
-import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { getSupabaseEnv } from "@/lib/supabase/env";
-import { serverFetch } from "@/lib/supabase/server-fetch";
-import type { Database } from "@/lib/supabase/database.types";
+import { createSupabaseClient } from "@/lib/supabase/client";
+import { cookieSettings, isOldCookie } from "@/lib/supabase/cookies";
 import {
   HOME_PATH,
   LOGIN_PATH,
@@ -12,38 +10,36 @@ import {
   safeReturnPath,
 } from "@/lib/supabase/paths";
 
-// 本文は移動先の URL。種類は Next.js が付けない（docs/tech-stack.md の「応答の種類」）
-function redirectTo(url: URL) {
-  return NextResponse.redirect(url, {
-    headers: { "content-type": "text/plain; charset=utf-8" },
-  });
-}
-
 export async function updateSession(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({
-    request,
-  });
-  const { url, anonKey } = getSupabaseEnv();
-
-  const supabase = createServerClient<Database>(url, anonKey, {
-    global: { fetch: serverFetch },
-    cookies: {
-      getAll() {
-        return request.cookies.getAll();
-      },
-      setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value }) => {
-          request.cookies.set(name, value);
-        });
-        supabaseResponse = NextResponse.next({
-          request,
-        });
-        cookiesToSet.forEach(({ name, value, options }) => {
-          supabaseResponse.cookies.set(name, value, options);
-        });
-      },
+  const cookiesToSet: Parameters<NextResponse["cookies"]["set"]>[] = [];
+  const supabase = createSupabaseClient({
+    getAll: () => request.cookies.getAll(),
+    set(name, value, options) {
+      request.cookies.set(name, value);
+      cookiesToSet.push([name, value, options]);
     },
   });
+
+  const { options } = cookieSettings();
+  for (const { name } of request.cookies.getAll()) {
+    if (isOldCookie(name)) {
+      cookiesToSet.push([name, "", { ...options, maxAge: 0 }]);
+    }
+  }
+
+  function withCookies(response: NextResponse) {
+    cookiesToSet.forEach((cookie) => response.cookies.set(...cookie));
+    return response;
+  }
+
+  // 本文は移動先の URL。種類は Next.js が付けない（docs/tech-stack.md の「応答の種類」）
+  function redirectTo(url: URL) {
+    return withCookies(
+      NextResponse.redirect(url, {
+        headers: { "content-type": "text/plain; charset=utf-8" },
+      }),
+    );
+  }
 
   const {
     data: { user },
@@ -73,5 +69,5 @@ export async function updateSession(request: NextRequest) {
     }
   }
 
-  return supabaseResponse;
+  return withCookies(NextResponse.next({ request }));
 }

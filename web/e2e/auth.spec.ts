@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { e2eDisplayName, e2eEmail } from "./env";
 import {
   codeField,
@@ -10,15 +10,26 @@ import {
   submitLogin,
 } from "./helpers";
 
+const SESSION_COOKIE = "omh-auth";
+
+// ログインの Cookie の中身。長いと、名前に番号の付いたいくつかに分かれる
+async function readSession(context: BrowserContext) {
+  const value = (await context.cookies())
+    .filter(({ name }) => /^omh-auth(\.\d+)?$/.test(name))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((cookie) => cookie.value)
+    .join("");
+  return {
+    value,
+    session: JSON.parse(
+      Buffer.from(value.replace(/^base64-/, ""), "base64url").toString(),
+    ),
+  };
+}
+
 // ログイン中のブラウザのトークンを、URL のハッシュの形にする
 async function sessionHash(page: Page) {
-  const cookies = (await page.context().cookies())
-    .filter(({ name }) => /^sb-.+-auth-token(\.\d+)?$/.test(name))
-    .sort((a, b) => a.name.localeCompare(b.name));
-  const value = cookies.map((cookie) => cookie.value).join("");
-  const session = JSON.parse(
-    Buffer.from(value.replace(/^base64-/, ""), "base64url").toString(),
-  );
+  const { session } = await readSession(page.context());
   return new URLSearchParams({
     access_token: session.access_token,
     refresh_token: session.refresh_token,
@@ -247,4 +258,93 @@ test("E-32 Google と LINE のログインを始める", async ({ page, baseURL 
   await page.goto("/auth/callback?error=access_denied");
   await expectHeading(page, "アカウント作成");
   await expect(page.getByText("登録がキャンセルされました。")).toBeVisible();
+  const cookies = await page.context().cookies();
+  expect(cookies.map(({ name }) => name)).toEqual([
+    `${SESSION_COOKIE}-code-verifier`,
+  ]);
+});
+
+test("E-33 Cookie はスクリプトから読めず、前の名前のものは消える", async ({
+  page,
+  context,
+  browser,
+  baseURL,
+}) => {
+  const attemptCookies = [`${SESSION_COOKIE}-code-verifier`, "omh-oauth-from"];
+  async function expectCookies(names: string[]) {
+    const cookies = await context.cookies();
+    expect(cookies.map(({ name }) => name).sort()).toEqual(names.sort());
+    for (const cookie of cookies) {
+      expect(cookie, cookie.name).toMatchObject({
+        httpOnly: true,
+        sameSite: "Lax",
+        path: "/",
+      });
+      if (attemptCookies.includes(cookie.name)) {
+        expect(cookie.expires, cookie.name).toBeLessThanOrEqual(
+          Date.now() / 1000 + 600,
+        );
+      }
+    }
+    expect(await page.evaluate(() => document.cookie)).toBe("");
+  }
+
+  await page.route("**/auth/v1/authorize?*", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<h1>authorize</h1>" }),
+  );
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Googleでログイン" }).click();
+  await page.waitForURL("**/auth/v1/authorize?*");
+  await page.goBack();
+  await expectHeading(page, "ログイン");
+  await expectCookies(attemptCookies);
+
+  await page.getByRole("link", { name: "メールアドレスでログイン" }).click();
+  const code = await requestCode(page, e2eEmail());
+  await expectCookies(attemptCookies);
+  await codeField(page).fill(code);
+  await page.getByRole("button", { name: "ログインする" }).click();
+  await expectHeading(page, "俺たちの雀歴");
+  await expectCookies([...attemptCookies, SESSION_COOKIE]);
+  const { value, session } = await readSession(context);
+  expect(Object.keys(session).sort()).toEqual([
+    "access_token",
+    "expires_at",
+    "expires_in",
+    "refresh_token",
+    "token_type",
+  ]);
+
+  const oldNames = [
+    "sb-127-auth-token",
+    "sb-127-auth-token.0",
+    "sb-127-auth-token-code-verifier",
+    "sb-127-auth-token-flows-code-verifier",
+    "omh_oauth_from",
+  ];
+  const other = await browser.newContext();
+  const otherPage = await other.newPage();
+  for (const { path, message } of [
+    { path: "/communities", message: "" },
+    {
+      path: "/auth/callback?code=x",
+      message: "この方法ではログインできませんでした。",
+    },
+  ]) {
+    await other.addCookies(
+      oldNames.map((name) => ({ name, value, url: baseURL })),
+    );
+    await otherPage.goto(path);
+    await expectHeading(otherPage, "ログイン");
+    await expect(otherPage.locator("form p")).toHaveText(
+      message ? [message] : [],
+    );
+    expect(await other.cookies()).toEqual([]);
+  }
+  await other.close();
+
+  await page.goto("/profile");
+  await page.getByRole("button", { name: "ログアウト" }).click();
+  await expectHeading(page, "ログイン");
+  await expectCookies(["omh-oauth-from"]);
 });

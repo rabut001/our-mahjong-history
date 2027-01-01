@@ -186,6 +186,26 @@ Cloudflare の[試験用の鍵](https://developers.cloudflare.com/turnstile/trou
 3. `supabase config diff --remote=<ref>`（[読み取りだけ](#本番と検証用の設定を揃える)）で、`auth.email` の期限、桁数、件名、文面が `config.toml` と同じことを見る
 4. 自分のアドレスで申し込み、届いたメールの件名と本文を見る
 
+## Cookie
+
+ログインの情報は、サーバーだけが読む Cookie に入れる。ブラウザのスクリプトからは読めない。Cookie の決まりは `web/src/lib/supabase/cookies.ts`、書く所は `client.ts`。
+
+| 名前 | 中身 | 消えるとき |
+|------|------|------------|
+| `__Host-omh-auth`。長いときは `.0`、`.1` … に分かれる | アクセストークン、更新用のトークン、期限。利用者の情報は入れない。要るときは Auth に聞く | ログアウトしたとき、使えなくなったとき。使わなければ 400 日 |
+| `__Host-omh-auth-code-verifier` | Google / LINE で始めたログインを、同じブラウザで終えるための値（PKCE） | ログインできたとき。または 10 分 |
+| `__Host-omh-oauth-from` | 始めた画面（`login` か `signup`）。失敗したときに戻す | `/auth/callback` に戻ったとき。または 10 分 |
+
+- どれも `HttpOnly`、`Secure`、`SameSite=Lax`、`Path=/` で、`Domain` は付けない。消すときも同じものを付ける。`Secure` が無いと、`__Host-` の付いた Cookie は消えない
+- 手元と CI では、`Secure` を付けず、名前の `__Host-` を外す。見分けるのは、Supabase の URL（`NEXT_PUBLIC_SUPABASE_URL`）が `http://` かどうかだけ。それ以外は必ず付ける。付けるべきでない所で付くと、ログインできないので気づく
+- Google / LINE のトークンは、Auth から届いた所で捨てる（`web/src/lib/supabase/server-fetch.ts`）。アプリは使わない
+- 途中の値が 10 分なのは、Auth が、始めてから 5 分を過ぎたログインを断るため
+- Cookie を足すときも、同じ `options` を使う
+
+### 前の名前の Cookie
+
+`sb-<ref>-auth-token…` と `omh_oauth_from` は、前に使っていた名前。読まずに、どの画面を開いても消す（`web/src/lib/supabase/update-session.ts`）。残りうるのは、名前を変えてから 400 日。過ぎたら、消す処理を外してよい。
+
 ## ログアウトとトークン
 
 ログアウトすると、Auth がそのセッションを消す。発行済みのトークンは、期限が残っていても、画面でもデータ API でも使えなくなる。画面は `getUser` が、データ API は[入口の関数](er.md#データ-api-の入口)が、セッションが続いているかを確かめる。

@@ -7,33 +7,37 @@ import {
   type AuthQueryKey,
 } from "@/lib/supabase/auth-errors";
 import { logFailure } from "@/lib/supabase/server-fetch";
-import {
-  OAUTH_FROM_COOKIE,
-  authErrorUrl,
-  safeReturnPath,
-} from "@/lib/supabase/paths";
+import { cookieSettings } from "@/lib/supabase/cookies";
+import { authErrorUrl, safeReturnPath } from "@/lib/supabase/paths";
 
-async function redirectAuthError(
+/** 始めた画面を返し、Cookie を消す。消すときも、作ったときと同じ属性が要る */
+async function takeOAuthFrom() {
+  const cookieStore = await cookies();
+  const { oauthFromName, options } = cookieSettings();
+  const from = cookieStore.get(oauthFromName)?.value;
+  cookieStore.delete({ name: oauthFromName, ...options });
+  return from;
+}
+
+function redirectAuthError(
   requestUrl: URL,
   key: AuthQueryKey,
+  from: string | undefined,
   next: string,
   code?: string,
 ) {
   // クエリの error は誰でも好きな文字にできるので、見分けた結果だけを残す
   logFailure("GET auth/callback", 0, code ?? key, key !== "oauth");
-  const cookieStore = await cookies();
-  const from = cookieStore.get(OAUTH_FROM_COOKIE)?.value;
-  const response = NextResponse.redirect(
+  return NextResponse.redirect(
     authErrorUrl(requestUrl.origin, key, from, next),
   );
-  response.cookies.delete(OAUTH_FROM_COOKIE);
-  return response;
 }
 
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
   const code = requestUrl.searchParams.get("code");
   const next = safeReturnPath(requestUrl.searchParams.get("next"));
+  const from = await takeOAuthFrom();
   const oauthError = requestUrl.searchParams.get("error");
   const oauthErrorCode = requestUrl.searchParams.get("error_code");
 
@@ -43,7 +47,7 @@ export async function GET(request: Request) {
       errorCode: oauthErrorCode,
       errorDescription: requestUrl.searchParams.get("error_description"),
     });
-    return redirectAuthError(requestUrl, key, next);
+    return redirectAuthError(requestUrl, key, from, next);
   }
 
   if (code) {
@@ -51,18 +55,17 @@ export async function GET(request: Request) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
       const path = await pathAfterLogin(supabase, next);
-      const response = NextResponse.redirect(new URL(path, requestUrl.origin));
-      response.cookies.delete(OAUTH_FROM_COOKIE);
-      return response;
+      return NextResponse.redirect(new URL(path, requestUrl.origin));
     }
     return redirectAuthError(
       requestUrl,
       authQueryKeyFromCallback({ authError: error }),
+      from,
       next,
       error.code,
     );
   }
 
   // ログインに使うのは code だけ
-  return redirectAuthError(requestUrl, "oauth", next, "no_code");
+  return redirectAuthError(requestUrl, "oauth", from, next, "no_code");
 }
