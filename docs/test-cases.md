@@ -343,6 +343,7 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 |----|------|----------|------|------|
 | R-participants-06 | INSERT で `user_id` = B | A | 失敗 | 現メンバーであること |
 | R-participants-07 | 使用中大会ルールを UPDATE | A | 失敗 | C-tournament_rules-10 と同じ現象。RLS ではなく trigger |
+| R-participants-08 | グループ 1 の大会に、`user_id` = C（現メンバー）、L（離脱）、T（墓石）、存在しない ID で INSERT。無い大会にも INSERT | B・L | どれも失敗し、エラーのコードと文が同じ | 足す人の所属を先に見る |
 
 ### 列ごとの決まり
 

@@ -159,7 +159,7 @@ erDiagram
 - XOR: `user_id` と `guest_display_name` のどちらか一方のみ
 - UNIQUE (`tournament_id`, `user_id`) WHERE `user_id` IS NOT NULL
 - UNIQUE (`tournament_id`, `guest_display_name`) WHERE `guest_display_name` IS NOT NULL（同一大会のゲスト同名は不可）
-- **新たに** メンバーとして載せるとき、その `user_id` は当該麻雀グループの **現メンバー**（墓石でない）であること
+- **新たに** メンバーとして載せるとき、その `user_id` は当該麻雀グループの **現メンバー**（墓石でない）であること。見る順番は、足す人の所属が先。所属していない人には、載せる相手が誰でも同じエラーを返す
 - 既存行は、離脱・除名・退会後も `user_id` を残してよい。ゲストへ載せ替えない。離脱・除名後の表示は現行の `profiles.display_name`。退会後は墓石の「退会済みユーザ」
 - 麻雀グループ所属者をゲストとして載せる二重登録はしない（アプリ制約。XOR だけでは検知しない）
 - 試合に出すには、先にこのリストへ載せる

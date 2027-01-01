@@ -668,6 +668,35 @@ SELECT throws_ok(
 );
 RESET ROLE;
 
+-- 足す人が所属していなければ、相手と大会によらず同じエラー
+CREATE FUNCTION omh_test.outsider_adds(who text)
+RETURNS SETOF text
+LANGUAGE sql
+AS $$
+  SELECT throws_ok(
+    format('INSERT INTO public.tournament_participants (tournament_id, user_id) VALUES (%L, %L)', t, u),
+    '42501',
+    '大会参加者を変えられるのは所属メンバーだけです',
+    'R-participants-08 ' || who || ' ' || label
+  )
+  FROM (
+    VALUES
+      ('現メンバー', omh_test.tournament_1(), omh_test.profile_c()),
+      ('離脱', omh_test.tournament_1(), omh_test.profile_l()),
+      ('墓石', omh_test.tournament_1(), omh_test.profile_t()),
+      ('無い人', omh_test.tournament_1(), 'b0000000-0000-4000-8000-0000000000ff'::uuid),
+      ('無い大会', 'e0000000-0000-4000-8000-0000000000ff'::uuid, omh_test.profile_c())
+  ) AS v (label, t, u)
+$$;
+SELECT omh_test.set_auth(omh_test.auth_b());
+SET LOCAL ROLE authenticated;
+SELECT omh_test.outsider_adds('B');
+RESET ROLE;
+SELECT omh_test.set_auth(omh_test.auth_l());
+SET LOCAL ROLE authenticated;
+SELECT omh_test.outsider_adds('L');
+RESET ROLE;
+
 SELECT omh_test.set_auth(omh_test.auth_a());
 SET LOCAL ROLE authenticated;
 SELECT is((SELECT count(*)::int FROM public.tournament_point_adjustments) > 0, true, 'R-adjustments-01');
