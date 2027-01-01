@@ -40,7 +40,7 @@ describe("isPublicPath", () => {
     expect(isPublicPath(path)).toBe(true);
   });
 
-  test.each(["/", "/communities", "/display-name", "/login/x"])(
+  test.each(["/", "/communities", "/display-name", "/auth/x", "/login/x"])(
     "requires a login: %j",
     (path) => {
       expect(isPublicPath(path)).toBe(false);

@@ -13,22 +13,6 @@ import {
   safeReturnPath,
 } from "@/lib/supabase/paths";
 
-const hashContinueHtml = `<!DOCTYPE html>
-<html lang="ja">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>俺たちの雀歴</title>
-  </head>
-  <body>
-    <p>処理しています。</p>
-    <script>
-      location.replace("/auth/continue" + location.search + location.hash);
-    </script>
-  </body>
-</html>
-`;
-
 async function redirectAuthError(
   requestUrl: URL,
   key: AuthQueryKey,
@@ -79,9 +63,6 @@ export async function GET(request: Request) {
     );
   }
 
-  // 再設定メールのトークンは URL ハッシュに付く。サーバーへは届かないので
-  // ブラウザで /auth/continue へ渡し、そこでセッションにする。
-  return new NextResponse(hashContinueHtml, {
-    headers: { "content-type": "text/html; charset=utf-8" },
-  });
+  // ログインに使うのは code だけ
+  return redirectAuthError(requestUrl, "oauth", next, "no_code");
 }

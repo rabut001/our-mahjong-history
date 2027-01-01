@@ -20,7 +20,7 @@ export function isLoginPage(pathname: string) {
 
 /** ログインしていない人にも開けるもの */
 export function isPublicPath(pathname: string) {
-  return isLoginPage(pathname) || pathname.startsWith("/auth/");
+  return isLoginPage(pathname) || pathname === CALLBACK_PATH;
 }
 
 export function oauthReturnPath(from: string | null | undefined) {
