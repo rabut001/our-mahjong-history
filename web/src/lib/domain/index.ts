@@ -29,6 +29,7 @@ export {
   SCORE_RANGE,
   SCORE_RANGE_MESSAGE,
 } from "./limits";
+export { parseEmail, parseLoginCode } from "./login-input";
 export { calculateMatchPoints, okaPool } from "./match-points";
 export { ranksFromValues } from "./ranks";
 export {

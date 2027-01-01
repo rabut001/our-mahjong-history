@@ -38,7 +38,7 @@
 |------|----------|
 | `proxy` でのリダイレクト | `web/src/lib/supabase/update-session.ts` |
 | 画面のデータ（RSC） | `web/next.config.ts` の `headers`。`rsc` のヘッダーがある要求が対象 |
-| `/auth/callback` | `web/src/app/auth/callback/route.ts`。Route Handler を足したら、`web/next.config.ts` の対象から外し、その中で付ける |
+| Route Handler | 今は `/auth/callback` だけで、いつも本文の無いリダイレクトなので、種類は要らない。本文のあるものを足したら、`web/next.config.ts` の対象から外し、その中で付ける |
 
 Server Action の応答には、アプリから種類を付けない。`headers` は、結果を見ずに要求だけで決まるので、次の 3 つを分けられない。
 
@@ -180,7 +180,7 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 鍵を足す・無くすときは、この 2 つの表も直す。値は書かない。
 
 - **置き場は、表に書いた所だけ**。リポジトリ、Issue と PR、CI、ログ、AI との会話には出さない。`NEXT_PUBLIC_` で始まる変数には、公開してよいものだけを入れる
-- 本番と検証用で別の鍵を使う。例外は SMTP（[auth.md](auth.md#メールとパスワード)）
+- 本番と検証用で別の鍵を使う。例外は SMTP（[auth.md](auth.md#メールのコード)）
 - 期限を決めた入れ替えはしない。使うのは 1 人だけで、入れ替えの間違いでログインが止まるほうが困る。入れ替えるのは、漏れた疑いがあるとき、鍵を見られる人が減ったとき、方式を変えるとき
 - アプリのコードでは、暗号の処理をしない。ログインとトークンは Supabase Auth に任せる。自分で作るのは[招待コード](er.md#招待コード-community_invite_codes)だけ
 
@@ -228,7 +228,7 @@ GitHub Actions には鍵を登録していない。job ごとに出る `GITHUB_T
 | [操作ログ](er.md#操作ログ-activity_logs)（DB の表） | 記録を誰が・いつ変えたか | 変更の前後の値、プロフィールの変更、失敗した操作 | 開発者 | 消さない |
 | Vercel の実行のログ | 日時、パスとクエリ、応答の状態、ブラウザの種類、サーバーで起きた例外、[失敗した要求](#失敗した要求の記録) | 要求の本文、Cookie | 開発者 | 1 時間（[文書](https://vercel.com/docs/logs/runtime)） |
 | Vercel のビルドのログ | ビルドの出力 | 利用者の情報 | 開発者 | 消えない |
-| Supabase Auth のログ | 登録、ログイン、再設定などの日時と成否、Auth の ID、メールアドレス、呼び出し元の IP アドレス | パスワード、トークン | 開発者 | 1 日（[文書](https://supabase.com/docs/guides/telemetry/logs)） |
+| Supabase Auth のログ | 登録、ログインなどの日時と成否、Auth の ID、メールアドレス、呼び出し元の IP アドレス | ログイン用のコード、トークン | 開発者 | 1 日（[文書](https://supabase.com/docs/guides/telemetry/logs)） |
 | Supabase の API のログ | 日時、パスとクエリ（行の ID が入る）、応答の状態、IP アドレス、ブラウザの種類 | 要求の本文 | 開発者 | 1 日 |
 | DB（Postgres）のログ | エラーと、その SQL。表を変えた SQL | 成功した読み書き。RLS で 0 件になったこと。値は残らないが、制約に合わず断った行だけは、エラーの説明に入ることがある | 開発者 | 1 日 |
 | 定期実行の結果（`cron.job_run_details`） | 実行した日時と成否 | 消した人 | 開発者 | 消さない |
@@ -240,7 +240,7 @@ Supabase Auth の記録を、DB にも書く設定は使わない（[auth.md](au
 
 例外が 1 つある。ログインの更新に失敗すると、部品（`@supabase/auth-js`）が、受け取った例外を自分でログに出す。Auth の返した文、コード、応答の状態、コードの場所が入る。アプリからは変えない。
 
-URL は Vercel のログに残るので、利用者が入力した内容を、パスにもクエリにも入れない。画面をまたぐ入力は、[大会の下書き](ui/tournament.md#作成中の下書き)のように画面の中で持ち、サーバーには要求の本文で送る。URL に入れてよいのは、行の ID、[戻り先](auth.md#戻り先)のパス、決まった値だけ。
+URL は Vercel のログに残るので、利用者が入力した内容を、パスにもクエリにも入れない。画面をまたぐ入力は、[大会の下書き](ui/tournament.md#作成中の下書き)のように画面の中で持ち、サーバーには要求の本文で送る。[ログインのアドレスとコード](auth.md#メールのコード)も同じ。URL に入れてよいのは、行の ID、[戻り先](auth.md#戻り先)のパス、決まった値だけ。
 
 ### 失敗した要求の記録
 
@@ -249,17 +249,17 @@ URL は Vercel のログに残るので、利用者が入力した内容を、�
 - 書くのは `web/src/lib/supabase/server-fetch.ts` だけ。サーバーの Supabase クライアントに `fetch` として渡すので、呼ぶ側では書かない
 - 処理の名前は、メソッドと、表・関数・Auth の入口の名前。クエリは、値が入るので書かない。`code` は英数字と `_` `-` だけを通し、ほかと、無いときは `unknown`。`status=0` は、応答が無かったこと
 - 読み取りは Supabase のクライアントがやり直すので、1 回の失敗が何行かになることがある
-- `/auth/callback` が失敗したときも、同じ形で残す。クエリの `error` は誰でも好きな文字にできるので書かず、見分けた結果（`denied`、`expired`、`oauth`）か、Supabase のエラーの `code` を書く
+- `/auth/callback` が失敗したときも、同じ形で残す。クエリの `error` は誰でも好きな文字にできるので書かず、見分けた結果（`denied`、`expired`、`oauth`）、`code` が無いときの `no_code`、Supabase のエラーの `code` のどれかを書く
 
 | 起きたこと | 残し方 |
 |------------|--------|
 | 想定外: つながらない、5xx、権限や制約の違反、鍵の誤り、`/auth/callback` の `oauth` | `error` |
-| 想定どおりの拒否: 件数の上限、名前の重複、使用中のものの変更、無効な招待コード、パスワードの誤り、メールの送りすぎ、ログアウトした後の要求、`/auth/callback` の `denied` と `expired` | `warn` |
+| 想定どおりの拒否: 件数の上限、名前の重複、使用中のものの変更、無効な招待コード、ログイン用のコードの誤り、メールの送りすぎ、ログアウトした後の要求、`/auth/callback` の `denied` と `expired` | `warn` |
 | 要求の前の入力の検査（空欄、文字数など）、対象が見つからないこと、画面の移動 | 残さない |
 
 ### ログインの `code`
 
-Google / LINE でのログインや、メールのリンクから戻るとき、`/auth/callback` のクエリに `code` が付く。Vercel のログに残るが、次のとおりで、ログの値からはログインできないので、残ってよい。
+Google / LINE でのログインから戻るとき、`/auth/callback` のクエリに `code` が付く。Vercel のログに残るが、次のとおりで、ログの値からはログインできないので、残ってよい。
 
 - 1 回しか使えず、5 分で期限が切れる（[文書](https://supabase.com/docs/guides/auth/sessions/pkce-flow)）。戻ったときに、すぐ使う
 - 使うには、ログインを始めたブラウザの Cookie にある値も要る（PKCE）。この値は URL にもログにも出ない
@@ -269,7 +269,7 @@ Google / LINE でのログインや、メールのリンクから戻るとき、
 | 元 | 先 | 用途 |
 |----|----|------|
 | ブラウザ | Vercel | 画面、更新 |
-| ブラウザ | Supabase Auth | Google / LINE のログインの開始と、戻り。メールのリンク |
+| ブラウザ | Supabase Auth | Google / LINE のログインの開始と、戻り |
 | ブラウザ | Google、LINE | ログインの画面。アイコンの画像（`avatar_url` の場所から、見る人のブラウザが直接読む。サーバーは読まない） |
 | Vercel のサーバー | Supabase | 認証とデータ API。ほかへは通信しない |
 | Supabase Auth | Google、LINE、SMTP のサーバー | ログインの確認、メールの送信 |

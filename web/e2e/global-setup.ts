@@ -1,11 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
-import {
-  e2eCommunityName,
-  e2eDisplayName,
-  e2eEmail,
-  e2ePassword,
-  loadE2eEnv,
-} from "./env";
+import { e2eCommunityName, e2eDisplayName, e2eEmail, loadE2eEnv } from "./env";
+import { receiveCode } from "./mailpit";
 
 export default async function globalSetup() {
   loadE2eEnv();
@@ -20,29 +15,24 @@ export default async function globalSetup() {
 
   const supabase = createClient(url, anonKey);
   const email = e2eEmail();
-  const password = e2ePassword();
   const displayName = e2eDisplayName();
   const communityName = e2eCommunityName();
 
-  const signedIn = await supabase.auth.signInWithPassword({ email, password });
-  if (signedIn.error) {
-    const signedUp = await supabase.auth.signUp({
-      email,
-      password,
-    });
-    if (signedUp.error) {
-      throw new Error(
-        `Playwright: ユーザーを用意できませんでした。${signedUp.error.message}`,
-      );
+  const code = await receiveCode(email, async () => {
+    const { error } = await supabase.auth.signInWithOtp({ email });
+    if (error) {
+      throw new Error(`Playwright: コードを送れませんでした。${error.message}`);
     }
-    if (!signedUp.data.session) {
-      const again = await supabase.auth.signInWithPassword({ email, password });
-      if (again.error) {
-        throw new Error(
-          `Playwright: ログインできませんでした。${again.error.message}`,
-        );
-      }
-    }
+  });
+  const { error: loginError } = await supabase.auth.verifyOtp({
+    email,
+    token: code,
+    type: "email",
+  });
+  if (loginError) {
+    throw new Error(
+      `Playwright: ログインできませんでした。${loginError.message}`,
+    );
   }
 
   const { error: nameError } = await supabase.rpc("decide_display_name", {

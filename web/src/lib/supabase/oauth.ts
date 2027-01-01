@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/client";
-import { authErrorMessage } from "@/lib/supabase/auth-errors";
+import { OAUTH_FAILED_MESSAGE } from "@/lib/supabase/auth-errors";
 
 export type OAuthProvider = "google" | "custom:line";
 
@@ -19,11 +19,11 @@ export async function startOAuthRedirect(
       },
     });
     if (error || !data.url) {
-      return { ok: false, message: authErrorMessage(error, "oauth") };
+      return { ok: false, message: OAUTH_FAILED_MESSAGE };
     }
     window.location.assign(data.url);
     return { ok: true };
   } catch {
-    return { ok: false, message: authErrorMessage(null, "oauth") };
+    return { ok: false, message: OAUTH_FAILED_MESSAGE };
   }
 }

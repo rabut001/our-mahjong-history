@@ -32,16 +32,17 @@ function applyEnvFile(path: string) {
 }
 
 export const e2eEmail = () => process.env.E2E_EMAIL ?? "e2e@example.com";
-export const e2ePassword = () =>
-  process.env.E2E_PASSWORD ?? "password-e2e-1234";
 export const e2eDisplayName = () => process.env.E2E_DISPLAY_NAME ?? "佐藤";
 export const e2eCommunityName = () =>
   process.env.E2E_COMMUNITY_NAME ?? "金曜麻雀";
 
+/** ローカルの Supabase が送るメールの受け口（supabase/config.toml の [local_smtp]） */
+export const mailpitUrl = () =>
+  process.env.MAILPIT_URL ?? "http://127.0.0.1:25324";
+
 export function loadE2eEnv() {
   applyEnvFile(resolve(process.cwd(), ".env.local"));
   process.env.E2E_EMAIL ??= e2eEmail();
-  process.env.E2E_PASSWORD ??= e2ePassword();
   process.env.E2E_DISPLAY_NAME ??= e2eDisplayName();
   process.env.E2E_COMMUNITY_NAME ??= e2eCommunityName();
 }

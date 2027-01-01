@@ -71,7 +71,7 @@ export async function serverFetch(
 
   const operation = operationName(input, init);
   const code = await errorCode(response);
-  // Auth が 4xx で断るのは、パスワードの誤り、期限切れ、送りすぎなど。401 だけは鍵の設定の誤り
+  // Auth が 4xx で断るのは、コードの誤り、期限切れ、送りすぎなど。401 だけは鍵の設定の誤り
   const refusedByAuth =
     operation.includes(" auth/") &&
     response.status >= 400 &&

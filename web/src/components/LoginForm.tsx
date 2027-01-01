@@ -1,12 +1,8 @@
-"use client";
-
-import { useActionState, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { AppHeader } from "@/components/AppHeader";
 import { OAuthButtons, OrDivider } from "@/components/OAuthButtons";
-import { Field, fieldClass, outlineBlockButtonClass } from "@/components/ui";
-import { signInWithEmailAction } from "@/lib/data/auth-actions";
-import { FORGOT_PASSWORD_PATH, SIGNUP_PATH } from "@/lib/supabase/paths";
+import { outlineBlockButtonClass } from "@/components/ui";
+import { LOGIN_EMAIL_PATH, SIGNUP_PATH, withNext } from "@/lib/supabase/paths";
 
 type LoginFormProps = {
   next: string;
@@ -14,89 +10,20 @@ type LoginFormProps = {
 };
 
 export function LoginForm({ next, callbackError }: LoginFormProps) {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [emailError, setEmailError] = useState("");
-  const [passwordError, setPasswordError] = useState("");
-  const [state, formAction, pending] = useActionState(
-    signInWithEmailAction,
-    {},
-  );
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    let hasError = false;
-    if (!email.trim()) {
-      setEmailError("メールアドレスを入力してください。");
-      hasError = true;
-    } else {
-      setEmailError("");
-    }
-    if (!password.trim()) {
-      setPasswordError("パスワードを入力してください。");
-      hasError = true;
-    } else {
-      setPasswordError("");
-    }
-    if (hasError) {
-      event.preventDefault();
-    }
-  }
-
   return (
     <>
       <AppHeader title="ログイン" />
       <main className="px-4 py-4">
-        <form className="space-y-6" action={formAction} onSubmit={handleSubmit}>
-          <input type="hidden" name="next" value={next} />
-          <Field label="メールアドレス" error={emailError}>
-            <input
-              type="email"
-              name="email"
-              autoComplete="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              className={fieldClass}
-            />
-          </Field>
-          <div>
-            <Field label="パスワード" error={passwordError}>
-              <input
-                type="password"
-                name="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                className={fieldClass}
-              />
-            </Field>
-            <p className="mt-2 text-right text-sm">
-              <Link href={FORGOT_PASSWORD_PATH} className="underline">
-                パスワードを忘れた
-              </Link>
-            </p>
-          </div>
-          <button
-            type="submit"
-            disabled={pending}
-            className={`${outlineBlockButtonClass} disabled:opacity-60`}
-          >
-            ログイン
-          </button>
-          {state.formError ? (
-            <p className="text-sm text-muted">{state.formError}</p>
-          ) : null}
-        </form>
+        <OAuthButtons mode="login" next={next} callbackError={callbackError} />
         <div className="mt-6">
           <OrDivider />
         </div>
-        <div className="mt-6">
-          <OAuthButtons
-            mode="login"
-            next={next}
-            disabled={pending}
-            callbackError={callbackError}
-          />
-        </div>
+        <Link
+          href={withNext(LOGIN_EMAIL_PATH, next)}
+          className={`mt-6 ${outlineBlockButtonClass}`}
+        >
+          メールアドレスでログイン
+        </Link>
         <p className="mt-6 text-center text-base">
           アカウントを持っていない方は{" "}
           <Link href={SIGNUP_PATH} className="underline">

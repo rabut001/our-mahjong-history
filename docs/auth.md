@@ -4,7 +4,7 @@
 
 Supabase Auth を使う。
 
-- 方式: メール + OAuth（Google / LINE。メールを正。OAuth はローカル必須にしない。本番と検証用は両方有効）
+- 方式: メールに届く[コード](#メールのコード) + OAuth（Google / LINE。OAuth はローカル必須にしない。本番と検証用は両方有効）
 - ほぼ全ページで認証必須（未認証はログインへリダイレクト）
 - 登録すると、DB の trigger が `profiles` を 1 行作る。表示名とアイコンの決まり方は [er.md](er.md#登録のときの名前)。`user_metadata` には[大きさの上限](er.md#登録のときに届く情報の大きさ)がある
 
@@ -33,13 +33,22 @@ LINE の Custom OAuth2（Manual endpoints。本番 Dashboard。Auto-discovery �
 | Userinfo | `https://api.line.me/oauth2/v2.1/userinfo` |
 | JWKS URI | 空（Issuer で自動入力されたら消す） |
 
-## メールとパスワード
+## メールのコード
 
-メール登録・ログイン（パスワード）は Server Action から `signUp` / `signInWithPassword` を呼ぶ。スマホの LAN プレビューでも、ブラウザが `127.0.0.1` の Auth に直接届く必要はない。OAuth はクライアントから `signInWithOAuth`（共通は `web/src/lib/supabase/oauth.ts`）。callback の失敗は `auth` クエリでログイン／アカウント作成へ戻す。
+メールでの登録とログインは同じ流れで、届いた 8 桁のコードを入れる。画面は [ui/auth.md](ui/auth.md#メールアドレスでのログイン)。パスワードは[持たない](er.md#auth-の利用者)。
 
-パスワード再設定は `resetPasswordForEmail`。`redirectTo` は `/auth/callback?next=/reset-password`（許可リストは既存の callback）。メールのリンクは `code` のことも、ハッシュでトークンが付くこともある。callback がセッションを付けてから `/reset-password` で `updateUser({ password })`。変更後と、再設定画面の戻るはログアウトしてからログインへ。
+- Server Action から `signInWithOtp` で送り、`verifyOtp`（`type: "email"`）で確かめる（`web/src/lib/data/auth-actions.ts`）。スマホの LAN プレビューでも、ブラウザが `127.0.0.1` の Auth に直接届く必要はない
+- `signInWithOtp` には、アドレスだけを渡す。`shouldCreateUser: false` は、登録の有無で応答が変わるので使わない。`data` と `emailRedirectTo` も使わない
+- コードは、申し込んだのと違うブラウザでも使える。画面を閉じても、アドレスとコードを入れ直せば続けられる
+- 送る間隔が短くて断られたとき、前のコードはまだ使える。送り直せたら、前のコードは使えない
+- 登録の有無と、断られた理由は、画面に出さない。Auth は、コードの誤り、期限切れ、使用済みを、どれも `otp_expired` で返す
+- 確かめた後、表示名を決めていない人は、先に[表示名の登録](ui/auth.md#表示名の登録display-name)へ進む。ほかの画面と Server Action からも送る（`web/src/lib/data/auth.ts` の `requireActiveProfile` と、トップの `getHomePageData`）。画面や Server Action を足すときは、表示だけの画面でも、どちらかを通す
 
-メール確認: どの環境でも有効。本番と検証用のメールは自前の SMTP で送る（Supabase の標準のメールは、チームのアドレスにしか届かず、1 時間に 2 通まで）。検証用も本番と同じサーバーとアカウントで、差出人の名前だけ変える。手元のメールは外へ出ず、Mailpit（`http://127.0.0.1:25324`）に届く。
+メールの確認は、どの環境でも有効。本番と検証用のメールは自前の SMTP で送る（Supabase の標準のメールは、チームのアドレスにしか届かず、1 時間に 2 通まで）。検証用も本番と同じサーバーとアカウントで、差出人の名前だけ変える。手元のメールは外へ出ず、Mailpit（`http://127.0.0.1:25324`）に届く。
+
+## Google と LINE
+
+クライアントから `signInWithOAuth`（共通は `web/src/lib/supabase/oauth.ts`）。`/auth/callback` は、戻ってきた `code` だけをログインに使う。`code` が無いとき、失敗したときは、`auth` クエリでログイン／アカウント作成へ戻す。URL のハッシュ（`#` の後）に付いた値は使わない。
 
 ## メールの文面
 
@@ -91,11 +100,11 @@ Supabase Auth の記録（Audit Logs）を DB に書く設定（Dashboard の Au
 
 ## リダイレクト
 
-ローカルの許可リストは `config.toml` の `additional_redirect_urls`:
+Google / LINE から戻る先。メールのコードでは使わない。ローカルの許可リストは `config.toml` の `additional_redirect_urls`:
 
 - コールバックパス: `/auth/callback`
-- ローカル: `http://127.0.0.1:3000/auth/callback`、`http://localhost:3000/auth/callback`（再設定は `?next=/reset-password` を付ける）
-- 本番: Dashboard で、`https://our-mahjong-history.vercel.app` を Site URL に、`/auth/callback` を付けたものを Redirect URLs に入れてある。再設定も同じ callback（クエリ付きが弾かれるときだけ足す）
+- ローカル: `http://127.0.0.1:3000/auth/callback`、`http://localhost:3000/auth/callback`
+- 本番: Dashboard で、`https://our-mahjong-history.vercel.app` を Site URL に、`/auth/callback` を付けたものを Redirect URLs に入れてある
 - 検証用: 本番と同じ形で、`https://our-mahjong-history-git-staging-rabut001s-projects.vercel.app` を入れてある。`staging` ブランチの固定の URL
 
 ## 本番と検証用の設定を揃える
@@ -109,7 +118,7 @@ Supabase Auth の記録（Audit Logs）を DB に書く設定（Dashboard の Au
 | 項目 | 本番の値 |
 |------|----------|
 | メールでの登録 / メールの確認 | 有効 / 有効 |
-| パスワードの長さ・文字の種類 | `config.toml` と同じ（6 文字以上、指定なし） |
+| パスワードの長さ・文字の種類 | `config.toml` と同じ（6 文字以上、指定なし）。パスワードは[持たない](er.md#auth-の利用者)ので、使われない |
 | メールの再送の間隔 | 60 秒（手元は 1 秒） |
 | メールのコードの桁数 / 期限 | 8 桁 / 10 分（`config.toml` と同じ） |
 | メールの件名と文面 | [`supabase/templates/`](#メールの文面) と同じ |

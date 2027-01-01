@@ -1,36 +1,51 @@
-type AuthKind = "login" | "signup" | "oauth" | "reset";
-
 export type AuthQueryKey = "denied" | "expired" | "oauth";
 
-export function authErrorMessage(
-  error: { message: string; code?: string } | null,
-  kind: AuthKind,
-) {
-  const message = (error?.message ?? "").toLowerCase();
-  const code = error?.code ?? "";
+type AuthError = { code?: string; status?: number };
 
-  if (code === "invalid_credentials" || message.includes("invalid login")) {
-    return "メールまたはパスワードが違います。";
+export const OAUTH_FAILED_MESSAGE = "この方法ではログインできませんでした。";
+const TOO_MANY_REQUESTS_MESSAGE =
+  "混み合っています。5分ほど待ってから、もう一度試してください。";
+
+export type SendCodeFailure = {
+  message: string;
+  /** メールアドレスの欄に出す文か */
+  field?: "email";
+  /** 送る間隔が短い。前に届いたコードは使えるので、コードを入れる画面へ進めてよい */
+  tooSoon?: boolean;
+};
+
+export function sendCodeFailure(error: AuthError): SendCodeFailure {
+  switch (error.code) {
+    case "over_email_send_rate_limit":
+      return {
+        tooSoon: true,
+        message:
+          "続けて送ることはできません。1分ほど待ってから、もう一度送ってください。前に届いたコードがあれば、送ってから10分間は使えます。",
+      };
+    case "over_request_rate_limit":
+      return { message: TOO_MANY_REQUESTS_MESSAGE };
+    case "validation_failed":
+    case "email_address_invalid":
+      return {
+        field: "email",
+        message: "メールアドレスの形を確かめてください。",
+      };
   }
-  if (
-    code === "user_already_exists" ||
-    message.includes("already registered")
-  ) {
-    return "このメールはすでに登録されています。";
+  return {
+    message: "コードを送れませんでした。時間をおいて、もう一度試してください。",
+  };
+}
+
+/** Auth が断った理由は分けない。登録の有無や、コードのどこが違うかが分からないようにする */
+export function verifyCodeFailureMessage(error: AuthError) {
+  if (error.code === "over_request_rate_limit") {
+    return TOO_MANY_REQUESTS_MESSAGE;
   }
-  if (code === "weak_password" || message.includes("password should be")) {
-    return "パスワードが短すぎます。";
+  // 応答が無い（0）か、Auth の側の失敗
+  if (!error.status || error.status >= 500) {
+    return "ログインできませんでした。時間をおいて、もう一度試してください。";
   }
-  if (kind === "oauth") {
-    return "この方法ではログインできませんでした。";
-  }
-  if (kind === "reset") {
-    return "パスワードを変更できませんでした。";
-  }
-  if (kind === "signup") {
-    return "登録できませんでした。";
-  }
-  return "ログインできませんでした。";
+  return "コードが違うか、期限が切れています。いちばん新しいメールのコードを入れるか、もう一度送ってください。";
 }
 
 export function authQueryKeyFromCallback(params: {
@@ -56,11 +71,7 @@ export function authQueryKeyFromCallback(params: {
   ) {
     return "denied";
   }
-  if (
-    code === "otp_expired" ||
-    code === "flow_state_expired" ||
-    text.includes("expired")
-  ) {
+  if (text.includes("expired")) {
     return "expired";
   }
   return "oauth";
@@ -93,5 +104,5 @@ export function authQueryMessage(
   }
   return kind === "signup"
     ? "この方法では登録できませんでした。"
-    : authErrorMessage(null, "oauth");
+    : OAUTH_FAILED_MESSAGE;
 }

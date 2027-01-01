@@ -76,7 +76,7 @@ WSL2 は NAT のため、PC の `localhost:3000` だけでは同一 Wi-Fi のス
 powershell -ExecutionPolicy Bypass -File .devcontainer/expose-lan.ps1
 ```
 
-4. スクリプトが表示する `http://<PCのIPv4>:3000` をスマホで開く。PC の `localhost` はそのまま使える。メールのログイン／登録は Next.js 経由なので、この URL でも使える。Google / LINE は LAN IP では使わない。
+4. スクリプトが表示する `http://<PCのIPv4>:3000` をスマホで開く。PC の `localhost` はそのまま使える。メールのログイン／登録は Next.js 経由なので、この URL でも使える。コードのメールは、PC で Mailpit（`http://127.0.0.1:25324`）を開いて見る。Google / LINE は LAN IP では使わない。
 
 **元に戻す**
 

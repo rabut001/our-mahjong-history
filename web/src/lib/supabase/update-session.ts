@@ -6,8 +6,8 @@ import type { Database } from "@/lib/supabase/database.types";
 import {
   HOME_PATH,
   LOGIN_PATH,
-  SIGNUP_PATH,
   AUTH_ERROR_PARAM,
+  isLoginPage,
   isPublicPath,
   safeReturnPath,
 } from "@/lib/supabase/paths";
@@ -63,7 +63,8 @@ export async function updateSession(request: NextRequest) {
     return redirectTo(loginUrl);
   }
 
-  if (user && (pathname === LOGIN_PATH || pathname === SIGNUP_PATH)) {
+  // Server Action は止めず、その中で先へ進める
+  if (user && isLoginPage(pathname) && !request.headers.has("next-action")) {
     if (!request.nextUrl.searchParams.get(AUTH_ERROR_PARAM)) {
       const homeUrl = request.nextUrl.clone();
       homeUrl.pathname = HOME_PATH;

@@ -7,7 +7,7 @@ import type { User } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 
-type AppClient = SupabaseClient<Database>;
+export type AppClient = SupabaseClient<Database>;
 
 export async function requireSession(): Promise<{
   supabase: AppClient;
