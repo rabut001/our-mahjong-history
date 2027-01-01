@@ -8,7 +8,7 @@
 - [x] 最後の 1 人の判定を順番に処理する（`20270102020000_lock_community_on_leave.sql`）
 - [x] 除名で招待コードを無効にする（`20270102030000_revoke_invite_on_removal.sql`）
 - [x] 除名の確認ダイアログ
-- [ ] `bash scripts/check.sh` の `web`、`db`、`e2e`
+- [x] `bash scripts/check.sh` の `web`、`db`、`e2e`
 
 ## 2 変えられる列と親の関係
 
