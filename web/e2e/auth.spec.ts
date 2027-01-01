@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { e2eDisplayName, e2eEmail, e2ePassword } from "./env";
-import { expectHeading } from "./helpers";
+import { expectHeading, headingTimeout, submitLogin } from "./helpers";
 
 test("E-01 未ログインはログインへ", async ({ page }) => {
   await page.goto("/communities");
@@ -84,4 +84,26 @@ test("E-09 アカウント作成の HTML にボタンが入る", async ({ reques
   const html = await response.text();
   expect(html).toMatch(/<button[^>]*>Googleで登録<\/button>/);
   expect(html).toMatch(/<button[^>]*>LINEで登録<\/button>/);
+});
+
+test("E-20 ログインの後はアプリの中の戻り先へ", async ({ page, context }) => {
+  await page.goto("/join?code=ABC");
+  await expectHeading(page, "ログイン");
+  await submitLogin(page);
+  await expect(page).toHaveURL("/join?code=ABC", {
+    timeout: headingTimeout,
+  });
+  await expectHeading(page, "招待コードで参加");
+
+  for (const query of [
+    `next=${encodeURIComponent("/\\other.invalid/")}`,
+    "next=/profile&next=/join",
+  ]) {
+    await context.clearCookies();
+    await page.goto(`/login?${query}`);
+    await expectHeading(page, "ログイン");
+    await submitLogin(page);
+    await expectHeading(page, "俺たちの雀歴");
+    await expect(page).toHaveURL("/communities");
+  }
 });

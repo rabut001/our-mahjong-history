@@ -52,16 +52,47 @@ export function recoveryCallbackUrl(origin: string) {
   return url.toString();
 }
 
-export function safeNextPath(next: string | null | undefined) {
+// 解釈のためだけの置き場所。結果には出ない
+const PARSE_ORIGIN = "https://app.invalid";
+// Vercel が受け付ける URL の長さ
+const MAX_RETURN_PATH_LENGTH = 14 * 1024;
+
+function isLoginFlowPath(path: string) {
+  const trimmed = path.replace(/\/+$/, "");
+  return (
+    trimmed === LOGIN_PATH ||
+    trimmed === SIGNUP_PATH ||
+    `${trimmed}/`.startsWith("/auth/")
+  );
+}
+
+// 戻り先の決まりは docs/auth.md の「戻り先」。受け取った文字ではなく、解釈した後の値を返す
+export function safeReturnPath(value: unknown, fallback = HOME_PATH): string {
   if (
-    !next ||
-    !next.startsWith("/") ||
-    next.startsWith("//") ||
-    next === LOGIN_PATH ||
-    next === SIGNUP_PATH ||
-    next.startsWith("/auth/")
+    typeof value !== "string" ||
+    !value.startsWith("/") ||
+    value.length > MAX_RETURN_PATH_LENGTH
   ) {
-    return HOME_PATH;
+    return fallback;
   }
-  return next;
+
+  let url: URL;
+  let decodedPath: string;
+  try {
+    url = new URL(value, PARSE_ORIGIN);
+    decodedPath = decodeURIComponent(url.pathname);
+  } catch {
+    return fallback;
+  }
+
+  const path = `${url.pathname}${url.search}${url.hash}`;
+  if (
+    url.origin !== PARSE_ORIGIN ||
+    /\/\/|[\\\p{Cc}]/u.test(decodedPath) ||
+    isLoginFlowPath(decodedPath) ||
+    path.length > MAX_RETURN_PATH_LENGTH
+  ) {
+    return fallback;
+  }
+  return path;
 }

@@ -15,7 +15,7 @@ import {
 } from "@/lib/data/helpers";
 import { toRuleInsert } from "@/lib/data/rules";
 import type { FormState } from "@/lib/data/types";
-import { safeNextPath } from "@/lib/supabase/paths";
+import { safeReturnPath } from "@/lib/supabase/paths";
 
 function isDuplicateRuleName(error: { code?: string; message?: string }) {
   return (
@@ -60,8 +60,7 @@ export async function createCommunityRuleAction(
   }
 
   revalidatePath(`/communities/${communityId}`);
-  const next = String(formData.get("next") ?? "");
-  redirect(next ? safeNextPath(next) : `/communities/${communityId}`);
+  redirect(safeReturnPath(formData.get("next"), `/communities/${communityId}`));
 }
 
 export async function updateCommunityRuleAction(

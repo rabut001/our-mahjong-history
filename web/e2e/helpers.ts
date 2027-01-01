@@ -20,11 +20,16 @@ export function sectionLink(page: Page, section: string, linkName: string) {
     .getByRole("link", { name: linkName });
 }
 
-export async function loginAsE2eUser(page: Page) {
-  await page.goto("/login");
+// ログイン画面が開いているところから始める
+export async function submitLogin(page: Page) {
   await page.getByLabel("メールアドレス").fill(e2eEmail());
   await page.getByLabel("パスワード").fill(e2ePassword());
   await page.getByRole("button", { name: "ログイン", exact: true }).click();
+}
+
+export async function loginAsE2eUser(page: Page) {
+  await page.goto("/login");
+  await submitLogin(page);
   await expect(page).toHaveURL(/\/communities$/, { timeout: headingTimeout });
 }
 

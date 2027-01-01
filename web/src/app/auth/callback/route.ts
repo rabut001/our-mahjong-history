@@ -5,7 +5,7 @@ import { authQueryKeyFromCallback } from "@/lib/supabase/auth-errors";
 import {
   OAUTH_FROM_COOKIE,
   authErrorUrl,
-  safeNextPath,
+  safeReturnPath,
 } from "@/lib/supabase/paths";
 
 const hashContinueHtml = `<!DOCTYPE html>
@@ -37,7 +37,7 @@ async function redirectAuthError(requestUrl: URL, key: string, next: string) {
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
   const code = requestUrl.searchParams.get("code");
-  const next = safeNextPath(requestUrl.searchParams.get("next"));
+  const next = safeReturnPath(requestUrl.searchParams.get("next"));
   const oauthError = requestUrl.searchParams.get("error");
   const oauthErrorCode = requestUrl.searchParams.get("error_code");
 

@@ -11,6 +11,7 @@ import {
 } from "@/lib/data";
 import { removeMemberAction } from "@/lib/data/community-actions";
 import { isInviteActive } from "@/lib/domain";
+import { safeReturnPath } from "@/lib/supabase/paths";
 
 const REMOVE_BODY =
   "外すと、この麻雀グループの大会と試合は見られなくなります。過去の記録は残ります。";
@@ -19,20 +20,8 @@ const REMOVE_INVITE_NOTE =
 
 type ProfileDetailPageProps = {
   params: Promise<{ userId: string }>;
-  searchParams: Promise<{ from?: string }>;
+  searchParams: Promise<{ from?: string | string[] }>;
 };
-
-function safeBackHref(from: string | undefined): string {
-  if (
-    from &&
-    from.startsWith("/") &&
-    !from.startsWith("//") &&
-    !from.includes("://")
-  ) {
-    return from;
-  }
-  return "/communities";
-}
 
 export async function generateMetadata({
   params,
@@ -51,13 +40,13 @@ export default async function ProfileDetailPage({
   searchParams,
 }: ProfileDetailPageProps) {
   const { userId } = await params;
-  const { from } = await searchParams;
+  const backHref = safeReturnPath((await searchParams).from);
   const profile = await getProfileDetail(userId);
   if (!profile) {
     notFound();
   }
 
-  const communityId = communityIdFromPath(from);
+  const communityId = communityIdFromPath(backHref);
   const canRemove =
     Boolean(communityId) &&
     !profile.isCurrentUser &&
@@ -72,7 +61,7 @@ export default async function ProfileDetailPage({
 
   return (
     <>
-      <AppHeader title={profile.displayName} backHref={safeBackHref(from)} />
+      <AppHeader title={profile.displayName} backHref={backHref} />
       <main className="px-4 py-4">
         <div className="text-center">
           <Avatar

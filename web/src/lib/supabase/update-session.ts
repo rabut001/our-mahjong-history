@@ -8,7 +8,7 @@ import {
   SIGNUP_PATH,
   AUTH_ERROR_PARAM,
   isPublicPath,
-  safeNextPath,
+  safeReturnPath,
 } from "@/lib/supabase/paths";
 
 export async function updateSession(request: NextRequest) {
@@ -47,8 +47,8 @@ export async function updateSession(request: NextRequest) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = LOGIN_PATH;
     loginUrl.search = "";
-    const next = `${pathname}${request.nextUrl.search}`;
-    if (safeNextPath(next) !== HOME_PATH) {
+    const next = safeReturnPath(`${pathname}${request.nextUrl.search}`);
+    if (next !== HOME_PATH) {
       loginUrl.searchParams.set("next", next);
     }
     return NextResponse.redirect(loginUrl);
