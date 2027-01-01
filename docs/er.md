@@ -238,7 +238,7 @@ erDiagram
 - 除名（操作した人と、外れる人が違う `community_memberships` の DELETE）で、その麻雀グループの行を trigger が消す。離脱と退会では消さない。操作した人が取れないとき（SQL Editor など）も消さない
 - 未所属者はこの表を SELECT できない
 - 参加は `join_community`（引数はコード）。未所属者が `community_memberships` へ直接 INSERT することは許可しない
-- 発行は所属メンバーの直接 INSERT。除名と重なったときは、除名の確定を待ち、その後の所属で判定する（trigger）。保存前に大文字化する（小文字で入れても大文字で保存）。I / L / O / U は発行時に受け付けない（CHECK）。参加時は大小無視、Crockford の別名（`I`/`L` → `1`、`O` → `0`）を正規化して照合する
+- 発行は [`issue_invite_code`](#rpc) だけ。直接の INSERT はできない。保存前に大文字化する（小文字で入れても大文字で保存）。I / L / O / U は受け付けない（CHECK）。参加時は大小無視、Crockford の別名（`I`/`L` → `1`、`O` → `0`）を正規化して照合する
 
 ## 操作ログ `activity_logs`
 
@@ -303,7 +303,7 @@ erDiagram
 
 **関数**: Server Action から `supabase.rpc`（[RPC](#rpc)）。
 
-「可」は、判定経路を満たせば直接操作してよい、の意味。書ける列は[列ごとの決まり](#列ごとの決まり)で限る。追加条件があれば同じセルに書く。未ログインはすべて不可。墓石はログインできないので「呼び出し人のメンバーシップ」にはならない。
+「可」は、判定経路を満たせば直接操作してよい、の意味。読み書きできる列は[列ごとの決まり](#列ごとの決まり)で限る。追加条件があれば同じセルに書く。未ログインはすべて不可。墓石はログインできないので「呼び出し人のメンバーシップ」にはならない。
 
 | テーブル | 判定経路 | SELECT | INSERT | UPDATE | DELETE |
 |----------|----------|--------|--------|--------|--------|
@@ -311,7 +311,7 @@ erDiagram
 | `communities` | `community_memberships`（`community_id` = この行の `id`） | 可（所属している麻雀グループだけ） | 不可（`create_community` が、麻雀グループと自分のメンバーシップをまとめて作る） | 可 | 可、かつ **空**（大会 0 かつ既定ルール 0） |
 | `community_memberships` | 同じ表（この行の `community_id` について、呼び出し人のメンバーシップがある） | 可（同じ麻雀グループのメンバー一覧。抜けた人の行は無い） | 不可（`join_community` または `create_community`） | 不可 | 可（**除名**は他人の行の直接 DELETE。**離脱**の正規経路は `leave_community`。自分の行の直接 DELETE も RLS 上は可）。**最後の 1 行**が消えたら麻雀グループごと消す（trigger。空でない麻雀グループの直接 DELETE は使わない） |
 | `community_rules` | `community_memberships`（この行の `community_id`） | 可 | 可 | 可 | 可 |
-| `community_invite_codes` | `community_memberships`（この行の `community_id`） | 可。**未所属者は不可**（参加はコードを渡す関数） | 可 | 不可（再発行は差し替え） | 可 |
+| `community_invite_codes` | `community_memberships`（この行の `community_id`） | 可。**未所属者は不可**（参加はコードを渡す関数） | 不可（`issue_invite_code`） | 不可（再発行は差し替え） | 可 |
 | `tournaments` | `community_memberships`（この行の `community_id`） | 可 | 可 | 可 | 可。試合・参加者・ルールが残っている間は FK で RESTRICT（`delete_tournament` で子から消す） |
 | `tournament_rules` | `tournaments`（`tournament_id`）→ `community_memberships`（大会の `community_id`） | 可 | 可 | 可。**試合が 1 件でも紐づいていれば不可**（trigger 等） | 可。試合が紐づいている間は RESTRICT |
 | `tournament_participants` | `tournaments`（`tournament_id`）→ `community_memberships`（大会の `community_id`） | 可 | 可。`user_id` を付けるならその人は当該麻雀グループの **現メンバー**（墓石不可）。ゲストは表示名 | 可（ゲスト表示名だけ） | 可。試合結果がある間は RESTRICT。修正ポイントは CASCADE |
@@ -324,7 +324,11 @@ erDiagram
 
 ### 列ごとの決まり
 
-`authenticated` が書ける列は、列の権限で限る。列の一覧の正は [`check-grants.sql`](../supabase/ci/check-grants.sql)。ここに無い変更は、所属していても失敗する。
+`authenticated` が読み書きできる列は、列の権限で限る。列の一覧の正は [`check-grants.sql`](../supabase/ci/check-grants.sql)。ここに無い操作は、所属していても失敗する。
+
+**読める列**: `profiles` は `id`、`display_name`、`comment`、`avatar_url` だけ。自分の行も同じ。自分のプロフィールは [`get_own_profile`](#rpc) で読む。ほかの表は、行が読めれば全列が読める。
+
+**書ける列**:
 
 | 列 | INSERT | UPDATE | 理由 |
 |----|--------|--------|------|
@@ -334,7 +338,7 @@ erDiagram
 | `id` | 可 | 不可 | 省けば DB が決める |
 | `created_at` / `updated_at` | **不可** | **不可** | DB が入れる（既定値と trigger）。試合の並びは `created_at` で決まる |
 | `profiles` の `avatar_url` | — | **不可** | 登録のときに Google / LINE から入る。変える機能は無い |
-| 招待コードの全列 | 可（日時を除く） | **不可** | 再発行は差し替え |
+| 招待コードの全列 | **不可** | **不可** | 発行は `issue_invite_code` が行い、コード・期限・発行者を決める。再発行は差し替え |
 
 ### 権限の付け方
 

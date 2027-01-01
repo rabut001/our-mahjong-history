@@ -25,7 +25,6 @@ with expected_list (kind, object, grantee, privileges) as (
     ('schema', 'private', 'authenticated', 'USAGE'),
     ('schema', 'private', 'service_role', 'USAGE'),
 
-    ('table', 'public.profiles', 'authenticated', 'SELECT'),
     ('table', 'public.communities', 'authenticated', 'SELECT, DELETE'),
     ('table', 'public.community_memberships', 'authenticated', 'SELECT, DELETE'),
     ('table', 'public.community_rules', 'authenticated', 'SELECT, DELETE'),
@@ -69,7 +68,6 @@ with expected_list (kind, object, grantee, privileges) as (
     ('function', 'private.trg_append_activity_log()', '全ロール', '権限なし (DEFINER)'),
     ('function', 'private.trg_delete_community_if_last_member()', '全ロール', '権限なし (DEFINER)'),
     ('function', 'private.trg_revoke_invite_code_on_removal()', '全ロール', '権限なし (DEFINER)'),
-    ('function', 'private.trg_invite_code_issuer_is_member()', '全ロール', '権限なし (DEFINER)'),
     ('function', 'private.trg_protect_profile_tombstone()', '全ロール', '権限なし'),
     ('function', 'private.trg_uppercase_invite_code()', '全ロール', '権限なし'),
     ('function', 'private.trg_prevent_used_tournament_rule_update()', '全ロール', '権限なし'),
@@ -79,14 +77,14 @@ with expected_list (kind, object, grantee, privileges) as (
     ('function', 'private.handle_new_user()', '全ロール', '権限なし (DEFINER)'),
     ('function', 'private.delete_withdrawn_auth_users()', '全ロール', '権限なし')
 ),
--- 列だけに付ける権限。表、ロール、権限、列の並び。ここに無い列は書けない
+-- 列だけに付ける権限。表、ロール、権限、列の並び。ここに無い列は読み書きできない
 expected_columns (table_name, grantee, privilege, columns) as (
   values
+    ('public.profiles', 'authenticated', 'SELECT', 'id, display_name, comment, avatar_url'),
     ('public.profiles', 'authenticated', 'UPDATE', 'display_name, comment'),
     ('public.communities', 'authenticated', 'UPDATE', 'name, comment'),
     ('public.community_rules', 'authenticated', 'INSERT', 'id, community_id, name, player_count, starting_score, return_score, oka_tie_handling, uma_enabled, uma_tie_handling, uma_points_1, uma_points_2, tobi_enabled, yakitori_enabled, other_points_1_name, other_points_2_name, other_points_3_name, other_points_4_name, other_points_5_name, rate, notes'),
     ('public.community_rules', 'authenticated', 'UPDATE', 'name, player_count, starting_score, return_score, oka_tie_handling, uma_enabled, uma_tie_handling, uma_points_1, uma_points_2, tobi_enabled, yakitori_enabled, other_points_1_name, other_points_2_name, other_points_3_name, other_points_4_name, other_points_5_name, rate, notes'),
-    ('public.community_invite_codes', 'authenticated', 'INSERT', 'id, community_id, code, expires_at, created_by'),
     ('public.tournaments', 'authenticated', 'INSERT', 'id, community_id, held_on, name, memo, adjustment_points_1_title, adjustment_points_2_title, adjustment_points_3_title, adjustment_points_4_title, adjustment_points_5_title'),
     ('public.tournaments', 'authenticated', 'UPDATE', 'held_on, name, memo, adjustment_points_1_title, adjustment_points_2_title, adjustment_points_3_title, adjustment_points_4_title, adjustment_points_5_title'),
     ('public.tournament_rules', 'authenticated', 'INSERT', 'id, tournament_id, name, player_count, starting_score, return_score, oka_tie_handling, uma_enabled, uma_tie_handling, uma_points_1, uma_points_2, tobi_enabled, yakitori_enabled, other_points_1_name, other_points_2_name, other_points_3_name, other_points_4_name, other_points_5_name, rate, notes'),

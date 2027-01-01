@@ -460,18 +460,15 @@ SELECT is(
   0,
   'R-invite-04 deleted'
 );
-SELECT lives_ok(
+SELECT throws_ok(
   format(
     $q$INSERT INTO public.community_invite_codes (community_id, code, expires_at, created_by)
        VALUES (%L, 'ABCDEFGHJM', now() + interval '1 day', %L)$q$,
     omh_test.community_1(), omh_test.profile_a()
   ),
+  '42501',
+  NULL,
   'R-invite-04 insert'
-);
-SELECT is(
-  (SELECT code FROM public.community_invite_codes WHERE community_id = omh_test.community_1()),
-  'ABCDEFGHJM',
-  'R-invite-04 replaced'
 );
 RESET ROLE;
 SELECT omh_test.set_auth(omh_test.auth_l());
@@ -977,6 +974,10 @@ SELECT throws_ok(
 FROM unnest(ARRAY[
   'code = ''ABCDEFGHJP''', 'expires_at = now() + interval ''30 days''', 'created_by = created_by'
 ]) AS c;
+SELECT throws_ok(
+  format('SELECT %I FROM public.profiles WHERE id = %L', c, omh_test.profile_a()), '42501', NULL, 'R-columns-08 ' || c
+)
+FROM unnest(ARRAY['auth_user_id', 'withdrawn_at', 'created_at', 'updated_at']) AS c;
 RESET ROLE;
 
 -- logs

@@ -303,7 +303,7 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 | R-invite-01 | `community_invite_codes` | SELECT | A | グループ 1 のコードが読める |
 | R-invite-02 | `community_invite_codes` | SELECT | B | 0 件 |
 | R-invite-03 | `community_invite_codes` | SELECT | 未所属の利用中（コード文字列は知っている B） | 0 件。参加は関数 | 
-| R-invite-04 | `community_invite_codes` | INSERT / DELETE グループ 1（再発行の差し替え） | A | 成功 |
+| R-invite-04 | `community_invite_codes` | INSERT / DELETE グループ 1 | A | INSERT は失敗（発行は `issue_invite_code` だけ）。DELETE は成功 |
 | R-invite-05 | `community_invite_codes` | INSERT グループ 1 | B | 失敗 |
 | R-invite-06 | `community_invite_codes` | SELECT | L | 0 件 |
 | R-tournaments-01 | `tournaments` | SELECT | A | グループ 1 の大会が読める |
@@ -358,6 +358,7 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 | R-columns-05 | UPDATE できる表のそれぞれで、`created_at` を UPDATE | 失敗 | 日時は DB が入れる |
 | R-columns-06 | INSERT できる表のそれぞれで、`created_at` を付けて INSERT | 失敗 | 同上 |
 | R-columns-07 | 招待コードの `code` / `expires_at` / `created_by` を UPDATE | 失敗 | 再発行は差し替え |
+| R-columns-08 | 自分の `profiles` の `auth_user_id` / `withdrawn_at` / `created_at` / `updated_at` を SELECT | 失敗 | 読めるのは ID・表示名・コメント・アイコン |
 
 ### 操作ログ `activity_logs`
 
@@ -545,14 +546,15 @@ JWT + anon キー。画面テストにはしない。GRANT と RPC 公開の通�
 | X-01 | A が `leave_community` | C が `leave_community`（グループ 1 は A と C だけ） | 両方成功し、グループ 1 が消える | 孤児を残さない |
 | X-02 | B が `join_community` | 最後の 1 人の A が `leave_community` | 両方成功し、グループ 1 と B のメンバーシップが残る | 参加した人がいるので、最後の 1 人ではない |
 | X-03 | A が C を除名 | C が `join_community` | 参加は「招待コードが無効です」で失敗し、C は所属していない | 除名で無効になる |
-| X-04 | A が C を除名 | C が招待コードを INSERT | 発行は失敗し、コードは残らない | 発行は所属メンバーだけ |
-| X-05 | A が C を除名 | C が `issue_invite_code` | 同上 | 同上 |
+| X-05 | A が C を除名 | C が `issue_invite_code` | 発行は失敗し、コードは残らない | 発行は所属メンバーだけ |
 | X-06 | A が `issue_invite_code` | C が `issue_invite_code` | 両方成功し、C が発行した 1 行だけが残る | 麻雀グループあたり最大 1 |
 | X-08 | A が C を除名 | C が A を除名 | 後の除名は失敗し、A の所属とグループ 1 の大会が残る | 除名できるのは所属メンバーだけ |
 | X-09 | C が `withdraw_account` | C が A を除名 | 除名は失敗し、A の所属が残る | 同上 |
 | X-10 | L が `withdraw_account` | L が `join_community` | 参加は失敗し、L の所属は残らない | 退会した人は所属しない |
 | X-11 | L が `withdraw_account` | L が `create_community` | 作成は失敗し、L の所属は残らない | 同上 |
 | X-12 | L が `join_community` | L が `withdraw_account` | 両方成功し、L の所属は残らない | 退会は、確定した参加も消す |
+
+X-04 は X-05 に替えた。番号は使い回さない。
 
 ---
 
