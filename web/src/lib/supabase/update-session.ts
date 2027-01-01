@@ -43,12 +43,18 @@ export async function updateSession(request: NextRequest) {
 
   const {
     data: { user },
+    error,
   } = await supabase.auth.getUser();
 
   const pathname = request.nextUrl.pathname;
   const publicPath = isPublicPath(pathname);
 
-  if (!user && !publicPath) {
+  // Auth の障害で確かめられないとき、Server Action は、その中の確認に任せる。
+  // ここで止めると、ログアウトを押しても Cookie を消せない
+  const isAction = request.headers.has("next-action");
+  const authIsDown = error && (!error.status || error.status >= 500);
+
+  if (!user && !publicPath && !(isAction && authIsDown)) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = LOGIN_PATH;
     loginUrl.search = "";
@@ -60,7 +66,7 @@ export async function updateSession(request: NextRequest) {
   }
 
   // Server Action は止めず、その中で先へ進める
-  if (user && isLoginPage(pathname) && !request.headers.has("next-action")) {
+  if (user && isLoginPage(pathname) && !isAction) {
     if (!request.nextUrl.searchParams.get(AUTH_ERROR_PARAM)) {
       const homeUrl = request.nextUrl.clone();
       homeUrl.pathname = HOME_PATH;
