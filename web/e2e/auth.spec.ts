@@ -173,3 +173,29 @@ test("E-22 応答に種類と文字コードが付く", async ({ request }) => {
     );
   }
 });
+
+test("E-31 Server Action は、画面ではないパスでもログインが要る", async ({
+  request,
+}) => {
+  const id = "0".repeat(42);
+  const forms = [
+    { headers: { "Next-Action": id } },
+    { multipart: { [`$ACTION_ID_${id}`]: "" } },
+  ];
+  for (const path of [
+    "/none.svg",
+    "/favicon.ico",
+    "/_next/image",
+    "/_next/static/none.js",
+  ]) {
+    for (const form of forms) {
+      const response = await request.post(path, { ...form, maxRedirects: 0 });
+      expect(response.status(), path).toBe(307);
+      expect(response.headers()["location"], path).toMatch(
+        /^(http:\/\/localhost:\d+)?\/login\?next=/,
+      );
+    }
+    const response = await request.get(path, { maxRedirects: 0 });
+    expect(response.status(), path).toBe(404);
+  }
+});

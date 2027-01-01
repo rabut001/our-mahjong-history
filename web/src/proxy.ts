@@ -6,7 +6,11 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
+  // 静的なファイルの取得は通さない。Server Action の形の要求（Next-Action のヘッダーか、
+  // 本文のあるもの）は、パスによらず通す
   matcher: [
     "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    { source: "/(.*)", has: [{ type: "header", key: "next-action" }] },
+    { source: "/(.*)", has: [{ type: "header", key: "content-type" }] },
   ],
 };

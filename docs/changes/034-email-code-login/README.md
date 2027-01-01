@@ -142,7 +142,7 @@
 | メール | [auth.md](../../auth.md#メールの文面)、[`supabase/templates/`](../../../supabase/templates/)、[`config.toml`](../../../supabase/config.toml) |
 | 権限 | [`check-grants.sql`](../../../supabase/ci/check-grants.sql) |
 | DB ケース | 作業 1 は [test-cases.md](../../test-cases.md#decide_display_name)（F-name-01〜06、F-own-01、F-signup-01、13〜15、R-columns-08、09、P-14、P-32、P-34）。作業 2 は [test-cases.md](../../test-cases.md#auth-の利用者)（F-authuser-01〜03、P-35〜P-39） |
-| E2E ケース | [e2e-cases.md](../../e2e-cases.md#認証)（E-01〜E-03、E-07〜E-09、E-20、E-22、E-26〜E-29）。ロボット対策は、E-28 と Vitest（[理由](../../e2e-cases.md#認証)）。E-04〜E-06 は、画面と一緒に無くした |
+| E2E ケース | [e2e-cases.md](../../e2e-cases.md#認証)（E-01〜E-03、E-07〜E-09、E-20、E-22、E-26〜E-31）。ロボット対策は、E-28 と Vitest（[理由](../../e2e-cases.md#認証)）。E-04〜E-06 は、画面と一緒に無くした |
 
 ## 作業文書
 
