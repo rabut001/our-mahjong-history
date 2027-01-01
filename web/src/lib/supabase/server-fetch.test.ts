@@ -31,29 +31,6 @@ describe("serverFetch", () => {
     expect(error).not.toHaveBeenCalled();
   });
 
-  it("ログアウトだけは、返事を待つ長さに限りがある", async () => {
-    const timeout = vi.spyOn(AbortSignal, "timeout");
-    fetchMock.mockResolvedValue(json(200, {}));
-    await serverFetch(`${BASE}/auth/v1/user`);
-    expect(timeout).not.toHaveBeenCalled();
-
-    fetchMock.mockImplementation(async (_, init) => {
-      init!.signal!.throwIfAborted();
-      return json(200, {});
-    });
-    timeout.mockReturnValue(
-      AbortSignal.abort(new DOMException("", "TimeoutError")),
-    );
-    await expect(
-      serverFetch(`${BASE}/auth/v1/logout?scope=local`, { method: "POST" }),
-    ).rejects.toThrow();
-    expect(timeout.mock.calls).toEqual([[5000]]);
-    expect(error.mock.calls).toEqual([
-      ["[failure] POST auth/logout status=0 code=TimeoutError"],
-    ]);
-    timeout.mockRestore();
-  });
-
   it("処理の名前、状態、コードだけを残し、応答はそのまま返す", async () => {
     const body = {
       code: "42501",

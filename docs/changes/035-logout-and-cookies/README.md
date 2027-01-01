@@ -34,9 +34,10 @@
 |------|------|
 | 範囲 | 操作ごとに決める（[auth.md](../../auth.md#ログアウト)）。Server Action を範囲ごとに分け、範囲を画面から受け取らない |
 | 「ほかの端末もログアウト」 | プロフィールの「ログアウト」の下に足す。押した端末は、ログインしたまま。確認を出す（[ui/community.md](../../ui/community.md#プロフィール)） |
-| Cookie | Auth への要求が失敗しても、押した端末の Cookie は消す。Auth の返事を待つのは 5 秒まで |
+| Cookie | Auth への要求が失敗しても、押した端末の Cookie は消す。Auth を待つのは、トークンの更新も含めて 5 秒まで |
 | ログインの確認 | 画面は要求の入口で、Server Action はその中で確かめる。ログインの Cookie が無い Server Action は、入口で断る（[auth.md](../../auth.md#ログインの確認)） |
 | ログインが終わった端末で、開いたままの画面のボタンを押したとき | ログイン画面へ移り、ログインすると元の画面に戻る |
+| Auth の返事を待つ長さ | 1 回の確認で 10 秒まで。過ぎたらログイン画面を出すが、Cookie は残す |
 | ログインし直したとき | 新しいログインができた後に、そのブラウザの前のセッションだけを終える。終えられなくても、新しいログインは続ける |
 | ログインの期限 | 付けない（[理由](../../auth.md#ログインの期限)）。端末をなくしたときは、「ほかの端末もログアウト」を使う（[手順](../../auth.md#端末をなくしたとき)） |
 
@@ -47,6 +48,7 @@
 - ログインしている端末の一覧を出す: 仲間内で使うアプリには大きすぎる。まとめて終わらせれば足りる
 - Auth の障害のとき、要求の入口（`proxy.ts`）で Cookie を消す: どの操作が押されたかを見分けられず、保存を押しただけでもログアウトになる
 - Server Action も、入口で Auth に聞く: 中の確認と 2 回になり、Auth が止まっていると、ログアウトの Cookie を消すまでの待ちも 2 倍になる
+- Auth の返事を待つ長さを、もっと短くする: ふだんは 1 秒かからないが、遅い日に、ログイン中の人へログイン画面を出すことになる。画面を開くときは、入口とログイン画面で 2 回待つことがあるので、長くもしない
 - 新しいログインの前に、前のセッションを終える: ログインに失敗すると、ログインしていない状態になる
 
 ## 3 ブラウザの守り
@@ -103,7 +105,7 @@
 | 画面 | [ui/auth.md](../../ui/auth.md#google-と-line)、[ui/community.md](../../ui/community.md#プロフィール) |
 | E2E | [e2e-cases.md](../../e2e-cases.md#認証)（E-07、E-27、E-31〜E-37）、[どのケースでも見ること](../../e2e-cases.md#どのケースでも見ること) |
 
-Cookie の属性、分かれた Cookie、`https://` のときの名前は Vitest（`web/src/lib/supabase/client.test.ts`）。ログインを始めるときの戻り先と送信元も Vitest（`web/src/lib/data/auth-actions.test.ts`）。操作ごとのログアウトの範囲、Auth が失敗したとき、ログインし直したときも Vitest（`web/src/lib/data/sign-out.test.ts`、`web/src/lib/supabase/update-session.test.ts`）。Server Action の中の確認も Vitest（`web/src/lib/data/server-actions.test.ts`）。
+Cookie の属性、分かれた Cookie、`https://` のときの名前は Vitest（`web/src/lib/supabase/client.test.ts`）。ログインを始めるときの戻り先と送信元も Vitest（`web/src/lib/data/auth-actions.test.ts`）。操作ごとのログアウトの範囲、Auth が失敗したとき、ログインし直したときも Vitest（`web/src/lib/data/sign-out.test.ts`、`web/src/lib/supabase/update-session.test.ts`）。Auth の返事を待つ長さと、Server Action の中の確認も Vitest（`web/src/lib/supabase/auth-limit.test.ts`、`web/src/lib/data/server-actions.test.ts`）。
 
 ## 作業文書
 

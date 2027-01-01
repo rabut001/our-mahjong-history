@@ -9,6 +9,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("next/headers", () => ({
+  headers: async () => new Headers(),
   cookies: async () => ({
     get: (name: string) => {
       const value = mocks.jar.get(name);
@@ -161,22 +162,45 @@ describe("Auth への要求が失敗したとき", () => {
     ).toHaveLength(2);
   });
 
+  const hang = () => new Promise<Response>(() => {});
+  const outage = refuse(503, "unavailable");
   it.each([
-    { name: "障害", answer: refuse(503, "unavailable") },
-    { name: "もう使えない", answer: refuse(400, "refresh_token_not_found") },
-  ])("トークンを更新できなくても、Cookie を消す: $name", async ({ answer }) => {
-    vi.useFakeTimers();
-    answers["/auth/v1/token"] = answer;
-    for (const run of [signOutToLoginAction, signOutEverywhereAction]) {
-      logIn("this", -60);
-      const done = expect(run()).rejects.toThrow("redirect:/login");
-      // 障害のとき、部品は 30 秒まで更新をやり直す
-      await vi.advanceTimersByTimeAsync(30_000);
-      await done;
-      expect(logouts).toEqual([]);
-      expect([...mocks.jar.keys()]).toEqual(["other"]);
-    }
-  });
+    { name: "更新の障害", at: "token", answer: outage, ms: 5000, requests: 5 },
+    { name: "更新の返事が無い", at: "token", answer: hang, ms: 5000 },
+    { name: "ログアウトの返事が無い", at: "logout", answer: hang, ms: 5000 },
+    {
+      name: "更新できない",
+      at: "token",
+      answer: refuse(400, "refresh_token_not_found"),
+      ms: 0,
+    },
+  ])(
+    "やり直しも含めて 5 秒までに、Cookie を消す: $name",
+    async ({ at, answer, ms, requests = 1 }) => {
+      vi.useFakeTimers();
+      const answered = vi.fn(answer);
+      answers[`/auth/v1/${at}`] = answered;
+      for (const run of [signOutToLoginAction, signOutEverywhereAction]) {
+        answered.mockClear();
+        logIn("this", at === "token" ? -60 : 3600);
+        const done = vi.fn();
+        const result = run().catch(done);
+        if (ms) {
+          await vi.advanceTimersByTimeAsync(ms - 1);
+          expect(done).not.toHaveBeenCalled();
+        }
+        await vi.advanceTimersByTimeAsync(1);
+        expect(done).toHaveBeenCalledWith(new Error("redirect:/login"));
+        await result;
+        expect([...mocks.jar.keys()]).toEqual(["other"]);
+
+        // 終わった後は、Auth に送らず、Cookie も書かない
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(answered).toHaveBeenCalledTimes(requests);
+        expect([...mocks.jar.keys()]).toEqual(["other"]);
+      }
+    },
+  );
 });
 
 describe("ほかの端末もログアウト", () => {

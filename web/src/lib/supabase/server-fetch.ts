@@ -1,3 +1,5 @@
+import { authLimitSignal } from "@/lib/supabase/auth-limit";
+
 // アプリがログに書くのは、このファイルの 1 行だけ。決まりは docs/tech-stack.md の「ログ」
 
 /** 使い方によって起きる、想定どおりの拒否。ほかは想定外 */
@@ -60,10 +62,6 @@ async function withoutProviderTokens(response: Response) {
   return Response.json(session);
 }
 
-const LOGOUT = "POST auth/logout";
-/** ログアウトで Auth の返事を待つ長さ。過ぎたら失敗として、Cookie を消す所へ進む */
-const LOGOUT_TIMEOUT_MS = 5_000;
-
 /**
  * サーバーの Supabase クライアントに渡す fetch。失敗した要求を 1 行ずつログに残す。
  * Supabase は別の場所へ移さないので、転送の返事は追わず、失敗にする
@@ -73,14 +71,15 @@ export async function serverFetch(
   init?: RequestInit,
 ): Promise<Response> {
   const operation = operationName(input, init);
+  // 打ち切った後のやり直しは、送らない。打ち切ったことは、送っていた要求の分だけ残す
+  const signal = authLimitSignal();
+  signal?.throwIfAborted();
   let response: Response;
   try {
     response = await fetch(input, {
       ...init,
       redirect: "error",
-      ...(operation === LOGOUT && {
-        signal: AbortSignal.timeout(LOGOUT_TIMEOUT_MS),
-      }),
+      ...(signal && { signal }),
     });
   } catch (error) {
     const { name, cause } = error as Error & { cause?: { code?: unknown } };
