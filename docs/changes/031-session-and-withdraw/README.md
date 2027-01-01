@@ -38,6 +38,7 @@
 | 失敗したとき | 退会の全体を取り消し、「退会できませんでした。」を出す。Auth だけが残る状態を作らない |
 | すでに Auth だけが残っている人 | 今までと同じ。トップの案内から本人が消すか、1 時間ごとの定期実行が消す。本人が消すときも `withdraw_account` を呼ぶ。プロフィールがもう墓石なら、`auth.users` だけを消す |
 | 管理用の鍵 | アプリから、管理用のクライアントと `SUPABASE_SERVICE_ROLE_KEY` を無くす。使っていたのは Auth の削除だけ |
+| `service_role` の権限 | 表と関数の権限をすべて外す。残すのは、データ API の入口の関数と、そのための USAGE だけ。RLS を通らずに記録を見るのは、SQL Editor（`postgres`）だけになる |
 
 [011](../011-withdraw-auth-delete/) の決定のうち、次を変える。011 では Auth の削除が別のサービスへの要求で、墓石と一緒に取り消せなかった。1 つのトランザクションなら、どれも要らない。
 
@@ -59,6 +60,7 @@
 |------|------|------------|
 | 1 | 作業 1 の `20270102110000` と、作業 2 の `20270102120000`。migration だけ | 今のアプリのままで動く。反映する前からログインしている人は、そのまま使える。退会では、アプリが後から `auth.users` を消そうとしても、もう無いだけで、退会は終わる |
 | 2 | 作業 2 のアプリ | 1 の反映が済んでから出す。先に出すと、退会した人の `auth.users` は定期実行まで残り、トップの案内からは消せない。ほかの画面は動く |
+| 3 | 作業 2 の `20270102130000` | 1 つ前のアプリのままでも動く。2 と同じ PR に入れ、マージの後に反映する |
 
 入口の関数を反映した後の確かめ方と、問題が出たときの止め方は [development.md](../../development.md#データ-api-の入口の関数を止める)。
 
@@ -69,8 +71,9 @@
 | DB | [er.md](../../er.md#データ-api-の入口) |
 | 認証 | [auth.md](../../auth.md#ログアウトとトークン) |
 | 環境変数 | [tech-stack.md](../../tech-stack.md#環境変数) |
+| 権限 | [er.md](../../er.md#権限の付け方)、[`check-grants.sql`](../../../supabase/ci/check-grants.sql) |
 | 退会 | [overview.md](../../overview.md#退会墓石)、[er.md](../../er.md#rpc) |
-| DB ケース | 作業 1 は [test-cases.md](../../test-cases.md#要求を受け付けるトークン)（P-18〜P-28、M-06、M-10、M-13）。作業 2 は [test-cases.md](../../test-cases.md#withdraw_account)（F-withdraw-04、06〜08、F-authclean-01、P-27、X-15） |
+| DB ケース | 作業 1 は [test-cases.md](../../test-cases.md#要求を受け付けるトークン)（P-18〜P-28、M-06、M-10、M-13）。作業 2 は [test-cases.md](../../test-cases.md#withdraw_account)（F-withdraw-04、06〜08、F-authclean-01、R-logs-06、R-logs-07、M-13、P-23、P-27、X-15） |
 
 ## 作業文書
 

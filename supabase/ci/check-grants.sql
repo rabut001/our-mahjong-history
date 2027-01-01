@@ -17,6 +17,7 @@
 -- PUBLIC と anon に書いてよいのは、public スキーマの USAGE と、次の例外だけ。
 --   private.check_api_request と、それを呼ぶための private の USAGE。データ API が、
 --   要求のロールに切り替わった後、本体の前に必ず呼ぶ。anon で呼べないと、未ログインの要求が別のエラーになる
+-- service_role に書いてよいのも、スキーマの USAGE と private.check_api_request だけ。アプリは使わない
 
 with expected_list (kind, object, grantee, privileges) as (
   values
@@ -38,19 +39,9 @@ with expected_list (kind, object, grantee, privileges) as (
     ('table', 'public.tournament_point_adjustments', 'authenticated', 'SELECT, DELETE'),
     ('table', 'public.matches', 'authenticated', 'SELECT, DELETE'),
     ('table', 'public.match_results', 'authenticated', 'SELECT, DELETE'),
-
-    ('table', 'public.profiles', 'service_role', 'ALL'),
-    ('table', 'public.communities', 'service_role', 'ALL'),
-    ('table', 'public.community_memberships', 'service_role', 'ALL'),
-    ('table', 'public.community_rules', 'service_role', 'ALL'),
-    ('table', 'public.community_invite_codes', 'service_role', 'ALL'),
-    ('table', 'public.tournaments', 'service_role', 'ALL'),
-    ('table', 'public.tournament_rules', 'service_role', 'ALL'),
-    ('table', 'public.tournament_participants', 'service_role', 'ALL'),
-    ('table', 'public.tournament_point_adjustments', 'service_role', 'ALL'),
-    ('table', 'public.matches', 'service_role', 'ALL'),
-    ('table', 'public.match_results', 'service_role', 'ALL'),
-    ('table', 'public.activity_logs', 'service_role', 'ALL'),
+    -- profiles の権限は、列だけに付ける（expected_columns）
+    ('table', 'public.profiles', '全ロール', '権限なし'),
+    ('table', 'public.activity_logs', '全ロール', '権限なし'),
 
     ('function', 'public.create_community(text, text)', 'authenticated', 'EXECUTE (DEFINER)'),
     ('function', 'public.join_community(text)', 'authenticated', 'EXECUTE (DEFINER)'),
@@ -66,10 +57,8 @@ with expected_list (kind, object, grantee, privileges) as (
     ('function', 'private.check_api_request()', 'authenticated', 'EXECUTE (DEFINER)'),
     ('function', 'private.check_api_request()', 'service_role', 'EXECUTE (DEFINER)'),
     ('function', 'private.is_community_member(uuid)', 'authenticated', 'EXECUTE (DEFINER)'),
-    ('function', 'private.is_community_member(uuid)', 'service_role', 'EXECUTE (DEFINER)'),
-    ('function', 'private.current_active_profile_id()', 'service_role', 'EXECUTE (DEFINER)'),
     ('function', 'private.nullify_if_blank(text)', 'authenticated', 'EXECUTE'),
-    ('function', 'private.nullify_if_blank(text)', 'service_role', 'EXECUTE'),
+    ('function', 'private.current_active_profile_id()', '全ロール', '権限なし (DEFINER)'),
     ('function', 'private.tg_set_updated_at()', '全ロール', '権限なし'),
     ('function', 'private.trg_append_activity_log()', '全ロール', '権限なし (DEFINER)'),
     ('function', 'private.trg_delete_community_if_last_member()', '全ロール', '権限なし (DEFINER)'),
