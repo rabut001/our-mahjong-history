@@ -9,7 +9,8 @@ SELECT ok(
    JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE (n.nspname = 'private' AND p.proname IN ('is_community_member', 'trg_append_activity_log'))
       OR (n.nspname = 'public' AND p.proname IN (
-        'create_community', 'join_community', 'leave_community', 'withdraw_account'
+        'create_community', 'join_community', 'leave_community', 'withdraw_account',
+        'issue_invite_code', 'get_own_profile'
       ))),
   'M-06'
 );
@@ -20,7 +21,10 @@ SELECT ok(
     JOIN pg_namespace n ON n.oid = p.pronamespace
     JOIN unnest(COALESCE(p.proargnames, '{}')) a ON true
     WHERE n.nspname IN ('public', 'private')
-      AND p.proname IN ('create_community', 'join_community', 'leave_community', 'withdraw_account', 'is_community_member')
+      AND p.proname IN (
+        'create_community', 'join_community', 'leave_community', 'withdraw_account',
+        'issue_invite_code', 'get_own_profile', 'is_community_member'
+      )
       AND lower(a) IN ('user_id', 'auth_user_id', 'uid', 'p_user_id', 'p_auth_user_id', 'p_uid')
   )
   AND EXISTS (
@@ -33,7 +37,10 @@ SELECT ok(
     FROM pg_proc p
     JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'public'
-      AND p.proname IN ('create_community', 'join_community', 'leave_community', 'withdraw_account')
+      AND p.proname IN (
+        'create_community', 'join_community', 'leave_community', 'withdraw_account',
+        'issue_invite_code', 'get_own_profile'
+      )
   ),
   'M-10'
 );
@@ -566,6 +573,99 @@ SELECT is(
 );
 RESET ROLE;
 
+-- get_own_profile
+SELECT omh_test.set_auth(omh_test.auth_a());
+SET LOCAL ROLE authenticated;
+SELECT results_eq(
+  'SELECT * FROM public.get_own_profile()',
+  $q$VALUES (omh_test.profile_a(), 'A', NULL::text, NULL::text)$q$,
+  'F-own-01'
+);
+RESET ROLE;
+SELECT omh_test.set_auth(omh_test.auth_l());
+SET LOCAL ROLE authenticated;
+SELECT is((SELECT array_agg(id) FROM public.get_own_profile()), ARRAY[omh_test.profile_l()], 'F-own-02');
+RESET ROLE;
+SELECT omh_test.set_auth(NULL);
+SET LOCAL ROLE anon;
+SELECT throws_ok('SELECT * FROM public.get_own_profile()', '42501', NULL, 'F-own-04');
+RESET ROLE;
+
+-- issue_invite_code。終わったら、グループ 1 のコードを ABCDEFGHJK に戻す
+CREATE FUNCTION omh_test.invite()
+RETURNS public.community_invite_codes
+LANGUAGE sql
+AS $$ SELECT i FROM public.community_invite_codes i WHERE i.community_id = omh_test.community_1() $$;
+DELETE FROM public.community_invite_codes WHERE community_id = omh_test.community_1();
+SELECT omh_test.set_auth(omh_test.auth_a());
+SET LOCAL ROLE authenticated;
+SELECT lives_ok(
+  format('SELECT public.issue_invite_code(%L)', omh_test.community_1()), 'F-issue-01'
+);
+RESET ROLE;
+SELECT matches((omh_test.invite()).code, '^[0-9A-HJKMNP-TV-Z]{10}$', 'F-issue-01 code');
+SELECT is((omh_test.invite()).created_by, omh_test.profile_a(), 'F-issue-01 created_by');
+SELECT is(
+  timezone('Asia/Tokyo', (omh_test.invite()).expires_at),
+  (timezone('Asia/Tokyo', now()))::date + 7 + time '12:00',
+  'F-issue-01 expires_at'
+);
+CREATE TEMP TABLE issued AS SELECT (omh_test.invite()).*;
+GRANT SELECT ON issued TO authenticated;
+SELECT omh_test.set_auth(omh_test.auth_b());
+SET LOCAL ROLE authenticated;
+SELECT is(public.join_community((SELECT code FROM issued)), omh_test.community_1(), 'F-issue-01 join');
+SELECT public.leave_community(omh_test.community_1());
+RESET ROLE;
+SELECT omh_test.set_auth(omh_test.auth_c());
+SET LOCAL ROLE authenticated;
+SELECT lives_ok(
+  format('SELECT public.issue_invite_code(%L)', omh_test.community_1()), 'F-issue-02'
+);
+RESET ROLE;
+SELECT isnt((omh_test.invite()).code, (SELECT code FROM issued), 'F-issue-02 code');
+SELECT is((omh_test.invite()).created_by, omh_test.profile_c(), 'F-issue-02 created_by');
+SELECT is(
+  (SELECT count(*)::int FROM public.community_invite_codes WHERE community_id = omh_test.community_1()),
+  1,
+  'F-issue-02 one row'
+);
+TRUNCATE issued;
+INSERT INTO issued SELECT (omh_test.invite()).*;
+CREATE FUNCTION omh_test.cannot_issue(community uuid, name text)
+RETURNS text
+LANGUAGE sql
+AS $$
+  SELECT throws_ok(
+    format('SELECT public.issue_invite_code(%L)', community),
+    '42501', '招待コードを発行できるのは所属メンバーだけです', name
+  )
+$$;
+SELECT omh_test.set_auth(omh_test.auth_b());
+SET LOCAL ROLE authenticated;
+SELECT omh_test.cannot_issue(omh_test.community_1(), 'F-issue-03 B');
+RESET ROLE;
+SELECT omh_test.set_auth(omh_test.auth_l());
+SET LOCAL ROLE authenticated;
+SELECT omh_test.cannot_issue(omh_test.community_1(), 'F-issue-03 L');
+RESET ROLE;
+SELECT omh_test.set_auth(omh_test.auth_a());
+SET LOCAL ROLE authenticated;
+SELECT omh_test.cannot_issue('c0000000-0000-4000-8000-0000000000ff', 'F-issue-04');
+RESET ROLE;
+SELECT omh_test.set_auth(NULL);
+SET LOCAL ROLE anon;
+SELECT throws_ok(
+  format('SELECT public.issue_invite_code(%L)', omh_test.community_1()), '42501', NULL, 'F-issue-05'
+);
+RESET ROLE;
+SELECT results_eq(
+  'SELECT (omh_test.invite()).*', 'SELECT * FROM issued', 'F-issue-03 unchanged'
+);
+UPDATE public.community_invite_codes
+SET code = 'ABCDEFGHJK', expires_at = now() + interval '1 day'
+WHERE community_id = omh_test.community_1();
+
 SELECT omh_test.set_auth(omh_test.auth_b());
 SET LOCAL ROLE authenticated;
 SELECT is(
@@ -775,6 +875,7 @@ SELECT is((SELECT auth_user_id FROM public.profiles WHERE id = omh_test.profile_
 SELECT isnt((SELECT withdrawn_at FROM public.profiles WHERE id = omh_test.profile_a()), NULL, 'F-withdraw-01 withdrawn_at');
 SELECT is((SELECT comment FROM public.profiles WHERE id = omh_test.profile_a()), NULL, 'F-withdraw-01 comment');
 SELECT is((SELECT avatar_url FROM public.profiles WHERE id = omh_test.profile_a()), NULL, 'F-withdraw-01 avatar');
+SELECT is((SELECT count(*)::int FROM public.get_own_profile()), 0, 'F-own-03');
 SELECT is(
   (SELECT count(*)::int FROM public.community_memberships WHERE user_id = omh_test.profile_a()),
   0,

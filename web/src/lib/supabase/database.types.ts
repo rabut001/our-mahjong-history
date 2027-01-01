@@ -675,6 +675,16 @@ export type Database = {
         Returns: string
       }
       delete_tournament: { Args: { tournament_id: string }; Returns: undefined }
+      get_own_profile: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          avatar_url: string
+          comment: string
+          display_name: string
+          id: string
+        }[]
+      }
+      issue_invite_code: { Args: { community_id: string }; Returns: undefined }
       join_community: { Args: { code: string }; Returns: string }
       leave_community: { Args: { community_id: string }; Returns: undefined }
       save_match: {

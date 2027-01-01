@@ -52,6 +52,8 @@ with expected_list (kind, object, grantee, privileges) as (
 
     ('function', 'public.create_community(text, text)', 'authenticated', 'EXECUTE (DEFINER)'),
     ('function', 'public.join_community(text)', 'authenticated', 'EXECUTE (DEFINER)'),
+    ('function', 'public.issue_invite_code(uuid)', 'authenticated', 'EXECUTE (DEFINER)'),
+    ('function', 'public.get_own_profile()', 'authenticated', 'EXECUTE (DEFINER)'),
     ('function', 'public.leave_community(uuid)', 'authenticated', 'EXECUTE (DEFINER)'),
     ('function', 'public.withdraw_account()', 'authenticated', 'EXECUTE (DEFINER)'),
     ('function', 'public.save_match(uuid, uuid, jsonb, uuid, text, text, text, text)', 'authenticated', 'EXECUTE'),

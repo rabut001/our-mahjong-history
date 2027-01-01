@@ -43,8 +43,8 @@ SQL・policy・関数本体は書かない。属性・FK・判定経路・関数
 | M-01 | `public` の業務テーブルすべて | 定義 | — | `ENABLE ROW LEVEL SECURITY` | [er.md RLS](er.md#rls-方針) |
 | M-02 | 業務テーブル（`activity_logs` 以外） | 定義 | — | 各表に policy が 1 本以上 | 同上 |
 | M-02b | `activity_logs` | 定義 | — | RLS 有効。アプリ向け policy は 0 本（デフォルト拒否） | trigger のみが書く |
-| M-06 | `private.is_community_member`、DEFINER の RPC 4 本、`private.trg_append_activity_log` | 定義 | — | SECURITY DEFINER の `search_path` が固定 | [DB の静的検査](tech-stack.md#db-の静的検査) |
-| M-10 | DEFINER の RPC 4 本と `private.is_community_member` | 定義 | — | 引数名に `user_id` / `auth_user_id` / `uid` および `p_` 付きを使わない。本体に `auth.uid()` がある | [DB の静的検査](tech-stack.md#db-の静的検査) |
+| M-06 | `private.is_community_member`、DEFINER の RPC 6 本、`private.trg_append_activity_log` | 定義 | — | SECURITY DEFINER の `search_path` が固定 | [DB の静的検査](tech-stack.md#db-の静的検査) |
+| M-10 | DEFINER の RPC 6 本と `private.is_community_member` | 定義 | — | 引数名に `user_id` / `auth_user_id` / `uid` および `p_` 付きを使わない。本体に `auth.uid()` がある | [DB の静的検査](tech-stack.md#db-の静的検査) |
 | M-11 | 業務テーブル | 定義 | — | `community_id` を持たないのは `profiles` / `activity_logs` / `match_results` 等、er.md のとおり。`activity_logs` に `community_id` が無い | [操作ログ](er.md#操作ログ-activity_logs) |
 | M-12 | `save_match`、`save_point_adjustments`、`delete_tournament` | 定義 | — | SECURITY INVOKER。`search_path` が固定 | RLS をそのまま効かせる（[RPC](er.md#rpc)） |
 | M-13 | スキーマ `public` / `private` と、その中のすべての表・列・シーケンス・関数。これから作るものの既定の権限 | 権限 | PUBLIC / `anon` / `authenticated` / `service_role` | 許可の一覧と完全に一致する。一覧に無い権限があっても、一覧にある権限が無くても失敗 | 一覧の正は [`check-grants.sql`](../supabase/ci/check-grants.sql)。[DB の静的検査](tech-stack.md#db-の静的検査) |
@@ -376,6 +376,15 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 
 実行ロールは authenticated。`auth.uid()` がその人の Auth ID。未ログインの RPC は失敗（M-13 と重複してよい）。
 
+### `get_own_profile`
+
+| ID | 操作 | アクター | 期待 | 根拠 |
+|----|------|----------|------|------|
+| F-own-01 | RPC | A | A の 1 行。列は `id`、`display_name`、`comment`、`avatar_url` だけ | 自分のプロフィール |
+| F-own-02 | RPC | L | L の 1 行 | 所属は問わない |
+| F-own-03 | 退会した後の RPC | 退会した人 | 0 件 | 利用中だけ |
+| F-own-04 | RPC | 未ログイン | 失敗 | 認証 |
+
 ### `create_community`
 
 | ID | 操作 | アクター | 期待 | 根拠 |
@@ -399,6 +408,16 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 | F-join-08 | コードを知っていても `community_memberships` 直接 INSERT | B | 失敗 | R-memberships-03 |
 | F-join-09 | 期限日の翌日以降 | B | 失敗 | その日を過ぎたら使えない |
 | F-join-10 | 除名の前に発行されたコード | A が C を除名した後の C | 失敗。メンバーシップは増えない | 除名で無効になる |
+
+### `issue_invite_code`
+
+| ID | 操作 | アクター | 期待 | 根拠 |
+|----|------|----------|------|------|
+| F-issue-01 | コードが無いグループ 1 で RPC | A | 1 行できる。`code` は CHECK の形、`created_by` = A、`expires_at` は日本時間の 7 日後の正午。B がそのコードで参加できる | 値はすべて DB が決める |
+| F-issue-02 | コードがあるグループ 1 で RPC | C | 前の行は消え、別のコードの 1 行だけになる。`created_by` = C | 再発行は差し替え |
+| F-issue-03 | グループ 1 | B・L | 失敗。今の行は変わらない | 所属していない |
+| F-issue-04 | 無い麻雀グループ | A | F-issue-03 と同じエラー | 同上 |
+| F-issue-05 | RPC | 未ログイン | 失敗 | 認証 |
 
 ### `leave_community`
 
@@ -503,7 +522,7 @@ JWT + anon キー。画面テストにはしない。GRANT と RPC 公開の通�
 | P-02 | `POST /rpc/join_community` | B の JWT + 有効コード | 成功 |
 | P-03 | `POST /rpc/leave_community` | A の JWT | 成功 |
 | P-04 | `POST /rpc/withdraw_account` | （専用フィクスチャ）JWT | 成功 |
-| P-05 | 上の 4 RPC と `save_match`、`save_point_adjustments`、`delete_tournament` | anon キーのみ | 失敗 |
+| P-05 | 上の 4 RPC と `get_own_profile`、`issue_invite_code`、`save_match`、`save_point_adjustments`、`delete_tournament` | anon キーのみ | 失敗 |
 | P-06 | `GET /communities` | A の JWT | グループ 1 のみ |
 | P-07 | `GET /community_invite_codes` | B の JWT | グループ 1 のコードは 0 件 |
 | P-08 | `GET /activity_logs` | A の JWT | 失敗（GRANT または RLS） |
@@ -512,6 +531,8 @@ JWT + anon キー。画面テストにはしない。GRANT と RPC 公開の通�
 | P-11 | `POST /rpc/save_match`（新規作成。結果は JSON の配列） | A の JWT | 成功。試合 ID が返る |
 | P-12 | `POST /rpc/save_point_adjustments`（値は JSON の配列） | A の JWT | 成功 |
 | P-13 | `POST /rpc/delete_tournament` | A の JWT | 成功 |
+| P-14 | `POST /rpc/get_own_profile` | A の JWT | 成功。A の 1 行 |
+| P-15 | `POST /rpc/issue_invite_code` | A の JWT | 成功。`GET /community_invite_codes` で新しいコードが読める |
 
 ---
 
@@ -525,6 +546,8 @@ JWT + anon キー。画面テストにはしない。GRANT と RPC 公開の通�
 | X-02 | B が `join_community` | 最後の 1 人の A が `leave_community` | 両方成功し、グループ 1 と B のメンバーシップが残る | 参加した人がいるので、最後の 1 人ではない |
 | X-03 | A が C を除名 | C が `join_community` | 参加は「招待コードが無効です」で失敗し、C は所属していない | 除名で無効になる |
 | X-04 | A が C を除名 | C が招待コードを INSERT | 発行は失敗し、コードは残らない | 発行は所属メンバーだけ |
+| X-05 | A が C を除名 | C が `issue_invite_code` | 同上 | 同上 |
+| X-06 | A が `issue_invite_code` | C が `issue_invite_code` | 両方成功し、C が発行した 1 行だけが残る | 麻雀グループあたり最大 1 |
 | X-08 | A が C を除名 | C が A を除名 | 後の除名は失敗し、A の所属とグループ 1 の大会が残る | 除名できるのは所属メンバーだけ |
 | X-09 | C が `withdraw_account` | C が A を除名 | 除名は失敗し、A の所属が残る | 同上 |
 | X-10 | L が `withdraw_account` | L が `join_community` | 参加は失敗し、L の所属は残らない | 退会した人は所属しない |

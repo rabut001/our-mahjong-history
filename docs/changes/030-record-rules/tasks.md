@@ -17,11 +17,11 @@ migration（古いアプリでも動く）:
 - [x] 列ごとの権限（`20270102040000_column_privileges.sql`）
 - [x] アイコンの URL の形（`20270102050000_avatar_url_https.sql`）
 - [x] 参加者を足す人の所属を先に見る（`20270102060000_participant_actor_first.sql`）
-- [ ] `get_own_profile` と `issue_invite_code`（`20270102070000_own_profile_and_issue_invite.sql`）
+- [x] `get_own_profile` と `issue_invite_code`（`20270102070000_own_profile_and_issue_invite.sql`）
 
 確かめること:
 
-- [ ] `bash scripts/check.sh` の `web`、`db`、`e2e`
+- [x] `bash scripts/check.sh` の `web`、`db`、`e2e`
 
 ## 反映の前に本番で数える
 

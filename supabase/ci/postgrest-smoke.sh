@@ -128,6 +128,17 @@ code="$(req POST /rpc/withdraw_account "" '{}')"
 code="$(req POST /rpc/is_community_member "$token_a" '{"community_id":"c0000000-0000-4000-8000-000000000001"}')"
 [[ "$code" == "404" || "$code" == "400" || "$code" == "405" ]] || fail "F-helper-04 expected hidden RPC got $code"
 
+code="$(req POST /rpc/get_own_profile "" '{}')"
+[[ "$code" != "200" ]] || fail "P-05 anon get_own_profile should fail"
+
+code="$(req POST /rpc/issue_invite_code "" '{"community_id":"c0000000-0000-4000-8000-000000000001"}')"
+[[ "$code" != "200" && "$code" != "201" && "$code" != "204" ]] || fail "P-05 anon issue_invite_code should fail"
+
+code="$(req POST /rpc/get_own_profile "$token_a" '{}')"
+[[ "$code" == "200" ]] || fail "P-14 expected 200 got $code"
+[[ "$(cat /tmp/omh-pgrst-body)" == '[{"id":"b0000000-0000-4000-8000-000000000001","display_name":"A","comment":null,"avatar_url":null}]' ]] \
+  || fail "P-14 A の 1 行だけのはずでした"
+
 save_match_body="$(node --input-type=module <<'EOF'
 const zeros = Object.fromEntries(
   [
@@ -182,13 +193,20 @@ grep -qE '[0-9a-f-]{36}' /tmp/omh-pgrst-body || fail "P-01 uuid"
 code="$(req POST /rpc/join_community "$token_b" '{"code":"ABCDEFGHJK"}')"
 [[ "$code" == "200" ]] || fail "P-02 expected 200 got $code"
 
+code="$(req POST /rpc/issue_invite_code "$token_a" '{"community_id":"c0000000-0000-4000-8000-000000000001"}')"
+[[ "$code" == "204" || "$code" == "200" ]] || fail "P-15 expected 200/204 got $code"
+code="$(req GET "/community_invite_codes?select=code" "$token_a")"
+[[ "$code" == "200" ]] || fail "P-15 expected 200 got $code"
+grep -qE '^\[\{"code":"[0-9A-HJKMNP-TV-Z]{10}"\}\]$' /tmp/omh-pgrst-body || fail "P-15 コードが 1 つのはずでした"
+! grep -q ABCDEFGHJK /tmp/omh-pgrst-body || fail "P-15 前のコードが残っています"
+
 code="$(req POST /rpc/leave_community "$token_a" '{"community_id":"c0000000-0000-4000-8000-000000000001"}')"
 [[ "$code" == "204" || "$code" == "200" ]] || fail "P-03 expected 200/204 got $code"
 
 code="$(req POST /rpc/withdraw_account "$token_w" '{}')"
 [[ "$code" == "204" || "$code" == "200" ]] || fail "P-04 expected 200/204 got $code"
 
-echo "postgrest-smoke: P-01..P-13 / F-helper-04 OK"
+echo "postgrest-smoke: P-01..P-15 / F-helper-04 OK"
 
 docker exec -i "$container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 >/dev/null <<'SQL'
 SELECT omh_test.cleanup_standard();

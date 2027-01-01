@@ -362,6 +362,8 @@ Server Action から `supabase.rpc` で呼ぶ。`authenticated` だけが実行�
 |------|------|------|
 | `create_community(name text, comment text 省略可)` | 麻雀グループ ID | `communities` と、自分の `community_memberships` を INSERT |
 | `join_community(code text)` | 麻雀グループ ID | 招待コードを正規化して照合し、自分の `community_memberships` を INSERT。既に所属していれば何もしない。除名と重なったときは、除名の確定を待ってから照合する |
+| `issue_invite_code(community_id uuid)` | なし | 所属メンバーとして、招待コードを発行する。今のコードがあれば差し替える。コード（暗号用の乱数で 10 文字）、期限（日本時間の 7 日後の正午）、発行者は関数が決める。除名と重なったときは、除名の確定を待ち、その後の所属で判定する |
+| `get_own_profile()` | 0 か 1 行 | 自分の利用中プロフィールの `id`、`display_name`、`comment`、`avatar_url`。無ければ 0 行 |
 | `leave_community(community_id uuid)` | なし | 自分のメンバーシップを DELETE。最後の 1 人なら麻雀グループごと消える |
 | `withdraw_account()` | なし | すべての麻雀グループから離脱し（最後の 1 人なら麻雀グループごと消える）、[墓石](#プロフィール-profiles)にする。操作ログに本人が残るよう、この順にする。`auth.users` は消さない |
 

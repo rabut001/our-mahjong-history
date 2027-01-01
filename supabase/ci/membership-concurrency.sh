@@ -124,6 +124,16 @@ overlap "$auth_a" "$remove_c" "$auth_c" \
 [[ "$second_status" != 0 ]] || fail "X-04 発行は失敗するはずでした"
 [[ "$(count "public.community_invite_codes WHERE community_id = '$group'")" == 0 ]] || fail "X-04 コードが残っています"
 
+issue="SELECT public.issue_invite_code('$group')"
+overlap "$auth_a" "$remove_c" "$auth_c" "$issue"
+[[ "$second_status" != 0 && "$second_out" == *所属メンバーだけです* ]] || fail "X-05 発行は失敗するはずでした"
+[[ "$(count "public.community_invite_codes WHERE community_id = '$group'")" == 0 ]] || fail "X-05 コードが残っています"
+
+overlap "$auth_a" "$issue" "$auth_c" "$issue"
+[[ "$second_status" == 0 ]] || fail "X-06 後の発行も成功するはずでした"
+[[ "$(count "public.community_invite_codes WHERE community_id = '$group' AND created_by = '$profile_c'")" == 1 ]] \
+  || fail "X-06 後から発行したコードが残っていません"
+
 remove_a="DELETE FROM public.community_memberships WHERE community_id = '$group' AND user_id = '$profile_a'"
 
 overlap "$auth_a" "$remove_c" "$auth_c" "$remove_a"
@@ -151,4 +161,4 @@ overlap "$auth_l" "$join" "$auth_l" "$withdraw"
 [[ "$second_status" == 0 ]] || fail "X-12 退会も成功するはずでした"
 [[ "$(count "public.community_memberships WHERE user_id = '$profile_l'")" == 0 ]] || fail "X-12 退会した人が所属しています"
 
-echo "membership-concurrency: X-01..X-04 / X-08..X-12 OK"
+echo "membership-concurrency: X-01..X-06 / X-08..X-12 OK"
