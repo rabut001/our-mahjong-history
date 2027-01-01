@@ -65,7 +65,7 @@ erDiagram
 | Auth | `auth_user_id` | UUID | 条件 | ログイン中のみ。UNIQUE。Auth 削除時は NULL（墓石）。出鱈目な値は使わない |
 | 表示名 | `display_name` | 文字列 | ✓ | メンバーが大会に出るときの名前。退会後は「退会済みユーザ」。麻雀グループ別ニックネームは持たない。登録時は `handle_new_user` が `user_metadata.display_name` → `full_name` / `name` → メールの `@` より前。どれも無ければ失敗 |
 | コメント | `comment` | 文字列 | — | 自己紹介。空なら未設定。退会後は空にする |
-| アイコン | `avatar_url` | 文字列 | — | Google / LINE ログイン時に Auth の `user_metadata.avatar_url` または `picture` をコピー（provider が `email` 以外のとき）。メール登録は空。アプリからのアップロードはしない。退会後は空 |
+| アイコン | `avatar_url` | 文字列 | — | Google / LINE ログイン時に Auth の `user_metadata.avatar_url` または `picture` をコピー（provider が `email` 以外のとき）。メール登録は空。アプリからのアップロードはしない。退会後は空。CHECK で `https://` に限る。登録のときに違う値が来たら空にする（登録は止めない） |
 | 退会日時 | `withdrawn_at` | timestamptz | — | 入っていれば墓石。ログイン不可 |
 | 作成日時 | `created_at` | timestamptz | ✓ | |
 | 更新日時 | `updated_at` | timestamptz | ✓ | 表示名・コメントの変更など |

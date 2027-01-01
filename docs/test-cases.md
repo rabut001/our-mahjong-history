@@ -69,6 +69,7 @@ DB（CHECK / UNIQUE / FK / trigger）で落とすもの。アプリ制約のう�
 | C-profiles-03 | 墓石なのに `auth_user_id` あり、または `withdrawn_at` 空、または表示名が「退会済みユーザ」以外 | seed | CHECK 違反 | 墓石の形 |
 | C-profiles-04 | 利用中の表示名を「退会済みユーザ」にする | seed | CHECK 違反 | 墓石専用の表示名 |
 | C-profiles-05 | 墓石を 2 行（どちらも `auth_user_id` NULL） | seed | UNIQUE は通る | NULL は複数可 |
+| C-profiles-06 | `avatar_url` を `https://` で始まらない値にする | seed | CHECK 違反 | アイコンは `https://` だけ |
 
 ### 麻雀グループ `communities`
 
@@ -486,6 +487,8 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 |----|------|----------|------|------|
 | F-signup-01 | `auth.users` INSERT | — | 対応する利用中 `profiles` が 1 行。`auth_user_id` がその Auth ID | 登録時に profiles が付く |
 | F-signup-02 | 認証ロールで `profiles` INSERT | A | 失敗 | R-profiles-12 |
+| F-signup-03 | provider が `email` 以外の `auth.users` INSERT。アイコンは `https://` の URL | — | `avatar_url` にその URL が入る | Google / LINE のアイコン |
+| F-signup-04 | 同上。アイコンが `https://` で始まらない | — | 登録は成功し、`avatar_url` は空 | アイコンは `https://` だけ |
 
 ---
 

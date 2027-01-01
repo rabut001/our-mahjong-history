@@ -15,13 +15,21 @@
 migration（古いアプリでも動く）:
 
 - [x] 列ごとの権限（`20270102040000_column_privileges.sql`）
-- [ ] アイコンの URL の形（`20270102050000_avatar_url_https.sql`）
+- [x] アイコンの URL の形（`20270102050000_avatar_url_https.sql`）
 - [ ] 参加者を足す人の所属を先に見る（`20270102060000_participant_actor_first.sql`）
 - [ ] `get_own_profile` と `issue_invite_code`（`20270102070000_own_profile_and_issue_invite.sql`）
 
 確かめること:
 
 - [ ] `bash scripts/check.sh` の `web`、`db`、`e2e`
+
+## 反映の前に本番で数える
+
+`20270102050000` は、`https://` で始まらないアイコンの URL が 1 行でもあると反映に失敗する（何も変わらない）。先に SQL Editor で数え、0 であることを見る。0 でなければ、反映せずに行を確かめる。
+
+```sql
+select count(*) from public.profiles where avatar_url !~* '^https://';
+```
 
 ## 検証用の環境での確認
 

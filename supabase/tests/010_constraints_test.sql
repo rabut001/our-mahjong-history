@@ -29,6 +29,13 @@ SELECT throws_ok(
   NULL,
   'C-profiles-02 withdrawn while active-shaped'
 );
+SELECT throws_ok(
+  format('UPDATE public.profiles SET avatar_url = %L WHERE id = %L', u, omh_test.profile_a()),
+  '23514',
+  NULL,
+  'C-profiles-06 ' || u
+)
+FROM unnest(ARRAY['http://example.com/a.png', 'data:image/png;base64,AA==', '/a.png', ' https://example.com/a.png']) AS u;
 SELECT omh_test.insert_auth_user('a0000000-0000-4000-8000-000000000098', 'p03@example.com');
 SELECT throws_ok(
   format(
