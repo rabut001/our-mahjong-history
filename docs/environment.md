@@ -47,7 +47,7 @@ Node.js のメジャーを上げるときは、`@types/node` も合わせる。N
 
 ポートは 32768 より小さい番号にする。それ以上は Linux が外向きの通信に自動で割り当てる範囲で、先に使われると `supabase start` が失敗する（[025](changes/025-supabase-ports/)）。
 
-`web/.env.local`（git 管理外）は URL、anon キー、退会用の service role。変数の一覧は [tech-stack.md](tech-stack.md#環境変数)。
+`web/.env.local`（git 管理外）は URL と anon キー。変数の一覧は [tech-stack.md](tech-stack.md#環境変数)。
 
 ## ファイル
 

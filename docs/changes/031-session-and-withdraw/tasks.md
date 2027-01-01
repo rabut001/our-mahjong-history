@@ -13,6 +13,7 @@
 ## 2 退会
 
 - [x] `withdraw_account` が `auth.users` まで消す（`20270102120000_withdraw_deletes_auth_user.sql`）
+- [x] アプリの退会と、退会の続きを `withdraw_account` だけにする。管理用のクライアントと環境変数を消す
 
 ## 検証用の環境での確認
 

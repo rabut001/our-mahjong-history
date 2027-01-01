@@ -46,4 +46,4 @@
 | 027 | [027-same-db-privileges](027-same-db-privileges/) | 完了 | DB の権限を、既定の権限によらず手元・CI・本番で同じにする |
 | 028 | [028-node-26](028-node-26/) | 未着手 | Node.js を 24 から 26 に上げる |
 | 030 | [030-record-rules](030-record-rules/) | 作業中 | 記録の決まりを DB で守る（メンバーの出入りと操作ログ、変えられる列と親の関係、試合とルールの値） |
-| 031 | [031-session-and-withdraw](031-session-and-withdraw/) | 作業中 | データ API の入口で、トークンのセッションと宛先を確かめる。退会を 1 つの関数で終わらせる |
+| 031 | [031-session-and-withdraw](031-session-and-withdraw/) | 作業中 | データ API の入口で、トークンのセッションと宛先を確かめる。退会を 1 つの関数で終わらせ、アプリから管理用の鍵を無くす |
