@@ -58,6 +58,8 @@ with expected_list (kind, object, grantee, privileges) as (
     ('function', 'private.check_api_request()', 'service_role', 'EXECUTE (DEFINER)'),
     ('function', 'private.is_community_member(uuid)', 'authenticated', 'EXECUTE (DEFINER)'),
     ('function', 'private.nullify_if_blank(text)', 'authenticated', 'EXECUTE'),
+    ('function', 'private.trim_text(text)', 'authenticated', 'EXECUTE'),
+    ('function', 'private.is_name(text)', 'authenticated', 'EXECUTE'),
     ('function', 'private.current_active_profile_id()', '全ロール', '権限なし (DEFINER)'),
     ('function', 'private.tg_set_updated_at()', '全ロール', '権限なし'),
     ('function', 'private.trg_append_activity_log()', '全ロール', '権限なし (DEFINER)'),

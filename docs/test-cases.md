@@ -50,6 +50,8 @@ SQL・policy・関数本体は書かない。属性・FK・判定経路・関数
 | M-13 | スキーマ `public` / `private` と、その中のすべての表・列・シーケンス・関数。これから作るものの既定の権限 | 権限 | PUBLIC / `anon` / `authenticated` / `service_role` | 許可の一覧と完全に一致する。一覧に無い権限があっても、一覧にある権限が無くても失敗 | 一覧の正は [`check-grants.sql`](../supabase/ci/check-grants.sql)。[DB の静的検査](tech-stack.md#db-の静的検査) |
 | M-14 | [検証用のテストデータ](../supabase/tests/staging-seed.inc) | 投入 | — | 今の表にエラーなく入り、`public` のすべての表に 1 行以上増える。試合は[そろっている](#試合がそろっていること) | 行の無い表では、migration を[検証用の DB](development.md#db-の変更を確かめる流れ) で試しても意味が無い。表を足したら、データも足す |
 
+| M-15 | `public` の文字の列すべて | 定義 | — | `C-text-*` の一覧に、もれなく載っている | 列を足したら、[長さ](er.md#文字の長さ)も決める |
+
 M-03、M-04、M-05、M-07、M-08、M-09、M-09b は [027](changes/027-same-db-privileges/) で M-13 にまとめた。番号は使い回さない。
 
 業務テーブル: `profiles`, `communities`, `community_memberships`, `community_rules`, `community_invite_codes`, `tournaments`, `tournament_rules`, `tournament_participants`, `tournament_point_adjustments`, `matches`, `match_results`, `activity_logs`。
@@ -173,6 +175,22 @@ DB（CHECK / UNIQUE / FK / trigger）で落とすもの。アプリ制約のう�
 | C-match_results-05 | `rank < 1` | CHECK 違反 | 1 以上 |
 | C-match_results-06 | 点数合計が持ち点 × 人数と一致しない | **成功** | DB 制約は持たない |
 | C-match_results-07 | 点数が範囲の上と下の外。ポイントの各列が範囲の上と下の外、`NaN`、`Infinity` | CHECK 違反 | 値の範囲 |
+
+### 文字の長さと小数の桁数
+
+[er.md の文字の長さ](er.md#文字の長さ)。アクターは A。種類ごとに、当てはまる列のすべてで見る。
+
+| ID | 操作 | 期待 | 根拠 |
+|----|------|------|------|
+| C-text-01 | 名前を、空文字、半角の空白だけ、全角の空白だけ、改行とタブだけ、ゼロ幅の文字だけ、空白に見える文字だけにする | CHECK 違反 | 見える文字が 1 つ以上 |
+| C-text-02 | 名前を 51 文字にする。絵文字を含む 51 文字にする | CHECK 違反 | 50 文字まで |
+| C-text-03 | 名前を 50 文字、絵文字 50 文字、結合した絵文字、途中に空白のある名前にする | 成功 | 数え方は符号位置 |
+| C-text-04 | 項目の名称とタイトルを 51 文字にする。50 文字、空文字、NULL にする | 51 文字だけ CHECK 違反 | 50 文字まで。空は使わない枠 |
+| C-text-05 | コメントとメモを 1,001 文字にする。改行と絵文字を含む 1,000 文字、NULL にする | 1,001 文字だけ CHECK 違反 | 1,000 文字まで |
+| C-text-06 | ゲストの表示名の前か後に、半角の空白、全角の空白、改行を付ける | CHECK 違反 | 名前だけで見分ける |
+| C-text-07 | `avatar_url` を 2,049 文字と 2,048 文字にする（seed） | 2,049 文字だけ CHECK 違反 | 2,048 文字まで |
+| C-scale-01 | 小数の列を、小数点以下 51 桁にする | CHECK 違反 | 50 桁まで |
+| C-scale-02 | 小数の列を、小数点以下 50 桁にする | 成功 | 同上 |
 
 ### 試合がそろっていること
 
@@ -543,6 +561,11 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 | F-signup-02 | 認証ロールで `profiles` INSERT | A | 失敗 | R-profiles-12 |
 | F-signup-03 | provider が `email` 以外の `auth.users` INSERT。アイコンは `https://` の URL | — | `avatar_url` にその URL が入る | Google / LINE のアイコン |
 | F-signup-04 | 同上。アイコンが `https://` で始まらない | — | 登録は成功し、`avatar_url` は空 | アイコンは `https://` だけ |
+| F-signup-05 | 名前が 51 文字、10 万文字の絵文字、50 文字目が空白。名前が無く、メールの `@` より前が 60 文字 | — | 登録は成功し、表示名は先頭の 50 文字まで。後ろに空白は残らない | [登録のときの名前](er.md#登録のときの名前) |
+| F-signup-06 | 名前の前後に空白 | — | 空白を除いた名前 | 同上 |
+| F-signup-07 | 名前が空、ゼロ幅の文字だけ、空白だけ、「退会済みユーザ」 | — | 次の候補（メールの `@` より前）になる | 同上 |
+| F-signup-08 | 使える候補が無い。短くすると「退会済みユーザ」になる | — | 登録は成功し、表示名は「名前未設定」 | 同上 |
+| F-signup-09 | アイコンの URL が 2,049 文字 | — | 登録は成功し、`avatar_url` は空 | 2,048 文字まで |
 
 ---
 
@@ -634,6 +657,7 @@ ID は付けない。
 | 制約 `C-*`、`C-fk-*`（下の行を除く） | `supabase/tests/010_constraints_test.sql` |
 | [値の範囲](er.md#値の範囲)のケース | `supabase/tests/060_value_ranges_test.sql` |
 | `C-match_commit-*` | `supabase/tests/070_match_commit_test.sql` |
+| `C-text-*`、`C-scale-*`、メタ `M-15` | `supabase/tests/080_text_lengths_test.sql` |
 | RLS `R-*`、メタ `M-01`、`M-02`、`M-02b`、`M-11` | `supabase/tests/020_rls_test.sql` |
 | 関数 `F-*`（下の 2 行を除く）、メタ `M-06`、`M-10`、`M-12` | `supabase/tests/030_functions_test.sql` |
 | `F-signup-*` | `supabase/tests/040_auth_test.sql` |
