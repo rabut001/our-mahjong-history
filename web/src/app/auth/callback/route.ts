@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
-import { authQueryKeyFromCallback } from "@/lib/supabase/auth-errors";
+import {
+  authQueryKeyFromCallback,
+  type AuthQueryKey,
+} from "@/lib/supabase/auth-errors";
+import { logFailure } from "@/lib/supabase/server-fetch";
 import {
   OAUTH_FROM_COOKIE,
   authErrorUrl,
@@ -24,7 +28,14 @@ const hashContinueHtml = `<!DOCTYPE html>
 </html>
 `;
 
-async function redirectAuthError(requestUrl: URL, key: string, next: string) {
+async function redirectAuthError(
+  requestUrl: URL,
+  key: AuthQueryKey,
+  next: string,
+  code?: string,
+) {
+  // クエリの error は誰でも好きな文字にできるので、見分けた結果だけを残す
+  logFailure("GET auth/callback", 0, code ?? key, key !== "oauth");
   const cookieStore = await cookies();
   const from = cookieStore.get(OAUTH_FROM_COOKIE)?.value;
   const response = NextResponse.redirect(
@@ -62,6 +73,7 @@ export async function GET(request: Request) {
       requestUrl,
       authQueryKeyFromCallback({ authError: error }),
       next,
+      error.code,
     );
   }
 

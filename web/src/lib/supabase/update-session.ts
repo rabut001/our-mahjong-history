@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseEnv } from "@/lib/supabase/env";
+import { serverFetch } from "@/lib/supabase/server-fetch";
 import type { Database } from "@/lib/supabase/database.types";
 import {
   HOME_PATH,
@@ -25,6 +26,7 @@ export async function updateSession(request: NextRequest) {
   const { url, anonKey } = getSupabaseEnv();
 
   const supabase = createServerClient<Database>(url, anonKey, {
+    global: { fetch: serverFetch },
     cookies: {
       getAll() {
         return request.cookies.getAll();

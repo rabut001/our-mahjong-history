@@ -35,15 +35,36 @@
 
 - 鍵やログの文書を別に作る: 環境変数とデプロイの構成と一緒に直すものなので、`tech-stack.md` に置く
 
+## 3 応答とログ
+
+| 対象 | 決定 |
+|------|------|
+| 応答の種類 | 本文のある応答には、種類と文字コードを付ける（[tech-stack.md](../../tech-stack.md#応答の種類)） |
+| 画像の変換 | 使っていないので止める |
+| 失敗した要求 | 処理の名前、状態、エラーのコードだけを、Vercel のログに残す（[tech-stack.md](../../tech-stack.md#失敗した要求の記録)）。画面に出す文は変えない |
+| 分け方 | 想定外は `error`、想定どおりの拒否は `warn`。入力の検査で止めたものは残さない |
+
+採らなかった案:
+
+- 更新と読み取りの 1 つずつでログを書く: 足し忘れに気づけない。クライアントの `fetch` なら、画面に文を出さない失敗（ログアウト、再設定メールなど）も残る
+- 想定どおりの拒否を残さない: 同じ失敗が続いていることに気づけない
+- 外部のサービスへ送る、保存の期間を延ばす: 規模に見合わない
+
+残ること:
+
+- 画面を移らない Server Action の結果には、文字コードが付かない（[tech-stack.md](../../tech-stack.md#応答の種類)）
+- Next.js が自分で返す決まった文は、変えられない。古い画面から送った Server Action への返事（文字コードが無い）と、末尾の `/` や `//` を直すリダイレクト（手元では種類が無い。本番では Vercel が返す）
+- ブラウザの中での失敗（Google / LINE のログインの開始など）は、サーバーのログに残らない
+
 ## 正
 
 | 種類 | ファイル |
 |------|----------|
-| 仕様 | [auth.md](../../auth.md#戻り先)、[tech-stack.md](../../tech-stack.md#鍵と証明書)、[development.md](../../development.md#脆弱性を直す期限) |
+| 仕様 | [auth.md](../../auth.md#戻り先)、[tech-stack.md](../../tech-stack.md)（応答の種類、鍵と証明書、ログ、外との通信）、[development.md](../../development.md#脆弱性を直す期限) |
 | 画面 | [ui/README.md](../../ui/README.md#ナビゲーション)、[ui/community.md](../../ui/community.md#プロフィール) |
-| E2E | [e2e-cases.md](../../e2e-cases.md)（E-20、E-21） |
+| E2E | [e2e-cases.md](../../e2e-cases.md)（E-20〜E-22） |
 
-値ごとの細かいケースは Vitest（`web/src/lib/supabase/paths.test.ts`）。
+値ごとの細かいケースは Vitest（`web/src/lib/supabase/` の `paths.test.ts` と `server-fetch.test.ts`）。
 
 ## 作業文書
 
