@@ -42,6 +42,8 @@ export type Database = {
           entity_id: string
           entity_type: string
           id: string
+          table_name: string | null
+          target_user_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -51,6 +53,8 @@ export type Database = {
           entity_id: string
           entity_type: string
           id?: string
+          table_name?: string | null
+          target_user_id?: string | null
         }
         Update: {
           action?: Database["public"]["Enums"]["activity_action"]
@@ -59,6 +63,8 @@ export type Database = {
           entity_id?: string
           entity_type?: string
           id?: string
+          table_name?: string | null
+          target_user_id?: string | null
         }
         Relationships: [
           {

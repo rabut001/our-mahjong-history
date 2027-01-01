@@ -964,11 +964,13 @@ SET LOCAL ROLE authenticated;
 DELETE FROM public.community_memberships
 WHERE community_id = 'c0000000-0000-4000-8000-00000000000c';
 RESET ROLE;
-SELECT cmp_ok(
-  (SELECT count(*)::int FROM public.activity_logs),
-  '>=',
-  1,
-  'C-logs-07 origin remains'
+SELECT results_eq(
+  $q$SELECT table_name, entity_type, entity_id, action::text, actor_user_id, target_user_id
+     FROM public.activity_logs ORDER BY table_name$q$,
+  $q$VALUES
+    ('communities', 'community', 'c0000000-0000-4000-8000-00000000000c'::uuid, 'delete', omh_test.profile_a(), NULL::uuid),
+    ('community_memberships', 'community', 'c0000000-0000-4000-8000-00000000000c'::uuid, 'delete', omh_test.profile_a(), omh_test.profile_a())$q$,
+  'C-logs-07 direct delete'
 );
 SELECT is(
   (SELECT count(*)::int FROM public.activity_logs WHERE entity_id = '12000000-0000-4000-8000-00000000000c'),
@@ -984,6 +986,124 @@ SELECT is(
   (SELECT count(*)::int FROM public.activity_logs),
   0,
   'C-logs-08'
+);
+
+-- 操作ログを、順番によらず 1 行 1 件で比べる
+CREATE FUNCTION omh_test.logs()
+RETURNS TABLE (table_name text, entity_type text, entity_id uuid, action text, actor uuid, target uuid)
+LANGUAGE sql
+AS $$
+  SELECT l.table_name, l.entity_type, l.entity_id, l.action::text, l.actor_user_id, l.target_user_id
+  FROM public.activity_logs l
+$$;
+
+SELECT omh_test.set_auth(NULL);
+INSERT INTO public.communities (id, name)
+VALUES ('c0000000-0000-4000-8000-0000000000c7', 'ログ離脱');
+INSERT INTO public.community_memberships (community_id, user_id)
+VALUES ('c0000000-0000-4000-8000-0000000000c7', omh_test.profile_a());
+SELECT omh_test.set_auth(omh_test.auth_a());
+SET LOCAL ROLE authenticated;
+SELECT public.leave_community('c0000000-0000-4000-8000-0000000000c7');
+RESET ROLE;
+SELECT bag_eq(
+  'SELECT * FROM omh_test.logs()',
+  $q$VALUES
+    ('communities', 'community', 'c0000000-0000-4000-8000-0000000000c7'::uuid, 'delete', omh_test.profile_a(), NULL::uuid),
+    ('community_memberships', 'community', 'c0000000-0000-4000-8000-0000000000c7'::uuid, 'delete', omh_test.profile_a(), omh_test.profile_a())$q$,
+  'C-logs-07 leave_community'
+);
+
+DELETE FROM public.activity_logs;
+SET LOCAL ROLE authenticated;
+DELETE FROM public.community_memberships
+WHERE community_id = omh_test.community_1() AND user_id = omh_test.profile_c();
+RESET ROLE;
+SELECT bag_eq(
+  'SELECT * FROM omh_test.logs()',
+  $q$VALUES ('community_memberships', 'community', omh_test.community_1(), 'delete', omh_test.profile_a(), omh_test.profile_c())$q$,
+  'C-logs-09'
+);
+
+SELECT omh_test.set_auth(NULL);
+DELETE FROM public.community_invite_codes WHERE community_id = omh_test.community_1();
+INSERT INTO public.community_invite_codes (community_id, code, expires_at, created_by)
+VALUES (omh_test.community_1(), 'ABCDEFGHJK', now() + interval '1 day', omh_test.profile_a());
+DELETE FROM public.community_rules WHERE community_id = omh_test.community_1();
+SELECT omh_test.insert_community_rule(
+  'd0000000-0000-4000-8000-0000000000c0', omh_test.community_1(), 'ログ用'
+);
+SELECT omh_test.set_auth(omh_test.auth_a());
+SET LOCAL ROLE authenticated;
+DELETE FROM public.community_rules WHERE id = 'd0000000-0000-4000-8000-0000000000c0';
+DELETE FROM public.community_invite_codes WHERE community_id = omh_test.community_1();
+RESET ROLE;
+SELECT bag_eq(
+  $q$SELECT * FROM omh_test.logs() WHERE table_name <> 'community_memberships'$q$,
+  $q$VALUES
+    ('community_rules', 'community', omh_test.community_1(), 'delete', omh_test.profile_a(), NULL::uuid),
+    ('community_invite_codes', 'community', omh_test.community_1(), 'delete', omh_test.profile_a(), NULL::uuid)$q$,
+  'C-logs-10'
+);
+
+SELECT omh_test.set_auth(NULL);
+INSERT INTO public.community_invite_codes (community_id, code, expires_at, created_by)
+VALUES (omh_test.community_1(), 'ABCDEFGHJK', now() + interval '1 day', omh_test.profile_a());
+DELETE FROM public.activity_logs;
+SELECT omh_test.set_auth(omh_test.auth_l());
+SET LOCAL ROLE authenticated;
+SELECT public.join_community('ABCDEFGHJK');
+RESET ROLE;
+SELECT bag_eq(
+  'SELECT * FROM omh_test.logs()',
+  $q$VALUES ('community_memberships', 'community', omh_test.community_1(), 'insert', omh_test.profile_l(), omh_test.profile_l())$q$,
+  'C-logs-11'
+);
+
+DELETE FROM public.activity_logs;
+SET LOCAL ROLE authenticated;
+SELECT public.withdraw_account();
+RESET ROLE;
+SELECT bag_eq(
+  'SELECT * FROM omh_test.logs()',
+  $q$VALUES ('community_memberships', 'community', omh_test.community_1(), 'delete', omh_test.profile_l(), omh_test.profile_l())$q$,
+  'C-logs-12'
+);
+SELECT is(
+  (SELECT created_at FROM public.activity_logs),
+  (SELECT withdrawn_at FROM public.profiles WHERE id = omh_test.profile_l()),
+  'C-logs-12 same time as withdrawn_at'
+);
+
+DELETE FROM public.activity_logs;
+SELECT omh_test.set_auth(omh_test.auth_b());
+SET LOCAL ROLE authenticated;
+SELECT public.withdraw_account();
+RESET ROLE;
+SELECT bag_eq(
+  'SELECT * FROM omh_test.logs()',
+  $q$VALUES
+    ('communities', 'community', omh_test.community_2(), 'delete', omh_test.profile_b(), NULL::uuid),
+    ('community_memberships', 'community', omh_test.community_2(), 'delete', omh_test.profile_b(), omh_test.profile_b())$q$,
+  'C-logs-13'
+);
+
+SELECT omh_test.set_auth(NULL);
+INSERT INTO public.communities (id, name)
+VALUES ('c0000000-0000-4000-8000-0000000000ce', 'ログ空削除');
+INSERT INTO public.community_memberships (community_id, user_id)
+VALUES ('c0000000-0000-4000-8000-0000000000ce', omh_test.profile_a());
+INSERT INTO public.community_invite_codes (community_id, code, expires_at, created_by)
+VALUES ('c0000000-0000-4000-8000-0000000000ce', 'ABCDEFGHJN', now() + interval '1 day', omh_test.profile_a());
+DELETE FROM public.activity_logs;
+SELECT omh_test.set_auth(omh_test.auth_a());
+SET LOCAL ROLE authenticated;
+DELETE FROM public.communities WHERE id = 'c0000000-0000-4000-8000-0000000000ce';
+RESET ROLE;
+SELECT bag_eq(
+  'SELECT * FROM omh_test.logs()',
+  $q$VALUES ('communities', 'community', 'c0000000-0000-4000-8000-0000000000ce'::uuid, 'delete', omh_test.profile_a(), NULL::uuid)$q$,
+  'C-logs-14'
 );
 
 SELECT * FROM finish();

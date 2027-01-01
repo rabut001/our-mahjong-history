@@ -181,8 +181,14 @@ DB（CHECK / UNIQUE / FK / trigger）で落とすもの。アプリ制約のう�
 | C-logs-04 | A が大会を INSERT | service role で見たログに `entity_type = tournament` / `action = insert` / `actor_user_id` = A / その大会 ID が 1 行 | trigger |
 | C-logs-05 | A が試合結果を UPDATE | ログは `match` / `update`（試合 ID）。試合結果 ID では残さない | 子は親キーへ寄せる |
 | C-logs-06 | A が試合を DELETE（結果が CASCADE） | `match` / `delete` が 1 行。結果件数ぶんのログは増えない | `pg_trigger_depth() > 1` では足さない |
-| C-logs-07 | 最後の 1 人離脱でグループごと削除 | 起点のログは残る。配下の試合・参加者件数ぶんは増えない | 同上 |
+| C-logs-07 | 最後の 1 人離脱でグループごと削除（直接の DELETE、`leave_community`） | メンバーシップの `delete` と、麻雀グループの `delete`（`table_name = communities`）の 2 行だけ。配下の試合・参加者件数ぶんは増えない | 麻雀グループが消えたことは、trigger の中でも残す |
 | C-logs-08 | super / seed が大会を INSERT（`auth.uid()` なし） | ログを足さない | 操作者が取れないときは足さない |
+| C-logs-09 | A が C を除名 | `community` / `delete` が 1 行。`table_name = community_memberships`、`actor_user_id` = A、`target_user_id` = C | 除名は、操作者と対象の人が違う |
+| C-logs-10 | A が既定ルールと招待コードを DELETE | それぞれ 1 行。`table_name` が `community_rules` と `community_invite_codes`。`target_user_id` は空 | 元の表で区別する |
+| C-logs-11 | L がグループ 1 に招待コードで参加 | `community` / `insert` が 1 行。`table_name = community_memberships`、`actor_user_id` と `target_user_id` が L | 参加も対象の人を残す |
+| C-logs-12 | C-logs-11 の後に L が退会（グループ 1 にはほかのメンバーがいる） | メンバーシップの `delete` が 1 行。`actor_user_id` と `target_user_id` が L。`created_at` が L の `withdrawn_at` と同じ | 退会でも残す |
+| C-logs-13 | グループ 2 の最後の 1 人の B が退会 | C-logs-07 と同じ 2 行 | 同上 |
+| C-logs-14 | 空の麻雀グループを A が DELETE | 麻雀グループの `delete` の 1 行だけ | CASCADE のぶんは足さない |
 
 ### 削除方針（FK のまとめ）
 

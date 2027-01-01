@@ -249,6 +249,8 @@ erDiagram
 | 対象種別 | `entity_type` | 文字列 | ✓ | CHECK なし。任意の値を可。trigger は親キーへ寄せるとき `community` / `tournament` / `match` を書く |
 | 対象 ID | `entity_id` | UUID | ✓ | 対象行の PK。ポリモーフィック（FK は張らない）。削除後も値は残す |
 | 操作 | `action` | 列挙 | ✓ | `insert` / `update` / `delete` |
+| 元の表 | `table_name` | 文字列 | — | 実際に変えた行の表の名前。この列ができる前の行は空 |
+| 対象の人 | `target_user_id` | UUID | — | `community_memberships` の行だけ。参加した人・外れた人の `profiles.id`。FK は張らない（除名と本人の退会が重なったときに、互いのロックを待たないようにする） |
 | 操作者 | `actor_user_id` | UUID | ✓ | FK → `profiles`。図上のリレーションはここだけ。退会後も墓石を指す（SET NULL しない） |
 | 記録日時 | `created_at` | timestamptz | ✓ | |
 
@@ -257,10 +259,20 @@ erDiagram
 - 子の変更は親キーに寄せる。既定ルール・招待・メンバーシップ → 麻雀グループ ID。大会ルール・参加者・修正ポイント → 大会 ID。試合結果 → 試合 ID
 - **書き手は trigger**（`private.trg_append_activity_log`）。対象は `profiles` と `activity_logs` を除くすべての業務表。アプリ（Server Action）も認証ロールも `activity_logs` へ直 INSERT しない
 - 操作者はセッションの `auth.uid()` に対応する利用中プロフィール。取れないとき（seed 等）は行を足さない
-- CASCADE や「最後の 1 人」で子がまとめて消えるときは、**起点の 1 操作だけ**残す（`pg_trigger_depth() > 1` では足さない）
+- CASCADE や「最後の 1 人」で子がまとめて消えるときは、**起点の操作だけ**残す（`pg_trigger_depth() > 1` のときと、親の行がもう無いときは足さない）。例外は麻雀グループの DELETE で、trigger の中でも残す
 - RLS: アプリロール（`anon` / `authenticated`）は **SELECT / INSERT / UPDATE / DELETE すべて不可**。GRANT も出さない。開発者の確認は service role 等（RLS 外）。trigger はテーブル所有者として書く
 - 麻雀グループや対象行を消してもログは残す（CASCADE しない）
 - `updated_at` は持たない（追記のみ）
+
+メンバーの出入りの読み方（`entity_id` は麻雀グループ ID）:
+
+| 起きたこと | `table_name` / `action` | 見分け方 |
+|------------|-------------------------|----------|
+| 参加 | `community_memberships` / `insert` | |
+| 除名 | `community_memberships` / `delete` | 操作者と対象の人が違う |
+| 離脱 | `community_memberships` / `delete` | 操作者と対象の人が同じ |
+| 退会 | `community_memberships` / `delete` | 離脱と同じ形で、`created_at` がその人の `profiles.withdrawn_at` と同じ |
+| 麻雀グループが消えた | `communities` / `delete` | 最後の 1 人が抜けたときは、その人の行と日時が同じ |
 
 ## 削除方針
 
@@ -334,7 +346,7 @@ Server Action から `supabase.rpc` で呼ぶ。`authenticated` だけが実行�
 | `create_community(name text, comment text 省略可)` | 麻雀グループ ID | `communities` と、自分の `community_memberships` を INSERT |
 | `join_community(code text)` | 麻雀グループ ID | 招待コードを正規化して照合し、自分の `community_memberships` を INSERT。既に所属していれば何もしない |
 | `leave_community(community_id uuid)` | なし | 自分のメンバーシップを DELETE。最後の 1 人なら麻雀グループごと消える |
-| `withdraw_account()` | なし | [墓石](#プロフィール-profiles)にし、すべての麻雀グループから離脱する（最後の 1 人なら麻雀グループごと消える）。`auth.users` は消さない |
+| `withdraw_account()` | なし | すべての麻雀グループから離脱し（最後の 1 人なら麻雀グループごと消える）、[墓石](#プロフィール-profiles)にする。操作ログに本人が残るよう、この順にする。`auth.users` は消さない |
 
 - 作成と参加を関数にするのは、所属で判定する RLS では、まだ所属していない人がメンバーシップを書けないため。`community_id` が分かれば INSERT できる policy も採らない。麻雀グループ ID を推測して、コードなしで参加できてしまう
 - 除名は関数にしない。所属メンバーが `community_memberships` を直接 DELETE する
