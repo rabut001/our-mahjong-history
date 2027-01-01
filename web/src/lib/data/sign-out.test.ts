@@ -23,6 +23,7 @@ vi.mock("next/headers", () => ({
 
 import {
   signOutEverywhereAction,
+  signOutOtherDevicesAction,
   signOutToLoginAction,
 } from "@/lib/data/auth-actions";
 import {
@@ -173,5 +174,26 @@ describe("Auth への要求が失敗したとき", () => {
       expect(logouts).toEqual([]);
       expect([...mocks.jar.keys()]).toEqual(["other"]);
     }
+  });
+});
+
+describe("ほかの端末もログアウト", () => {
+  beforeEach(() => logIn("this"));
+
+  it("この端末は、ログインしたまま", async () => {
+    await expect(signOutOtherDevicesAction()).resolves.toBe("");
+    expect(logouts).toEqual(["others Bearer this"]);
+    expect([...mocks.jar.keys()]).toContain(`${SESSION}.0`);
+  });
+
+  it.each([
+    { name: "障害", answer: refuse(503, "unavailable") },
+    { name: "断られた", answer: refuse(403, "session_not_found") },
+  ])("できなければ知らせ、Cookie は残す: $name", async ({ answer }) => {
+    answers["/auth/v1/logout"] = answer;
+    await expect(signOutOtherDevicesAction()).resolves.toBe(
+      "ログアウトできませんでした。時間をおいて、もう一度試してください。",
+    );
+    expect([...mocks.jar.keys()]).toContain(`${SESSION}.0`);
   });
 });

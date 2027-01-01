@@ -2,8 +2,12 @@
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { pathAfterLogin, type AppClient } from "@/lib/data/auth";
-import { signOut } from "@/lib/data/sign-out";
+import {
+  pathAfterLogin,
+  requireActiveProfile,
+  type AppClient,
+} from "@/lib/data/auth";
+import { signOut, signOutOtherDevices } from "@/lib/data/sign-out";
 import { parseEmail, parseLoginCode } from "@/lib/domain";
 import { cookieSettings, LOGIN_ATTEMPT_MAX_AGE } from "@/lib/supabase/cookies";
 import { createClient } from "@/lib/supabase/server";
@@ -127,6 +131,14 @@ export async function startOAuthAction(
 export async function signOutToLoginAction() {
   await signOut(await createClient(), "local");
   redirect(LOGIN_PATH);
+}
+
+/** ほかの端末だけログアウトする。返すのは、できなかったときの文だけ */
+export async function signOutOtherDevicesAction(): Promise<string> {
+  const { supabase } = await requireActiveProfile();
+  return (await signOutOtherDevices(supabase))
+    ? ""
+    : "ログアウトできませんでした。時間をおいて、もう一度試してください。";
 }
 
 /** すべての端末でログアウトする */

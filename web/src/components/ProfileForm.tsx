@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { DangerAction } from "@/components/DangerAction";
+import { SignOutOtherDevices } from "@/components/SignOutOtherDevices";
 import {
   Field,
   fieldClass,
@@ -74,6 +75,7 @@ export function ProfileForm({
           ログアウト
         </button>
       </form>
+      <SignOutOtherDevices />
       <DangerAction
         label="アプリを退会する"
         dialogTitle="アプリを退会しますか？"

@@ -18,3 +18,17 @@ export async function signOut(supabase: AppClient, scope: "local" | "global") {
     }
   }
 }
+
+/** この端末のほかを、すべてログアウトする。できたかを返す */
+export async function signOutOtherDevices(supabase: AppClient) {
+  const { data } = await supabase.auth.getSession();
+  if (!data.session) {
+    return false;
+  }
+  // auth.signOut は、Auth が 401、403、404 で断っても、できたものとして返す
+  const { error } = await supabase.auth.admin.signOut(
+    data.session.access_token,
+    "others",
+  );
+  return !error;
+}
