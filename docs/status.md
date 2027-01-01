@@ -2,7 +2,7 @@
 
 現在の状態と次のアクションの正。セッション開始時に確認し、作業が進んだら更新する。変更の一覧と状態は [changes/README.md](changes/README.md)。
 
-**最終更新**: 2027-01-01
+**最終更新**: 2027-01-02
 
 ---
 
@@ -13,7 +13,7 @@
 | アプリ | 本番で稼働中（[our-mahjong-history.vercel.app](https://our-mahjong-history.vercel.app)）。当初の開発は完了。今ある機能は [overview.md](overview.md#機能の範囲) |
 | 本番 DB | migration の反映は手動。反映の状況は `supabase migration list --remote` で見る（[手順](development.md#本番への-migration-の反映)） |
 | 検証用の環境 | PR を `staging` に写して、DB とログインをマージ前に確かめる（[手順](development.md#検証用の環境で確かめる)） |
-| 作業中 | （なし） |
+| 作業中 | [030](changes/030-record-rules/): 記録の決まりを DB で守る |
 | 次のアクション | セキュリティ監査の再開か 024 を[ユーザーが選ぶ](#ユーザーの確認待ち)。届いた更新 PR は[手順](development.md#依存の更新-pr)に沿って見る |
 
 ## 予定
