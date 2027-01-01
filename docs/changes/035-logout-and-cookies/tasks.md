@@ -10,7 +10,7 @@
 - [x] `next build` した形を `https://` で動かし、`Secure` と `__Host-` の付いた Cookie で、ログイン、更新、ログアウトができることを見る（手元の中継と、DB に作った `code` で、Google と同じ引き換えまで通す）
 - [x] 前のアプリでログイン中、コードを送った後、Google の画面にいる間に、新しいアプリに入れ替えて、[書いたとおり](README.md#利用者への影響)に動くことを見る。前のアプリに戻したときも見る
 - [x] ブラウザに届くファイルに、Supabase の URL と鍵、クライアントのコードが無い
-- [ ] `bash scripts/check.sh` の `web`、`db`、`e2e`
+- [x] `bash scripts/check.sh` の `web`、`db`、`e2e`
 
 ## 検証用の環境での確認
 
