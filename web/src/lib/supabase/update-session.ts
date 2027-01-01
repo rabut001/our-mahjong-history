@@ -1,24 +1,22 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createSupabaseClient } from "@/lib/supabase/client";
-import { cookieSettings, isOldCookie } from "@/lib/supabase/cookies";
+import {
+  cookieSettings,
+  isOldCookie,
+  isSessionCookie,
+} from "@/lib/supabase/cookies";
 import {
   HOME_PATH,
-  LOGIN_PATH,
   AUTH_ERROR_PARAM,
+  RETURN_PATH_HEADER,
   isLoginPage,
   isPublicPath,
+  loginPathFrom,
   safeReturnPath,
 } from "@/lib/supabase/paths";
 
 export async function updateSession(request: NextRequest) {
   const cookiesToSet: Parameters<NextResponse["cookies"]["set"]>[] = [];
-  const supabase = createSupabaseClient({
-    getAll: () => request.cookies.getAll(),
-    set(name, value, options) {
-      request.cookies.set(name, value);
-      cookiesToSet.push([name, value, options]);
-    },
-  });
 
   const { options } = cookieSettings();
   for (const { name } of request.cookies.getAll()) {
@@ -41,37 +39,49 @@ export async function updateSession(request: NextRequest) {
     );
   }
 
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-
-  const pathname = request.nextUrl.pathname;
+  const { pathname, search } = request.nextUrl;
   const publicPath = isPublicPath(pathname);
 
-  // Auth の障害で確かめられないとき、Server Action は、その中の確認に任せる。
-  // ここで止めると、ログアウトを押しても Cookie を消せない
-  const isAction = request.headers.has("next-action");
-  const authIsDown = error && (!error.status || error.status >= 500);
-
-  if (!user && !publicPath && !(isAction && authIsDown)) {
-    const loginUrl = request.nextUrl.clone();
-    loginUrl.pathname = LOGIN_PATH;
-    loginUrl.search = "";
-    const next = safeReturnPath(`${pathname}${request.nextUrl.search}`);
-    if (next !== HOME_PATH) {
-      loginUrl.searchParams.set("next", next);
+  // Server Action は、その中でログインを確かめる（docs/auth.md の「ログインの確認」）
+  if (request.headers.has("next-action")) {
+    const currentPath = `${pathname}${search}`;
+    const hasSession = request.cookies
+      .getAll()
+      .some(({ name, value }) => value && isSessionCookie(name));
+    if (!hasSession && !publicPath) {
+      // 画面の部品は、ふつうのリダイレクトを読めない。Server Action の中の redirect と同じヘッダーで知らせる
+      return withCookies(
+        new NextResponse(null, {
+          status: 401,
+          headers: { "x-action-redirect": loginPathFrom(currentPath) },
+        }),
+      );
     }
-    return redirectTo(loginUrl);
+    request.headers.set(RETURN_PATH_HEADER, safeReturnPath(currentPath));
+    return withCookies(NextResponse.next({ request }));
   }
 
-  // Server Action は止めず、その中で先へ進める
-  if (user && isLoginPage(pathname) && !isAction) {
+  // 期限切れの Cookie だと、作るだけで更新が始まる。Server Action の分岐より前では作らない
+  const supabase = createSupabaseClient({
+    getAll: () => request.cookies.getAll(),
+    set(name, value, options) {
+      request.cookies.set(name, value);
+      cookiesToSet.push([name, value, options]);
+    },
+  });
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user && !publicPath) {
+    return redirectTo(
+      new URL(loginPathFrom(`${pathname}${search}`), request.nextUrl),
+    );
+  }
+
+  if (user && isLoginPage(pathname)) {
     if (!request.nextUrl.searchParams.get(AUTH_ERROR_PARAM)) {
-      const homeUrl = request.nextUrl.clone();
-      homeUrl.pathname = HOME_PATH;
-      homeUrl.search = "";
-      return redirectTo(homeUrl);
+      return redirectTo(new URL(HOME_PATH, request.nextUrl));
     }
   }
 

@@ -188,10 +188,12 @@ test("E-31 Server Action は、画面ではないパスでもログインが要�
   ]) {
     for (const form of forms) {
       const response = await request.post(path, { ...form, maxRedirects: 0 });
-      expect(response.status(), path).toBe(307);
-      expect(response.headers()["location"], path).toMatch(
-        /^(http:\/\/localhost:\d+)?\/login\?next=/,
-      );
+      const isForm = "multipart" in form;
+      expect(response.status(), path).toBe(isForm ? 307 : 401);
+      expect(
+        response.headers()[isForm ? "location" : "x-action-redirect"],
+        path,
+      ).toMatch(/^(http:\/\/localhost:\d+)?\/login\?next=/);
     }
     const response = await request.get(path, { maxRedirects: 0 });
     expect(response.status(), path).toBe(404);

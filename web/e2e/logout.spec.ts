@@ -1,7 +1,9 @@
+import type { Page } from "@playwright/test";
 import {
   dataApiCheck,
   expectHeading,
   loginAsE2eUser,
+  readSession,
   submitLogin,
 } from "./helpers";
 import { expect, test } from "./test";
@@ -85,5 +87,81 @@ test.describe("ログアウトの範囲", () => {
     await expectHeading(friend, "表示名の登録");
     await pc.close();
     await friend.close();
+  });
+
+  test("E-37 ログインが終わった後に、開いたままの画面のボタンを押す", async ({
+    page,
+    context,
+  }) => {
+    const button = (on: Page, name: string) =>
+      on.getByRole("button", { name, exact: true });
+    const cases = [
+      {
+        path: "/profile",
+        press: (on: Page) => button(on, "保存する").click(),
+      },
+      {
+        path: "/profile",
+        press: (on: Page) => button(on, "ログアウト").click(),
+        noReturn: true,
+      },
+      {
+        path: "/profile",
+        press: async (on: Page) => {
+          await button(on, "ほかの端末もログアウト").click();
+          await button(on, "ログアウトする").click();
+        },
+      },
+      {
+        path: "/communities/new?from=x",
+        press: async (on: Page) => {
+          await on.getByRole("textbox").first().fill("金曜");
+          await button(on, "作成する").click();
+        },
+      },
+    ];
+
+    await loginAsE2eUser(page);
+    const { session } = await readSession(context);
+    const cookies = await context.cookies();
+    const opened = [];
+    for (const withCookie of [true, false]) {
+      for (const { path, press, noReturn } of cases) {
+        const tab = await context.newPage();
+        await tab.goto(path);
+        await expectHeading(tab, /プロフィール|麻雀グループを作成/);
+        const next = noReturn && withCookie ? null : path;
+        opened.push({ tab, press, next, withCookie });
+      }
+    }
+
+    const response = await fetch(
+      `${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/logout?scope=local`,
+      {
+        method: "POST",
+        headers: {
+          apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+          authorization: `Bearer ${session.access_token}`,
+        },
+      },
+    );
+    expect(response.status).toBe(204);
+
+    for (const { tab, press, next, withCookie } of opened) {
+      await context.clearCookies();
+      if (withCookie) {
+        await context.addCookies(cookies);
+      }
+      await press(tab);
+      await expectHeading(tab, "ログイン");
+      expect(new URL(tab.url()).pathname).toBe("/login");
+      expect(new URL(tab.url()).searchParams.get("next")).toBe(next);
+      expect(await context.cookies()).toEqual([]);
+    }
+
+    const last = opened.at(-1)!.tab;
+    await submitLogin(last);
+    await expectHeading(last, "麻雀グループを作成");
+    await expect(last).toHaveURL("/communities/new?from=x");
   });
 });

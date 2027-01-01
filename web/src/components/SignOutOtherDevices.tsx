@@ -22,7 +22,7 @@ export function SignOutOtherDevices() {
       setOpen(false);
       return { done: true };
     } catch (error) {
-      // この端末もログアウトした後なら、ログインへの移動が例外として届く
+      // この端末のログインが終わっていれば、ログインへの移動が例外として届く
       unstable_rethrow(error);
       return { error: CONNECTION_FAILED_MESSAGE };
     }

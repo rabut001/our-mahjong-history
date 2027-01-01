@@ -6,6 +6,8 @@ export const DISPLAY_NAME_PATH = "/display-name";
 export const HOME_PATH = "/communities";
 export const CALLBACK_PATH = "/auth/callback";
 export const AUTH_ERROR_PARAM = "auth";
+/** 要求の入口（update-session.ts）が、Server Action に、押した画面のパスを渡すヘッダー */
+export const RETURN_PATH_HEADER = "x-omh-return-path";
 
 /** ログインとアカウント作成の画面。ログイン中の人には出さない */
 export function isLoginPage(pathname: string) {
@@ -52,6 +54,11 @@ export function oauthCallbackUrl(origin: string, next: string) {
 /** 画面のパスに戻り先を付ける。トップなら付けない */
 export function withNext(path: string, next: string) {
   return next === HOME_PATH ? path : `${path}?${new URLSearchParams({ next })}`;
+}
+
+/** ログインが要るので送る先。value は、今の画面のパス */
+export function loginPathFrom(value: unknown) {
+  return withNext(LOGIN_PATH, safeReturnPath(value));
 }
 
 // 解釈のためだけの置き場所。結果には出ない

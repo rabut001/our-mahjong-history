@@ -1,19 +1,25 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { RETURN_PATH_HEADER } from "@/lib/supabase/paths";
 import { updateSession } from "@/lib/supabase/update-session";
 
-const COOKIE = `__Host-omh-auth=base64-${Buffer.from(
-  JSON.stringify({
-    access_token: "token",
-    refresh_token: "refresh",
-    expires_at: Math.floor(Date.now() / 1000) + 3600,
-  }),
-).toString("base64url")}`;
+const cookieExpiringIn = (seconds: number) =>
+  `__Host-omh-auth=base64-${Buffer.from(
+    JSON.stringify({
+      access_token: "token",
+      refresh_token: "refresh",
+      expires_at: Math.floor(Date.now() / 1000) + seconds,
+    }),
+  ).toString("base64url")}`;
+const COOKIE = cookieExpiringIn(3600);
 const ACTION = { "next-action": "id" };
 
 function request(headers: Record<string, string>) {
   return updateSession(
-    new NextRequest("https://app.example/profile", { method: "POST", headers }),
+    new NextRequest("https://app.example/profile?from=x", {
+      method: "POST",
+      headers,
+    }),
   );
 }
 
@@ -22,7 +28,7 @@ function authAnswers(answer: () => Response) {
 }
 
 const refuse = (status: number, code: string) => () =>
-  Response.json({ code, message: "x" }, { status });
+  Response.json({ error_code: code, msg: "x" }, { status });
 const noAnswer = () => {
   throw new TypeError("fetch failed");
 };
@@ -40,31 +46,62 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("Auth に確かめられないとき", () => {
+describe("Server Action", () => {
   it.each([
-    { name: "障害", answer: refuse(503, "unavailable") },
-    { name: "応答が無い", answer: noAnswer },
-  ])("Server Action は、その中の確認に任せる: $name", async ({ answer }) => {
-    authAnswers(answer);
-    const response = await request({ ...ACTION, cookie: COOKIE });
-    expect(response.headers.get("x-middleware-next")).toBe("1");
-    expect(response.headers.get("set-cookie")).toBeNull();
+    { name: "ふつう", cookie: COOKIE },
+    { name: "期限切れ", cookie: cookieExpiringIn(-3600) },
+    { name: "分かれている", cookie: "__Host-omh-auth.0=x" },
+  ])(
+    "ログインの Cookie があれば、Auth に聞かずに通す: $name",
+    async (given) => {
+      const fetchMock = vi.fn();
+      vi.stubGlobal("fetch", fetchMock);
+      const response = await request({
+        ...ACTION,
+        cookie: given.cookie,
+        [RETURN_PATH_HEADER]: "/other",
+      });
+      // 部品が裏で始める更新は、応答より後に出ることがある
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(response.headers.get("x-middleware-next")).toBe("1");
+      expect(response.headers.get("set-cookie")).toBeNull();
+      // Next.js は、その中に渡すヘッダーを、この名前で返させる
+      expect(
+        response.headers.get(`x-middleware-request-${RETURN_PATH_HEADER}`),
+      ).toBe("/profile?from=x");
+    },
+  );
 
-    const page = await request({ cookie: COOKIE });
-    expect(page.headers.get("location")).toMatch(/\/login\?next=/);
+  it.each([
+    { name: "Cookie が無い", cookie: "" },
+    { name: "ほかの Cookie だけ", cookie: "other=x; omh-auth=x" },
+    { name: "中身が空", cookie: "__Host-omh-auth=" },
+    { name: "ログインの途中", cookie: "__Host-omh-auth-code-verifier=x" },
+  ])("ログインの Cookie が無ければ断る: $name", async (given) => {
+    const response = await request({ ...ACTION, cookie: given.cookie });
+    expect(response.status).toBe(401);
+    expect(response.headers.get("x-middleware-next")).toBeNull();
+    expect(response.headers.get("x-action-redirect")).toBe(
+      "/login?next=%2Fprofile%3Ffrom%3Dx",
+    );
   });
 });
 
-describe("ログインしていないと分かったとき", () => {
+describe("画面は、ログイン中だと確かめられなければログインへ", () => {
   it.each([
-    { name: "Cookie が無い", cookie: "" },
-    { name: "形が違う", cookie: "__Host-omh-auth=x" },
-    { name: "ログアウトした", code: "session_not_found", cookie: COOKIE },
-    { name: "署名が違う", code: "bad_jwt", cookie: COOKIE },
-  ])("Server Action もログインへ: $name", async ({ code = "x", cookie }) => {
-    authAnswers(refuse(403, code));
-    const response = await request({ ...ACTION, cookie });
+    { name: "障害", answer: refuse(503, "unavailable"), keeps: true },
+    { name: "応答が無い", answer: noAnswer, keeps: true },
+    { name: "ログアウトした", answer: refuse(403, "session_not_found") },
+    { name: "署名が違う", answer: refuse(403, "bad_jwt"), keeps: true },
+    { name: "Cookie が無い", answer: noAnswer, cookie: "", keeps: true },
+  ])("$name", async ({ answer, cookie = COOKIE, keeps = false }) => {
+    authAnswers(answer);
+    const response = await request({ cookie });
     expect(response.status).toBe(307);
-    expect(response.headers.get("location")).toMatch(/\/login\?next=/);
+    expect(response.headers.get("location")).toBe(
+      "https://app.example/login?next=%2Fprofile%3Ffrom%3Dx",
+    );
+    expect(response.headers.get("set-cookie") === null).toBe(keeps);
   });
 });

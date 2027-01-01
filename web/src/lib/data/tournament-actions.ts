@@ -136,12 +136,12 @@ export async function updateTournamentAction(
     return { fieldErrors: parsed.fieldErrors };
   }
 
+  const { supabase } = await requireActiveProfile();
   const tournament = await getTournamentDetail(tournamentId);
   if (!tournament) {
     return { formError: "大会が見つかりません。" };
   }
 
-  const { supabase } = await requireActiveProfile();
   const { error } = await supabase
     .from("tournaments")
     .update({
@@ -168,12 +168,12 @@ export async function deleteTournamentAction(
   if (!isUuid(tournamentId)) {
     return { formError: "大会を削除できませんでした。" };
   }
+  const { supabase } = await requireActiveProfile();
   const tournament = await getTournamentDetail(tournamentId);
   if (!tournament) {
     return { formError: "大会が見つかりません。" };
   }
 
-  const { supabase } = await requireActiveProfile();
   // 大会と配下は 1 つのトランザクションで消す。途中で失敗したら元のまま残る
   const { error } = await supabase.rpc("delete_tournament", {
     tournament_id: tournamentId,
@@ -227,6 +227,7 @@ export async function addGuestAction(
   if (!isUuid(tournamentId)) {
     return { formError: "ゲストを追加できませんでした。" };
   }
+  const { supabase } = await requireActiveProfile();
   const tournament = await getTournamentDetail(tournamentId);
   if (!tournament) {
     return { formError: "大会が見つかりません。" };
@@ -242,7 +243,6 @@ export async function addGuestAction(
     return { fieldErrors: { displayName: parsed.error } };
   }
 
-  const { supabase } = await requireActiveProfile();
   const { error } = await supabase.from("tournament_participants").insert({
     tournament_id: tournamentId,
     guest_display_name: parsed.value,
