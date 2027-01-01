@@ -350,7 +350,7 @@ Server Action から `supabase.rpc` で呼ぶ。`authenticated` だけが実行�
 
 - 作成と参加を関数にするのは、所属で判定する RLS では、まだ所属していない人がメンバーシップを書けないため。`community_id` が分かれば INSERT できる policy も採らない。麻雀グループ ID を推測して、コードなしで参加できてしまう
 - 除名は関数にしない。所属メンバーが `community_memberships` を直接 DELETE する
-- 最後のメンバーシップが消えたら、trigger が麻雀グループごと消す。`leave_community`、`withdraw_account`、直接 DELETE のどれでも孤児を残さない
+- 最後のメンバーシップが消えたら、trigger が麻雀グループごと消す。`leave_community`、`withdraw_account`、直接 DELETE のどれでも孤児を残さない。1 つの文で何人分消えても、文の終わりに 1 度だけ判定する。判定の前に麻雀グループの行をロックし、重なった離脱・除名・参加の確定を待つ
 
 **退会の流れ**
 

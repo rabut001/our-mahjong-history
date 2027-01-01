@@ -489,6 +489,17 @@ JWT + anon キー。画面テストにはしない。GRANT と RPC 公開の通�
 
 ---
 
+## 同時の操作
+
+2 つの接続で操作を重ねる。先の操作が確定しないうちに後の操作を始め、両方が終わった後の状態を見る。1 つの接続で動く pgTAP では試せないので、`supabase/ci/membership-concurrency.sh` で実行する。アクターは標準フィクスチャ。
+
+| ID | 先の操作 | 後の操作 | 期待 | 根拠 |
+|----|----------|----------|------|------|
+| X-01 | A が `leave_community` | C が `leave_community`（グループ 1 は A と C だけ） | 両方成功し、グループ 1 が消える | 孤児を残さない |
+| X-02 | B が `join_community` | 最後の 1 人の A が `leave_community` | 両方成功し、グループ 1 と B のメンバーシップが残る | 参加した人がいるので、最後の 1 人ではない |
+
+---
+
 ## 本ファイルで扱わないもの
 
 ID は付けない。
@@ -512,3 +523,4 @@ ID は付けない。
 | メタ `M-13` | `supabase/ci/check-grants.sh`（本番にも同じものを実行する） |
 | メタ `M-14` | `supabase/tests/050_staging_seed_test.sql` |
 | PostgREST `P-*`、`F-helper-04` | `supabase/ci/postgrest-smoke.sh` |
+| 同時の操作 `X-*` | `supabase/ci/membership-concurrency.sh` |
