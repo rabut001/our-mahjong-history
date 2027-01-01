@@ -7,6 +7,7 @@
 - [x] 画面と Server Action の検査。送信の前に確かめ、入れた文字を残す
 - [x] 長い文字の折り返しと、ポイントの補正の名前
 - [x] DB の CHECK と、登録のときの名前（`20270102140000_text_lengths.sql`）
+- [x] 登録のときに届く情報の大きさ（`20270102170000_user_metadata_size.sql`）。本物の Auth の API でも見る
 - [x] 見える文字と空白の並びが、DB とアプリで同じこと。Unicode のすべての符号位置で比べる
 
 ## 2 件数と、1 日に残せる記録の数
@@ -90,6 +91,18 @@ SELECT
    ) AS c) AS max_daily_logs_10000;
 ```
 
+登録のときに届く情報は、別に数える。`*_over_10000` が 0 で、`max_bytes` が 2,000 より小さいことを見る。超える行があっても反映はできる。その人のログインで情報が増えると断られるので、行を確かめて直してから反映する。`max_bytes` が 2,000 以上なら、[上限](../../er.md#登録のときに届く情報の大きさ)の余裕を見直す。
+
+```sql
+SELECT
+  (SELECT count(*) FROM auth.users WHERE octet_length(raw_user_meta_data::text) > 10000) AS users_over_10000,
+  (SELECT count(*) FROM auth.identities WHERE octet_length(identity_data::text) > 10000) AS identities_over_10000,
+  greatest(
+    (SELECT max(octet_length(raw_user_meta_data::text)) FROM auth.users),
+    (SELECT max(octet_length(identity_data::text)) FROM auth.identities)
+  ) AS max_bytes;
+```
+
 ## 検証用の環境での確認
 
 031 の確認の後に行う。
@@ -97,7 +110,7 @@ SELECT
 - [ ] migration を反映する前に、主な画面が開き、大会・ルール・試合・補正を保存できる
 - [ ] 上の SQL で `over_limit` が 0
 - [ ] 反映の後、同じ操作ができる。前からある長いメモ（改行あり）を開いて、そのまま保存できる
-- [ ] Google と LINE で新しく登録でき、表示名が入る
+- [ ] Google と LINE で新しく登録でき、表示名が入る。前からある利用者も、ログアウトの後に Google と LINE でログインできる
 - [ ] スマホの実機で、絵文字を含む名前を 51 文字入れると、上限の文が出て、入れた文字が残る
 
 ## 完了

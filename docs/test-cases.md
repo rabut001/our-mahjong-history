@@ -585,11 +585,14 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 | F-signup-02 | 認証ロールで `profiles` INSERT | A | 失敗 | R-profiles-12 |
 | F-signup-03 | provider が `email` 以外の `auth.users` INSERT。アイコンは `https://` の URL | — | `avatar_url` にその URL が入る | Google / LINE のアイコン |
 | F-signup-04 | 同上。アイコンが `https://` で始まらない | — | 登録は成功し、`avatar_url` は空 | アイコンは `https://` だけ |
-| F-signup-05 | 名前が 51 文字、10 万文字の絵文字、50 文字目が空白。名前が無く、メールの `@` より前が 60 文字 | — | 登録は成功し、表示名は先頭の 50 文字まで。後ろに空白は残らない | [登録のときの名前](er.md#登録のときの名前) |
+| F-signup-05 | 名前が 51 文字、1,000 文字の絵文字、50 文字目が空白。名前が無く、メールの `@` より前が 60 文字 | — | 登録は成功し、表示名は先頭の 50 文字まで。後ろに空白は残らない | [登録のときの名前](er.md#登録のときの名前) |
 | F-signup-06 | 名前の前後に空白 | — | 空白を除いた名前 | 同上 |
 | F-signup-07 | 名前が空、ゼロ幅の文字だけ、空白だけ、「退会済みユーザ」 | — | 次の候補（メールの `@` より前）になる | 同上 |
 | F-signup-08 | 使える候補が無い。短くすると「退会済みユーザ」になる | — | 登録は成功し、表示名は「名前未設定」 | 同上 |
 | F-signup-09 | アイコンの URL が 2,049 文字 | — | 登録は成功し、`avatar_url` は空 | 2,048 文字まで |
+| F-signup-10 | `raw_user_meta_data` が 10,000 バイトと 10,001 バイトの INSERT。多バイトの文字も含む | — | 10,000 は成功、10,001 は失敗（`PT413`）で、`profiles` も増えない | [大きさ](er.md#登録のときに届く情報の大きさ) |
+| F-signup-11 | 10,000 バイトの利用者に、Google / LINE から届く情報を足す UPDATE。20,000 バイトと 20,001 バイトにする UPDATE | — | 20,001 だけが失敗（`PT413`） | 同上 |
+| F-signup-12 | 20,000 バイトを超えた利用者（trigger を止めて作る）の、同じ大きさ・小さくする・空にする UPDATE、`raw_user_meta_data` が同じ値のままの UPDATE、パスワードとログインの日時の UPDATE、退会。大きくする UPDATE | — | 大きくする UPDATE だけが失敗（`PT413`） | 大きくするときだけ見る |
 
 ---
 
@@ -618,6 +621,16 @@ JWT + anon キー。画面テストにはしない。GRANT と RPC 公開、デ�
 | P-17 | `POST /matches`（結果なし） | A の JWT | 失敗。試合は増えない |
 | P-29 | `PATCH /communities`。名前が空文字、51 文字 | A の JWT | 400。`code` は `23514` |
 | P-30 | 参加者が 200 人の大会に、`POST /tournament_participants` | A の JWT | 400。`code` は `OM001`、`message` は上限の文。アプリがこの文を画面に出す |
+
+### Auth の API
+
+`auth.users` の trigger を、本物の Auth を通して見る。
+
+| ID | 操作 | 期待 |
+|----|------|------|
+| P-31 | `POST /signup` と `POST /otp`。`data` が 10,000 バイトより大きい | 413。`auth.users`、`auth.identities`、`profiles` のどれも増えない |
+| P-32 | `POST /signup`。`data` は表示名だけ | 成功。`profiles` にその表示名が入る。その人のログイン、パスワードと `display_name` の変更、変えた後のログインもできる |
+| P-33 | P-32 の人の `PUT /user`。`data` が 20,000 バイトより大きい | 413。`raw_user_meta_data` は変わらない |
 
 ### 要求を受け付けるトークン
 
