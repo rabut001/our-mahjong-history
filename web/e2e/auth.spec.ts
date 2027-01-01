@@ -106,4 +106,42 @@ test("E-20 ログインの後はアプリの中の戻り先へ", async ({ page, 
     await expectHeading(page, "俺たちの雀歴");
     await expect(page).toHaveURL("/communities");
   }
+
+  await context.clearCookies();
+  await page.goto("/login?next=/_next/static/none.js");
+  await expectHeading(page, "ログイン");
+  await submitLogin(page);
+  await expect(page).toHaveURL("/_next/static/none.js", {
+    timeout: headingTimeout,
+  });
+  await expect(page.getByText("Not Found")).toBeVisible();
+});
+
+test("E-22 応答に種類と文字コードが付く", async ({ request }) => {
+  const cases = [
+    { path: "/communities", status: 307, type: "text/plain" },
+    {
+      path: "/login",
+      headers: { RSC: "1" },
+      status: 200,
+      type: "text/x-component",
+    },
+    { path: "/auth/callback", status: 200, type: "text/html" },
+    {
+      path: "/_next/image?url=%2Ficon.png&w=64&q=75",
+      status: 404,
+      type: "text/html",
+    },
+  ];
+  for (const { path, headers, status, type } of cases) {
+    const response = await request.get(path, {
+      headers,
+      // RSC は、Next.js が一度だけ、値の付いた URL へ移す
+      maxRedirects: headers ? 1 : 0,
+    });
+    expect(response.status(), path).toBe(status);
+    expect(response.headers()["content-type"], path).toBe(
+      `${type}; charset=utf-8`,
+    );
+  }
 });

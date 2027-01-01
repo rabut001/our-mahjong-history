@@ -11,6 +11,13 @@ import {
   safeReturnPath,
 } from "@/lib/supabase/paths";
 
+// 本文は移動先の URL。種類は Next.js が付けない（docs/tech-stack.md の「応答の種類」）
+function redirectTo(url: URL) {
+  return NextResponse.redirect(url, {
+    headers: { "content-type": "text/plain; charset=utf-8" },
+  });
+}
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
@@ -51,7 +58,7 @@ export async function updateSession(request: NextRequest) {
     if (next !== HOME_PATH) {
       loginUrl.searchParams.set("next", next);
     }
-    return NextResponse.redirect(loginUrl);
+    return redirectTo(loginUrl);
   }
 
   if (user && (pathname === LOGIN_PATH || pathname === SIGNUP_PATH)) {
@@ -59,7 +66,7 @@ export async function updateSession(request: NextRequest) {
       const homeUrl = request.nextUrl.clone();
       homeUrl.pathname = HOME_PATH;
       homeUrl.search = "";
-      return NextResponse.redirect(homeUrl);
+      return redirectTo(homeUrl);
     }
   }
 

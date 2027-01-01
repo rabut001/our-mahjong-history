@@ -30,6 +30,26 @@
 - 表・シーケンス・関数を足す・消すときと、権限を変えるときは、`supabase/ci/check-grants.sql` の一覧も直す（[権限の付け方](er.md#権限の付け方)）
 - 変えたら型を作り直す: `supabase gen types typescript | web/node_modules/.bin/prettier --parser typescript --no-semi > web/src/lib/supabase/database.types.ts`。CLI は整形せずに出力するので、差分を読めるように整形する
 
+## 応答の種類
+
+本文のある応答には、`Content-Type` を付ける。文字の応答なら、文字コード（`charset=utf-8`）も付ける。画面、静的ファイルは Next.js が付ける。付かないものは、次で補う。補えないものは、表の下に書く。
+
+| 応答 | 付ける所 |
+|------|----------|
+| `proxy` でのリダイレクト | `web/src/lib/supabase/update-session.ts` |
+| 画面のデータ（RSC） | `web/next.config.ts` の `headers`。`rsc` のヘッダーがある要求が対象 |
+| `/auth/callback` | `web/src/app/auth/callback/route.ts`。Route Handler を足したら、`web/next.config.ts` の対象から外し、その中で付ける |
+
+Server Action の応答には、アプリから種類を付けない。`headers` は、結果を見ずに要求だけで決まるので、次の 3 つを分けられない。
+
+| Server Action の結果 | 応答 |
+|----------------------|------|
+| 画面を移る | 移る先の画面のデータが入る。種類も文字コードも、上の表のとおりに付く |
+| 画面を移るが、移る先のデータが無い | 本文は空で、種類も無い。ブラウザは、種類が無いことを見て、移る先を開き直す。**ここに種類を付けると、移れずにエラーの画面になる** |
+| 画面を移らない（入力の誤りなど） | Next.js が付ける `text/x-component` だけで、文字コードは付かない。形式が UTF-8 と決まっているので、文字化けはしない |
+
+画像の変換（`/_next/image`）は使っていないので、止めている（`images.unoptimized`）。要求には 404 の画面を返す。
+
 ---
 
 ## ディレクトリ構成

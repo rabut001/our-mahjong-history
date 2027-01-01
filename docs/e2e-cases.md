@@ -141,7 +141,10 @@ global-setup が既定ルールまで API で入れている場合、差し替�
 | E-07 | 認証 | `/login?auth=denied` を開く。ログイン後にも同 URL を開く | ログイン | — | 見出し「ログイン」。キャンセルのメッセージ。ログイン済みでも `/communities` へ行かない。OAuth は押さない |
 | E-08 | 認証 | 未ログインで `/login` の HTML を取得する（JavaScript は動かさない） | —（HTML だけ） | — | 200。HTML にメールアドレス欄と、「Googleでログイン」「LINEでログイン」のボタンがある |
 | E-09 | 認証 | 未ログインで `/signup` の HTML を取得する（JavaScript は動かさない） | —（HTML だけ） | — | 200。HTML に「Googleで登録」「LINEで登録」のボタンがある |
-| E-20 | 認証 | 未ログインで `/join?code=ABC` を開いてログインする。未ログインに戻し、`next` をほかのサイトの URL にした `/login`、`next` を 2 つ付けた `/login` からもログインする | ログイン、招待コードで参加、トップ | — | 1 つ目は `/join?code=ABC` に戻る。残りは `/communities` |
+| E-20 | 認証 | 未ログインで `/join?code=ABC` を開いてログインする。未ログインに戻し、`next` をほかのサイトの URL にした `/login`、`next` を 2 つ付けた `/login`、`next` を画面ではないパス（`/_next/static/none.js`）にした `/login` からもログインする | ログイン、招待コードで参加、トップ | — | 1 つ目は `/join?code=ABC` に戻る。次の 2 つは `/communities`。最後は、そのパスを開き直す（404 の「Not Found」） |
+| E-22 | 応答 | 未ログインで、`/communities`（移動は追わない）、`/login` の画面のデータ（`RSC: 1`）、`/auth/callback`、`/_next/image` を取得する | —（応答だけ） | — | `Content-Type` は順に `text/plain`、`text/x-component`、`text/html`、`text/html`。どれも `charset=utf-8` が付く。`/_next/image` は 404 |
+
+E-22 は、[応答の種類](tech-stack.md#応答の種類)のうち、アプリの側で決めたものを見る。
 
 E-08 / E-09 は、サーバー側の描画が失敗していないことを見る。失敗してもブラウザが描画し直すので、画面を開くケースでは気づけない。
 
