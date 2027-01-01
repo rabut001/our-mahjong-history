@@ -646,7 +646,7 @@ JWT + anon キー。画面テストにはしない。GRANT と RPC 公開、デ�
 
 ### Auth の API
 
-`auth.users` の trigger を、本物の Auth を通して見る。
+`auth.users` の trigger と、`config.toml` の[メールの設定](auth.md#メールの文面)を、本物の Auth を通して見る。メールは Mailpit で受け取る。
 
 | ID | 操作 | 期待 |
 |----|------|------|
@@ -654,6 +654,9 @@ JWT + anon キー。画面テストにはしない。GRANT と RPC 公開、デ�
 | P-32 | `POST /signup`。`data` は表示名だけ | 成功。`profiles` の表示名は「名前未設定」。その人のログイン、パスワードと `display_name` の変更、変えた後のログインもできる |
 | P-33 | P-32 の人の `PUT /user`。`data` が 20,000 バイトより大きい | 413。`raw_user_meta_data` は変わらない |
 | P-35 | `POST /signup`、`PUT /user`、`POST /admin/users` でパスワードを付ける。その後に `POST /token?grant_type=password` | 付ける操作は成功し、`encrypted_password` は空。パスワードでのログインは失敗する |
+| P-37 | 初めてのアドレスで `POST /otp`。`data` に表示名を付ける。届いたコードを、別の端末として（申し込んだときの Cookie や値なしで）`POST /verify` | メールは[ログイン用のコード](auth.md#メールの文面)の文面のとおりで、コードは数字 8 桁。ログインできる。表示名は「名前未設定」で、`data` の値はメールにも表示名にも出ない |
+| P-38 | P-37 の人がもう一度 `POST /otp` | P-37 と同じ件名と文面。違うコード、使ったコード、送り直す前のコード、10 分を過ぎたコードは、どれも 403（`otp_expired`）。新しいコードでログインできる |
+| P-39 | `POST /recover`、`PUT /user`（メールアドレスの変更）、`GET /reauthenticate`、`POST /invite` | 届くメールは、どれも[使わない手続き](auth.md#メールの文面)の文面のとおり。コードもリンクも無い。アドレスの変更では、今のアドレスと新しいアドレスの両方に届く |
 
 ### 要求を受け付けるトークン
 

@@ -90,6 +90,7 @@ our-mahjong-history/            # リポジトリ名（Our Mahjong History）
     ├── config.toml
     ├── ci/                   # Advisors 除外ラッパー、auth.uid() 静的検査、PostgREST と同時の操作の通し
     ├── migrations/
+    ├── templates/            # Auth が送るメールの文面（auth.md）
     └── tests/                # pgTAP。ファイル名は *_test.sql
 ```
 

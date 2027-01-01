@@ -39,7 +39,36 @@ LINE の Custom OAuth2（Manual endpoints。本番 Dashboard。Auto-discovery �
 
 パスワード再設定は `resetPasswordForEmail`。`redirectTo` は `/auth/callback?next=/reset-password`（許可リストは既存の callback）。メールのリンクは `code` のことも、ハッシュでトークンが付くこともある。callback がセッションを付けてから `/reset-password` で `updateUser({ password })`。変更後と、再設定画面の戻るはログアウトしてからログインへ。
 
-メール確認: ローカルは `config.toml` の `enable_confirmations = false`。本番と検証用は確認あり。メールは自前の SMTP で送る（Supabase の標準のメールは、チームのアドレスにしか届かず、1 時間に 2 通まで）。検証用も本番と同じサーバーとアカウントで、差出人の名前だけ変える。
+メール確認: どの環境でも有効。本番と検証用のメールは自前の SMTP で送る（Supabase の標準のメールは、チームのアドレスにしか届かず、1 時間に 2 通まで）。検証用も本番と同じサーバーとアカウントで、差出人の名前だけ変える。手元のメールは外へ出ず、Mailpit（`http://127.0.0.1:25324`）に届く。
+
+## メールの文面
+
+文面の正は [`supabase/templates/`](../supabase/templates/)、件名と割り当ての正は [`config.toml`](../supabase/config.toml) の `[auth.email.template.*]`。本番と検証用には、Dashboard で同じものを入れる。
+
+| Dashboard の名前 | `config.toml` の名前 | 届くとき | 件名 | 本文 |
+|------------------|----------------------|----------|------|------|
+| Confirm sign up | `confirmation` | コードを申し込んだ人の、メールの確認がまだのとき | 俺たちの雀歴 ログイン用のコード | `login-code.html` |
+| Magic link or OTP | `magic_link` | コードを申し込んだ人の、確認が済んでいるとき | 同上 | 同上 |
+| Invite user | `invite` | 使わない | 俺たちの雀歴からのお知らせ | `not-used.html` |
+| Reset password | `recovery` | 使わない | 同上 | 同上 |
+| Change email address | `email_change` | 使わない | 同上 | 同上 |
+| Reauthentication | `reauthentication` | 使わない | 同上 | 同上 |
+
+- コードのメールは、初めての人にも 2 回目からの人にも、同じ件名と文面で送る
+- 最初の行に「誰にも教えない」と書く。件名にはコードを入れない。通知の一覧に、コードだけが出ないようにする
+- リンクは載せない。ログインは、コードを入れて行う
+- 文面に差し込むのは `{{ .Token }}` だけ。申し込むときに届く情報（`.Data`）は使わない
+- 使わない手続きのメールにも、文面を用意する。Supabase の初めの文面には、リンクやコードが入っているため。アプリからは申し込まないが、Auth の API には残る。コードは載せない
+- Security の通知メール（Password changed など）は、すべて切ったままにする
+
+### Dashboard に写す
+
+検証用、本番の順に行う。文面を変えたときも同じ。
+
+1. Authentication → Emails → Templates で、6 つのそれぞれに、上の表の件名と、ファイルの中身をそのまま貼って保存する。画面の名前は変わることがある
+2. Authentication → Sign In / Providers → Email で、コードの期限を 600 秒、桁数を 8 にして保存する
+3. `supabase config diff --remote=<ref>`（[読み取りだけ](#本番と検証用の設定を揃える)）で、`auth.email` の期限、桁数、件名、文面が `config.toml` と同じことを見る
+4. 自分のアドレスで申し込み、届いたメールの件名と本文を見る
 
 ## ログアウトとトークン
 
@@ -75,13 +104,15 @@ Supabase Auth の記録（Audit Logs）を DB に書く設定（Dashboard の Au
 
 違ってよいもの: Site URL、Redirect URLs、SMTP の差出人の名前、Google / LINE のクライアント ID とシークレット。
 
-それ以外は同じにする。特に見るもの（本番の値。2026-12-31）:
+それ以外は同じにする。特に見るもの:
 
 | 項目 | 本番の値 |
 |------|----------|
 | メールでの登録 / メールの確認 | 有効 / 有効 |
 | パスワードの長さ・文字の種類 | `config.toml` と同じ（6 文字以上、指定なし） |
-| メールの再送の間隔 / 確認コードの桁数 | 60 秒 / 8 桁 |
+| メールの再送の間隔 | 60 秒（手元は 1 秒） |
+| メールのコードの桁数 / 期限 | 8 桁 / 10 分（`config.toml` と同じ） |
+| メールの件名と文面 | [`supabase/templates/`](#メールの文面) と同じ |
 | 匿名ログイン、手動でのアカウントの連携 | 無効 |
 | Google | 有効。メールアドレスなしは不可 |
 

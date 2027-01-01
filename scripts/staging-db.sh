@@ -54,7 +54,7 @@ echo "staging-db: 接続先は $actual_name（$staging_ref）"
 
 copy_worktree() {
   mkdir "$work/supabase"
-  cp -r supabase/config.toml supabase/migrations "$work/supabase/"
+  cp -r supabase/config.toml supabase/migrations supabase/templates "$work/supabase/"
 }
 
 case "$command" in

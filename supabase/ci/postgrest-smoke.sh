@@ -19,6 +19,7 @@ eval "$(supabase_cli status -o env)"
 : "${API_URL:?}"
 : "${JWT_SECRET:?}"
 : "${REST_URL:?}"
+: "${MAILPIT_URL:?}"
 
 auth_a="a0000000-0000-4000-8000-000000000001"
 auth_b="a0000000-0000-4000-8000-000000000002"
@@ -469,7 +470,96 @@ auth 200 /admin/users "$SERVICE_ROLE_KEY" \
   "{\"email\":\"$admin_email\",\"password\":\"first-pass-1\",\"email_confirm\":true}" >/dev/null
 without_password "$admin_email" first-pass-1
 
-echo "postgrest-smoke: P-01..P-35 / F-helper-04 OK"
+# ---- メール ----
+
+mailpit() {
+  curl -sS -f "$@"
+}
+mailpit -X DELETE -G "${MAILPIT_URL}/api/v1/search" --data-urlencode 'query=to:"@example.com" subject:"俺たちの雀歴"' >/dev/null
+# $1 あてに届いた 1 通を読み、消す。件名が $2、本文が supabase/templates/$3 のとおりであることを見て、コードを返す
+mail() {
+  local list="" id
+  for _ in {1..50}; do
+    list="$(mailpit -G "${MAILPIT_URL}/api/v1/search" --data-urlencode "query=to:\"$1\"")"
+    [[ "$(field messages.length <<<"$list")" == "0" ]] || break
+    sleep 0.1
+  done
+  [[ "$(field messages.length <<<"$list")" == "1" ]] || fail "$1 あてのメールが 1 通ではありません"
+  id="$(field 'messages[0].ID' <<<"$list")"
+  mailpit "${MAILPIT_URL}/api/v1/message/$id" | SUBJECT="$2" TEMPLATE="$root/supabase/templates/$3" node -e '
+    const fs = require("fs");
+    const { Subject, HTML } = JSON.parse(fs.readFileSync(0, "utf8"));
+    const lines = (text) => text.replaceAll("\r\n", "\n").trim();
+    const [before, after, ...rest] = lines(fs.readFileSync(process.env.TEMPLATE, "utf8")).split("{{ .Token }}");
+    const html = lines(HTML);
+    const code = after === undefined ? "" : html.slice(before.length, html.length - after.length);
+    const ok =
+      Subject === process.env.SUBJECT &&
+      rest.length === 0 &&
+      html === before + code + (after ?? "") &&
+      (after === undefined || /^\d{8}$/.test(code)) &&
+      !/https?:|href|\{\{/i.test(html);
+    if (!ok) {
+      console.error(Subject, html);
+      process.exit(1);
+    }
+    process.stdout.write(code);
+  ' || fail "$1 あてのメールの文面が違います"
+  mailpit -X DELETE -G "${MAILPIT_URL}/api/v1/search" --data-urlencode "query=to:\"$1\"" >/dev/null
+}
+code_mail() {
+  mail "$1" "俺たちの雀歴 ログイン用のコード" login-code.html
+}
+not_used_mail() {
+  mail "$1" "俺たちの雀歴からのお知らせ" not-used.html >/dev/null
+}
+# $1 は状態コード、$2 はメールアドレス、$3 はコード
+verify_code() {
+  auth "$1" /verify "$ANON_KEY" "{\"type\":\"email\",\"email\":\"$2\",\"token\":\"$3\"}"
+}
+refused_code() {
+  verify_code 403 "$2" "$3" | grep -q '"error_code":"otp_expired"' || fail "P-38 $1: otp_expired のはずでした"
+}
+# 送信の間隔（手元は 1 秒）は、前に送った日時から数える
+send_code() {
+  sleep 1.1
+  auth 200 /otp "$ANON_KEY" "{\"email\":\"$1\",\"data\":{\"display_name\":\"届いた名前\"}}" >/dev/null
+}
+
+code_email="smoke-code@example.com"
+send_code "$code_email"
+first_code="$(code_mail "$code_email")"
+code_token="$(verify_code 200 "$code_email" "$first_code" | field access_token)"
+accepted "P-37 ログイン" "$code_token"
+[[ "$(db -c "SELECT p.display_name || ' ' || (p.display_name_decided_at IS NULL)
+  FROM public.profiles p JOIN auth.users u ON u.id = p.auth_user_id WHERE u.email = '$code_email'")" == "名前未設定 true" ]] \
+  || fail "P-37 表示名が違います"
+
+refused_code "使ったコード" "$code_email" "$first_code"
+send_code "$code_email"
+old_code="$(code_mail "$code_email")"
+send_code "$code_email"
+new_code="$(code_mail "$code_email")"
+refused_code "送り直す前のコード" "$code_email" "$old_code"
+refused_code "違うコード" "$code_email" "$(printf '%08d' $(((10#$new_code + 1) % 100000000)))"
+db -c "UPDATE auth.users SET recovery_sent_at = recovery_sent_at - interval '10 minutes' WHERE email = '$code_email'"
+refused_code "10 分を過ぎたコード" "$code_email" "$new_code"
+db -c "UPDATE auth.users SET recovery_sent_at = recovery_sent_at + interval '9 minutes' WHERE email = '$code_email'"
+code_token="$(verify_code 200 "$code_email" "$new_code" | field access_token)"
+accepted "P-38 ログイン" "$code_token"
+
+sleep 1.1
+auth 200 /recover "$ANON_KEY" "{\"email\":\"$code_email\"}" >/dev/null
+not_used_mail "$code_email"
+auth 200 /reauthenticate "$code_token" "" GET >/dev/null
+not_used_mail "$code_email"
+auth 200 /user "$code_token" '{"email":"smoke-code-new@example.com"}' PUT >/dev/null
+not_used_mail "$code_email"
+not_used_mail "smoke-code-new@example.com"
+auth 200 /invite "$SERVICE_ROLE_KEY" '{"email":"smoke-invite@example.com"}' >/dev/null
+not_used_mail "smoke-invite@example.com"
+
+echo "postgrest-smoke: P-01..P-35 / P-37..P-39 / F-helper-04 OK"
 
 db >/dev/null <<'SQL'
 DELETE FROM public.profiles p USING auth.users u WHERE u.id = p.auth_user_id AND u.email LIKE 'smoke-%@example.com';

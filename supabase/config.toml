@@ -229,15 +229,15 @@ enabled = true
 # addresses. If disabled, only the new email is required to confirm.
 double_confirm_changes = true
 # If enabled, users need to confirm their email address before signing in.
-enable_confirmations = false
+enable_confirmations = true
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
 secure_password_change = false
 # Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
 max_frequency = "1s"
 # Number of characters used in the email OTP.
-otp_length = 6
+otp_length = 8
 # Number of seconds before the email OTP expires (defaults to 1 hour).
-otp_expiry = 3600
+otp_expiry = 600
 
 # Use a production-ready SMTP server
 # [auth.email.smtp]
@@ -249,10 +249,32 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
-# Uncomment to customize email template
-# [auth.email.template.invite]
-# subject = "You have been invited"
-# content_path = "./supabase/templates/invite.html"
+# メールの文面。正は docs/auth.md の「メールの文面」。Cloud の Dashboard には、手で写す。
+# Auth が送るメールは 6 種類。ログイン用のコードを載せるのは、次の 2 つだけ（確認の済んでいない人と、済んだ人）
+[auth.email.template.confirmation]
+subject = "俺たちの雀歴 ログイン用のコード"
+content_path = "./supabase/templates/login-code.html"
+
+[auth.email.template.magic_link]
+subject = "俺たちの雀歴 ログイン用のコード"
+content_path = "./supabase/templates/login-code.html"
+
+# 使わない手続きのメール
+[auth.email.template.invite]
+subject = "俺たちの雀歴からのお知らせ"
+content_path = "./supabase/templates/not-used.html"
+
+[auth.email.template.recovery]
+subject = "俺たちの雀歴からのお知らせ"
+content_path = "./supabase/templates/not-used.html"
+
+[auth.email.template.email_change]
+subject = "俺たちの雀歴からのお知らせ"
+content_path = "./supabase/templates/not-used.html"
+
+[auth.email.template.reauthentication]
+subject = "俺たちの雀歴からのお知らせ"
+content_path = "./supabase/templates/not-used.html"
 
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]
