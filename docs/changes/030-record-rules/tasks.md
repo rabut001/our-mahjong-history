@@ -33,12 +33,94 @@
 - [x] `bash scripts/check.sh` の `web`、`db`、`e2e`
 - [x] 足す migration までの DB で、前のアプリと新しいアプリの両方の `e2e`
 
+## 3 試合とルールの値の検査
+
+アプリ（前の DB でも動く）:
+
+- [x] 使わない枠を計算に入れない
+- [x] 試合と補正の入力の検査、ルールと開催日の範囲
+
+migration（上のアプリが出た後）:
+
+- [x] 値の範囲（`20270102090000_value_ranges.sql`）
+- [x] 試合がそろっていること（`20270102100000_match_commit_check.sql`）
+
+確かめること:
+
+- [x] `bash scripts/check.sh` の `web`、`db`、`e2e`
+- [x] 新しいアプリと作業 3 の前の DB、前のアプリと新しい DB の `e2e`
+
 ## 反映の前に本番で数える
+
+### 1 回目: アイコンの URL
 
 `20270102050000` は、`https://` で始まらないアイコンの URL が 1 行でもあると反映に失敗する（何も変わらない）。先に SQL Editor で数え、0 であることを見る。0 でなければ、反映せずに行を確かめる。
 
 ```sql
 select count(*) from public.profiles where avatar_url !~* '^https://';
+```
+
+### 3 回目: 値の範囲
+
+`20270102090000` は、範囲の外の行が 1 つでもあると反映に失敗する（何も変わらない）。先に SQL Editor で数え、`out_of_range` が 0 であることを見る。`incomplete_matches`（[そろっていない](../../er.md#試合がそろっていることの決まり)試合）は 0 でなくても反映できる。その試合は、次に編集して保存するときに計算し直される。
+
+```sql
+SELECT
+  (SELECT count(*) FROM public.match_results r
+   WHERE r.score NOT BETWEEN -1000000 AND 1000000
+      OR r.points NOT BETWEEN -1200000000 AND 1200000000
+      OR EXISTS (
+        SELECT 1 FROM unnest(ARRAY[
+          r.base_points, r.uma_points, r.tobi_points, r.yakitori_points,
+          r.other_points_1, r.other_points_2, r.other_points_3, r.other_points_4, r.other_points_5,
+          r.manual_points_1, r.manual_points_2, r.manual_points_3
+        ]) AS v WHERE v NOT BETWEEN -100000 AND 100000
+      ))
+  + (SELECT count(*) FROM public.tournament_point_adjustments a
+     WHERE EXISTS (
+       SELECT 1 FROM unnest(ARRAY[
+         a.adjustment_points_1, a.adjustment_points_2, a.adjustment_points_3, a.adjustment_points_4, a.adjustment_points_5
+       ]) AS v WHERE v NOT BETWEEN -100000 AND 100000
+     ))
+  + (SELECT count(*) FROM (
+       SELECT starting_score, return_score, uma_points_1, uma_points_2, rate FROM public.community_rules
+       UNION ALL
+       SELECT starting_score, return_score, uma_points_1, uma_points_2, rate FROM public.tournament_rules
+     ) AS r
+     WHERE r.starting_score NOT BETWEEN 0 AND 1000000
+        OR r.return_score NOT BETWEEN 0 AND 1000000
+        OR r.uma_points_1 NOT BETWEEN -100000 AND 100000
+        OR r.uma_points_2 NOT BETWEEN -100000 AND 100000
+        OR r.rate NOT BETWEEN 0 AND 1000)
+  + (SELECT count(*) FROM public.tournaments t
+     WHERE t.held_on NOT BETWEEN DATE '1900-01-01' AND DATE '2100-12-31')
+    AS out_of_range,
+  (SELECT count(*) FROM public.matches m
+   JOIN public.tournament_rules rule ON rule.id = m.tournament_rule_id
+   WHERE (SELECT count(*) FROM public.match_results r WHERE r.match_id = m.id) <> rule.player_count
+      OR EXISTS (
+        SELECT 1 FROM public.match_results r
+        WHERE r.match_id = m.id
+          AND (
+            (rule.player_count = 3 AND r.seat = 'north')
+            OR r.rank <> 1 + (
+              SELECT count(*) FROM public.match_results o WHERE o.match_id = m.id AND o.score > r.score
+            )
+            OR (NOT rule.uma_enabled AND r.uma_points <> 0)
+            OR (NOT rule.tobi_enabled AND r.tobi_points <> 0)
+            OR (NOT rule.yakitori_enabled AND r.yakitori_points <> 0)
+            OR (private.nullify_if_blank(rule.other_points_1_name) IS NULL AND r.other_points_1 <> 0)
+            OR (private.nullify_if_blank(rule.other_points_2_name) IS NULL AND r.other_points_2 <> 0)
+            OR (private.nullify_if_blank(rule.other_points_3_name) IS NULL AND r.other_points_3 <> 0)
+            OR (private.nullify_if_blank(rule.other_points_4_name) IS NULL AND r.other_points_4 <> 0)
+            OR (private.nullify_if_blank(rule.other_points_5_name) IS NULL AND r.other_points_5 <> 0)
+            OR abs(r.points - rule.rate * (
+              r.base_points + r.uma_points + r.tobi_points + r.yakitori_points
+              + r.other_points_1 + r.other_points_2 + r.other_points_3 + r.other_points_4 + r.other_points_5
+              + r.manual_points_1 + r.manual_points_2 + r.manual_points_3
+            )) > 0.01
+          )
+      )) AS incomplete_matches;
 ```
 
 ## 検証用の環境での確認
@@ -51,6 +133,7 @@ select count(*) from public.profiles where avatar_url !~* '^https://';
 - [ ] 足す migration を反映した後、前のアプリのままで、主な画面が開き、招待コードを発行できる
 - [ ] 2 回目のアプリに替えた後、ログイン、招待コードの発行と再発行ができる
 - [ ] 外す migration を反映した後、主な画面が開き、招待コードの再発行と、試合の追加・編集、ルールと大会の編集ができる
+- [ ] 作業 3 の migration を反映した後、四麻と三麻の試合の追加・編集（ルールの選び直し、同点、マイナスの素点、レート 1 以外を含む）、ポイントの補正、大会の削除ができる
 - [ ] テスト用のアカウントで退会でき、`auth.users` が消える
 
 ## 完了

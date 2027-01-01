@@ -118,7 +118,7 @@ erDiagram
 | トビの有無 | `tobi_enabled` | 真偽 | ✓ | |
 | 焼き鳥の有無 | `yakitori_enabled` | 真偽 | ✓ | ありのとき、実際のポイントは試合で手入力 |
 | その他ポイント1〜5の名称 | `other_points_1_name` … `other_points_5_name` | 文字列 | — | 例: 役満ご祝儀。空ならその枠は未使用 |
-| レート | `rate` | 小数 | ✓ | 0 以上。ポイント計算の係数 |
+| レート | `rate` | 小数 | ✓ | 0 以上（[範囲](#値の範囲)）。ポイント計算の係数 |
 | メモ | `notes` | 文字列 | — | ハウスルール等。計算には使わない |
 | 作成日時 | `created_at` | timestamptz | ✓ | |
 | 更新日時 | `updated_at` | timestamptz | ✓ | |
@@ -136,7 +136,7 @@ erDiagram
 |------|--------|----|------|------------|
 | ID | `id` | UUID | ✓ | |
 | 麻雀グループ | `community_id` | UUID | ✓ | FK → `communities` |
-| 日付 | `held_on` | date | ✓ | 開催日。時刻は持たない |
+| 日付 | `held_on` | date | ✓ | 開催日。時刻は持たない。[範囲](#値の範囲)あり |
 | 大会名 | `name` | 文字列 | ✓ | 同一麻雀グループ内の重複は許す |
 | 大会修正ポイント1〜5のタイトル | `adjustment_points_1_title` … `adjustment_points_5_title` | 文字列 | — | 例: チップ、会場優遇。空ならその枠は未使用 |
 | メモ | `memo` | 文字列 | — | |
@@ -213,10 +213,45 @@ erDiagram
 
 - UNIQUE (`match_id`, `tournament_participant_id`)
 - UNIQUE (`match_id`, `seat`)
-- 1 試合の結果件数は、使用ルールの `player_count`（3 または 4）と一致（アプリ制約）
-- 三麻で `north` を使うことは不可（アプリ制約）
+- [そろっていることの決まり](#試合がそろっていることの決まり)を、確定のときに DB が確かめる
 - 点数合計が「持ち点 × 人数」と一致する **DB 制約は持たない**（変則や入力中を許容。[画面で警告する](ui/match.md#点数合計のずれ)）
 - 内訳（基本ポイント + ウマ + トビ + 焼き鳥 + その他 + 試合個別）と `points` の関係（レートの掛け方を含む）は [calc-cases.md](calc-cases.md)。ポイント合計のゼロサム制約は持たない
+
+### 試合がそろっていることの決まり
+
+試合と試合結果を変えたトランザクションの確定のときに、trigger（`private.trg_check_match_on_commit`）が試合ごとに確かめる。1 つでも外れていれば、全体を取り消す。確定まで待つのは、`save_match` が試合と結果を順に書くため。
+
+| 決まり | 内容 |
+|--------|------|
+| 件数 | 結果の件数は、使用ルールの `player_count` と同じ。結果の無い試合も作れない |
+| 家 | 三麻では `north` を使わない |
+| 順位 | 点数の高い順。同点は同位で次を飛ばす |
+| 使わない枠 | 使用ルールで使わない枠の値は 0。対象は、ウマ・トビ・焼き鳥がなしのときのその値と、名称が空のその他ポイント |
+| 合計 | `points` = 内訳の合計 × レート。小数の誤差を考えて、0.01 までの差は許す |
+| 使用ルールの変更 | 使用ルールを変えるときは、同じトランザクションで結果を全件入れ替える（ポイントを計算し直す） |
+
+同じ試合を同時に変えたときは、試合の行をロックして順番に確かめる。使用ルールの行もロックするので、試合の保存とルールの変更が重なったときは、後から確定する方を断る。前からある試合は、次に変えるときに確かめる。
+
+DB で確かめないもの:
+
+- 基本ポイントとウマが、点数から計算した値と同じか。式の正は [calc-cases.md](calc-cases.md) と `web/src/lib/domain/` の 1 か所にする。同着のときは手入力にもなる
+- タイトルが空の試合個別ポイントと、大会修正ポイントの値が 0 か。画面では、タイトルを入れずに値だけを保存できる
+- 点数の合計（上のとおり、画面で警告だけする）
+
+---
+
+## 値の範囲
+
+数と開催日は、CHECK で範囲を決める。`NaN` と無限大もここで断る。ふつうの対局では届かない値で、計算と表示が壊れないことが目的。画面の入力の検査も同じ範囲を使う（`web/src/lib/domain/limits.ts`）。
+
+| 値 | 範囲 |
+|----|------|
+| 点数（`score`） | −1,000,000〜1,000,000 |
+| 持ち点・返し点 | 0〜1,000,000 |
+| 手入力のポイント（トビ、焼き鳥、その他、試合個別、大会修正）と、基本ポイント、ウマ（ルールの値と試合結果の値） | −100,000〜100,000 |
+| レート | 0〜1,000 |
+| 試合のポイント（`points`） | −1,200,000,000〜1,200,000,000。内訳 12 列の上限 × レートの上限 |
+| 開催日 | 1900-01-01〜2100-12-31 |
 
 ---
 
@@ -316,8 +351,8 @@ erDiagram
 | `tournament_rules` | `tournaments`（`tournament_id`）→ `community_memberships`（大会の `community_id`） | 可 | 可 | 可。**試合が 1 件でも紐づいていれば不可**（trigger 等） | 可。試合が紐づいている間は RESTRICT |
 | `tournament_participants` | `tournaments`（`tournament_id`）→ `community_memberships`（大会の `community_id`） | 可 | 可。`user_id` を付けるならその人は当該麻雀グループの **現メンバー**（墓石不可）。ゲストは表示名 | 可（ゲスト表示名だけ） | 可。試合結果がある間は RESTRICT。修正ポイントは CASCADE |
 | `tournament_point_adjustments` | `tournament_participants` → `tournaments` → `community_memberships`（大会の `community_id`） | 可 | 可 | 可 | 可 |
-| `matches` | `tournaments`（`tournament_id`）→ `community_memberships`（大会の `community_id`） | 可 | 可 | 可 | 可（試合結果は CASCADE） |
-| `match_results` | `matches` → `tournaments` → `community_memberships`（大会の `community_id`） | 可 | 可 | 可 | 可 |
+| `matches` | `tournaments`（`tournament_id`）→ `community_memberships`（大会の `community_id`） | 可 | 可（結果も[そろえる](#試合がそろっていることの決まり)ので、`save_match` を使う） | 可 | 可（試合結果は CASCADE） |
+| `match_results` | `matches` → `tournaments` → `community_memberships`（大会の `community_id`） | 可 | 可（[そろっている](#試合がそろっていることの決まり)とき。UPDATE・DELETE も同じ） | 可 | 可 |
 | `activity_logs` | 麻雀グループは見ない。アプリロールはすべて不可 | **不可**。開発者は service role 等（RLS 外） | **不可**（trigger のみ） | 不可 | 不可 |
 
 `profiles` の SELECT (3) は、所属が切れたあとも対局の名前を出すため。
@@ -334,7 +369,7 @@ erDiagram
 |----|--------|--------|------|
 | 値（名前、点数、ポイント、コメントなど） | 可 | 可 | 業務操作 |
 | 親（行が指す先。`community_id`、`tournament_id`、`match_id`、`tournament_participant_id`、参加者の `user_id`） | 可 | **不可** | 記録は、作った場所から動かさない。親と子の大会と麻雀グループが、いつもそろう |
-| 試合の `tournament_rule_id` | 可 | 可 | 試合の編集でルールを選び直せる。複合 FK で、同じ大会のものに限る |
+| 試合の `tournament_rule_id` | 可 | 可 | 試合の編集でルールを選び直せる。複合 FK で、同じ大会のものに限る。[結果も入れ替える](#試合がそろっていることの決まり) |
 | `id` | 可 | 不可 | 省けば DB が決める |
 | `created_at` / `updated_at` | **不可** | **不可** | DB が入れる（既定値と trigger）。試合の並びは `created_at` で決まる |
 | `profiles` の `avatar_url` | — | **不可** | 登録のときに Google / LINE から入る。変える機能は無い |
@@ -398,7 +433,7 @@ Server Action から `supabase.rpc` で呼ぶ。`authenticated` だけが実行�
 - `results` は、`match_results` の列名（`id`、`match_id`、日時を除く）をキーにしたオブジェクトの配列。ポイントと順位はアプリが計算して渡す。関数では計算しない
 - `match_id` の試合が、`tournament_id` の大会に無い（消えた、見えない場合も含む）ときは失敗する
 - 省略した文字列は NULL で保存する。編集でも元の値は残さない
-- 結果の件数と家の種類は、関数でも確かめない（[アプリ制約](#試合結果-match_results)）
+- 結果が[そろっていること](#試合がそろっていることの決まり)は、関数ではなく、確定のときの trigger が確かめる。外れていれば失敗し、呼ぶ前の状態が残る
 
 `save_point_adjustments`:
 
@@ -419,6 +454,7 @@ Server Action から `supabase.rpc` で呼ぶ。`authenticated` だけが実行�
 |------|----------|------|
 | `private.is_community_member(community_id uuid)` | RLS の policy | 呼び出し人の利用中プロフィールが、その麻雀グループに所属しているか。各表の policy はこれに寄せる。policy の式は呼び出し人の権限で評価されるため、`authenticated` には `EXECUTE` を出す。`anon` には出さない |
 | `private.handle_new_user` | `auth.users` の INSERT の trigger | 利用中の `profiles` を 1 行作る |
+| `private.trg_check_match_on_commit` | `matches` の INSERT と使用ルールの UPDATE、`match_results` の INSERT / UPDATE / DELETE の、確定のときの trigger | [試合がそろっていること](#試合がそろっていることの決まり)を確かめる。`anon` / `authenticated` に `EXECUTE` を出さない |
 | `private.trg_append_activity_log` | 業務表の AFTER INSERT / UPDATE / DELETE の trigger | [操作ログ](#操作ログ-activity_logs)を 1 行足す。`anon` / `authenticated` に `EXECUTE` を出さない |
 | `private.delete_withdrawn_auth_users` | `pg_cron` のジョブ `delete-withdrawn-auth-users`。1 時間ごとに `postgres` として | `profiles.auth_user_id` から指されていない `auth.users` を消す。`anon` / `authenticated` に `EXECUTE` を出さない |
 

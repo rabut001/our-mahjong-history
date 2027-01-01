@@ -48,7 +48,7 @@ SQL・policy・関数本体は書かない。属性・FK・判定経路・関数
 | M-11 | 業務テーブル | 定義 | — | `community_id` を持たないのは `profiles` / `activity_logs` / `match_results` 等、er.md のとおり。`activity_logs` に `community_id` が無い | [操作ログ](er.md#操作ログ-activity_logs) |
 | M-12 | `save_match`、`save_point_adjustments`、`delete_tournament` | 定義 | — | SECURITY INVOKER。`search_path` が固定 | RLS をそのまま効かせる（[RPC](er.md#rpc)） |
 | M-13 | スキーマ `public` / `private` と、その中のすべての表・列・シーケンス・関数。これから作るものの既定の権限 | 権限 | PUBLIC / `anon` / `authenticated` / `service_role` | 許可の一覧と完全に一致する。一覧に無い権限があっても、一覧にある権限が無くても失敗 | 一覧の正は [`check-grants.sql`](../supabase/ci/check-grants.sql)。[DB の静的検査](tech-stack.md#db-の静的検査) |
-| M-14 | [検証用のテストデータ](../supabase/tests/staging-seed.inc) | 投入 | — | 今の表にエラーなく入り、`public` のすべての表に 1 行以上増える | 行の無い表では、migration を[検証用の DB](development.md#db-の変更を確かめる流れ) で試しても意味が無い。表を足したら、データも足す |
+| M-14 | [検証用のテストデータ](../supabase/tests/staging-seed.inc) | 投入 | — | 今の表にエラーなく入り、`public` のすべての表に 1 行以上増える。試合は[そろっている](#試合がそろっていること) | 行の無い表では、migration を[検証用の DB](development.md#db-の変更を確かめる流れ) で試しても意味が無い。表を足したら、データも足す |
 
 M-03、M-04、M-05、M-07、M-08、M-09、M-09b は [027](changes/027-same-db-privileges/) で M-13 にまとめた。番号は使い回さない。
 
@@ -58,7 +58,7 @@ M-03、M-04、M-05、M-07、M-08、M-09、M-09b は [027](changes/027-same-db-pr
 
 ## 制約
 
-DB（CHECK / UNIQUE / FK / trigger）で落とすもの。アプリ制約のうち **結果件数 = `player_count`、三麻で `north`、メンバーのゲスト二重登録** は[本ファイルで扱わない](#本ファイルで扱わないもの)。点数合計 = 持ち点 × 人数は DB 制約にしない（C-match_results-06）。
+DB（CHECK / UNIQUE / FK / trigger）で落とすもの。アプリ制約のうち **メンバーのゲスト二重登録** は[本ファイルで扱わない](#本ファイルで扱わないもの)。範囲の値は [er.md の値の範囲](er.md#値の範囲)。点数合計 = 持ち点 × 人数は DB 制約にしない（C-match_results-06）。
 
 ### プロフィール `profiles`
 
@@ -108,6 +108,8 @@ DB（CHECK / UNIQUE / FK / trigger）で落とすもの。アプリ制約のう�
 | C-community_rules-07 / C-tournament_rules-07 | `rate < 0` | CHECK 違反 | レートは 0 以上 |
 | C-community_rules-08 / C-tournament_rules-08 | `oka_tie_handling` が `kamicha` / `split` / `manual` 以外 | CHECK 違反 | 列挙 |
 | C-community_rules-09 / C-tournament_rules-09 | ウマありで `uma_tie_handling` が列挙外 | CHECK 違反 | 列挙 |
+| C-community_rules-13 / C-tournament_rules-13 | 持ち点・返し点・ウマ 1・ウマ 2 が範囲の上と下の外。レートが範囲の上の外、`NaN`、`Infinity` | CHECK 違反 | 値の範囲 |
+| C-community_rules-14 / C-tournament_rules-14 | 持ち点・返し点・ウマ・レートが範囲の両端。レートが小数（0.5） | 成功 | 同上 |
 
 `tournament_rules` のみ:
 
@@ -126,6 +128,8 @@ DB（CHECK / UNIQUE / FK / trigger）で落とすもの。アプリ制約のう�
 | C-tournaments-01 | 同一 `community_id` で同じ `name` を 2 行 | 成功 | 大会名の重複は許す |
 | C-tournaments-02 | 試合または参加者が残っている大会を DELETE | FK RESTRICT | 試合・参加者が残っている間は削除不可。まとめて消すのは [`delete_tournament`](#delete_tournament) |
 | C-tournaments-03 | 子を消したあと大会を DELETE | 成功 | 空なら消せる |
+| C-tournaments-04 | `held_on` が範囲の前と後、`infinity`、`-infinity` | CHECK 違反 | 値の範囲 |
+| C-tournaments-05 | `held_on` が範囲の両端 | 成功 | 同上 |
 
 ### 大会参加者 `tournament_participants`
 
@@ -147,6 +151,8 @@ DB（CHECK / UNIQUE / FK / trigger）で落とすもの。アプリ制約のう�
 |----|------|------|------|
 | C-adjustments-01 | 同一 `tournament_participant_id` を 2 行 | UNIQUE 違反 | 参加者あたり最大 1 行 |
 | C-adjustments-02 | `adjustment_points_1`〜`5` のどれかが NULL | 失敗（NOT NULL） | 未使用タイトルも値は 0 |
+| C-adjustments-03 | `adjustment_points_1`〜`5` のそれぞれが範囲の上と下の外、`NaN`、`Infinity` | CHECK 違反 | 値の範囲 |
+| C-adjustments-04 | 範囲の両端と、マイナスの小数。タイトルが空の枠の値 | 成功 | 同上。タイトルは DB で見ない |
 
 ### 試合 `matches`
 
@@ -166,6 +172,27 @@ DB（CHECK / UNIQUE / FK / trigger）で落とすもの。アプリ制約のう�
 | C-match_results-04 | `seat` が `east` / `south` / `west` / `north` 以外 | 失敗 | 列挙 |
 | C-match_results-05 | `rank < 1` | CHECK 違反 | 1 以上 |
 | C-match_results-06 | 点数合計が持ち点 × 人数と一致しない | **成功** | DB 制約は持たない |
+| C-match_results-07 | 点数が範囲の上と下の外。ポイントの各列が範囲の上と下の外、`NaN`、`Infinity` | CHECK 違反 | 値の範囲 |
+
+### 試合がそろっていること
+
+[er.md の決まり](er.md#試合がそろっていることの決まり)。確定のときの検査なので、`SET CONSTRAINTS ALL IMMEDIATE` で、その時点の状態を確かめる。
+
+| ID | 操作 | 期待 | 根拠 |
+|----|------|------|------|
+| C-match_commit-01 | 四麻の試合を、結果なし・3 件で INSERT。三麻の試合を 4 件で INSERT | 失敗 | 件数 |
+| C-match_commit-02 | そろった試合に、結果を 1 件 DELETE。全件 DELETE | 失敗 | 同上 |
+| C-match_commit-03 | 三麻の試合を、東・南・北の 3 件で INSERT | 失敗 | 家 |
+| C-match_commit-04 | 順位が点数と合わない（入れ替わり、同点で別の順位、同点の次を飛ばさない） | 失敗 | 順位 |
+| C-match_commit-05 | `points` が、内訳の合計 × レートと 0.02 違う | 失敗 | 合計 |
+| C-match_commit-06 | 使わない枠（ウマ、トビ、焼き鳥、その他 1〜5 のそれぞれ）に 0 以外。`points` は内訳の合計に合わせる | 失敗 | 使わない枠 |
+| C-match_commit-07 | 四麻で、マイナスの点数、同点、小数のレート、すべての枠にプラスとマイナスの小数。点数の合計は持ち点 × 人数と違う | 成功 | ふつうの試合 |
+| C-match_commit-08 | 三麻で、全員同点。レート 0 | 成功 | 同上 |
+| C-match_commit-09 | タイトルが空の試合個別ポイントに値 | 成功 | タイトルは DB で見ない |
+| C-match_commit-10 | `points` が小数の誤差だけ違う（0.1 + 0.2 の計算の結果） | 成功 | 0.01 までは許す |
+| C-match_commit-11 | 使用ルールだけを、同じ人数・同じレートの別のルールに UPDATE | 失敗 | 使用ルールの変更 |
+| C-match_commit-12 | 使用ルールを変え、結果も全件入れ替える。同じ使用ルールへの UPDATE、コメントだけの UPDATE | 成功 | 同上 |
+| C-match_commit-13 | 試合の DELETE、大会の削除（`delete_tournament`）、最後の 1 人の離脱 | 成功 | 試合ごと消えるときは見ない |
 
 ### 招待コード `community_invite_codes`
 
@@ -333,7 +360,7 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 | R-matches-05 | `matches` | SELECT / INSERT | L | 失敗 |
 | R-match_results-01 | `match_results` | SELECT | A | 読める |
 | R-match_results-02 | `match_results` | SELECT | B | 0 件 |
-| R-match_results-03 | `match_results` | INSERT / UPDATE / DELETE | A | 成功 |
+| R-match_results-03 | `match_results` | INSERT / UPDATE / DELETE | A | 成功（[そろっているか](#試合がそろっていること)は確定のときに見るので、ここでは見ない。`matches` も同じ） |
 | R-match_results-04 | `match_results` | UPDATE | B | 失敗 |
 | R-match_results-05 | `match_results` | SELECT / INSERT | L | 失敗 |
 
@@ -459,6 +486,8 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 | F-save_match-10 | グループ 1 の試合を編集 | B・L | 失敗。変わらない | 同上 |
 | F-save_match-11 | 新規作成・編集 | 未ログイン | 失敗。試合は増えず、変わらない | M-13 |
 
+結果がそろっていないときの失敗は、確定のときに起きるので、P-16 で見る。
+
 ### `save_point_adjustments`
 
 「変わらない」は、大会 1 の `tournaments` の行と、`tournament_rules`、`tournament_participants`、`tournament_point_adjustments`、`matches`、`match_results` の全行（ID と日時を含む）が、呼ぶ前と同じであること。`delete_tournament` も同じ。
@@ -534,6 +563,8 @@ JWT + anon キー。画面テストにはしない。GRANT と RPC 公開の通�
 | P-13 | `POST /rpc/delete_tournament` | A の JWT | 成功 |
 | P-14 | `POST /rpc/get_own_profile` | A の JWT | 成功。A の 1 行 |
 | P-15 | `POST /rpc/issue_invite_code` | A の JWT | 成功。`GET /community_invite_codes` で新しいコードが読める |
+| P-16 | `POST /rpc/save_match`。結果が 3 件の新規作成と、順位が点数と合わない編集 | A の JWT | 失敗。試合は増えず、編集の前の結果が残る |
+| P-17 | `POST /matches`（結果なし） | A の JWT | 失敗。試合は増えない |
 
 ---
 
@@ -548,11 +579,14 @@ JWT + anon キー。画面テストにはしない。GRANT と RPC 公開の通�
 | X-03 | A が C を除名 | C が `join_community` | 参加は「招待コードが無効です」で失敗し、C は所属していない | 除名で無効になる |
 | X-05 | A が C を除名 | C が `issue_invite_code` | 発行は失敗し、コードは残らない | 発行は所属メンバーだけ |
 | X-06 | A が `issue_invite_code` | C が `issue_invite_code` | 両方成功し、C が発行した 1 行だけが残る | 麻雀グループあたり最大 1 |
+| X-07 | A が、3 位の人の点数を、順位が変わらない範囲で下げる | C が、4 位の人の点数を、順位が変わらない範囲で上げる（合わせると順位が入れ替わる） | 後の操作は失敗し、先の操作の結果だけが残る | 同じ試合は順番に確かめる |
 | X-08 | A が C を除名 | C が A を除名 | 後の除名は失敗し、A の所属とグループ 1 の大会が残る | 除名できるのは所属メンバーだけ |
 | X-09 | C が `withdraw_account` | C が A を除名 | 除名は失敗し、A の所属が残る | 同上 |
 | X-10 | L が `withdraw_account` | L が `join_community` | 参加は失敗し、L の所属は残らない | 退会した人は所属しない |
 | X-11 | L が `withdraw_account` | L が `create_community` | 作成は失敗し、L の所属は残らない | 同上 |
 | X-12 | L が `join_community` | L が `withdraw_account` | 両方成功し、L の所属は残らない | 退会は、確定した参加も消す |
+| X-13 | A が、未使用の大会ルールのレートを変える | C が、そのルールの前のレートで計算した試合を `save_match` | 保存は失敗し、試合は残らない | 試合は、確定のときの使用ルールで確かめる |
+| X-14 | A が、未使用の大会ルールで試合を `save_match` | C が、そのルールのレートを変える | 変更は失敗する | 使用中のルールは修正できない |
 
 X-04 は X-05 に替えた。番号は使い回さない。
 
@@ -562,7 +596,7 @@ X-04 は X-05 に替えた。番号は使い回さない。
 
 ID は付けない。
 
-- アプリ側の制約: 1 試合の結果件数が `player_count` と一致する、三麻で `seat = north` を使わない、麻雀グループ所属者を同じ大会のゲストとして二重登録しない
+- アプリ側の制約: 麻雀グループ所属者を同じ大会のゲストとして二重登録しない
 - 点数合計が持ち点 × 人数と違うときの画面警告（[ui/match.md](ui/match.md#点数合計のずれ)）
 - `auth.users` の削除のうち、Server Action と Auth Admin の側
 - 画面 E2E（正は [e2e-cases.md](e2e-cases.md)。権限行列は再実装しない）
@@ -574,7 +608,9 @@ ID は付けない。
 
 | 本ファイル | 実装 |
 |------------|------|
-| 制約 `C-*`、`C-fk-*` | `supabase/tests/010_constraints_test.sql` |
+| 制約 `C-*`、`C-fk-*`（下の行を除く） | `supabase/tests/010_constraints_test.sql` |
+| [値の範囲](er.md#値の範囲)のケース | `supabase/tests/060_value_ranges_test.sql` |
+| `C-match_commit-*` | `supabase/tests/070_match_commit_test.sql` |
 | RLS `R-*`、メタ `M-01`、`M-02`、`M-02b`、`M-11` | `supabase/tests/020_rls_test.sql` |
 | 関数 `F-*`（下の 2 行を除く）、メタ `M-06`、`M-10`、`M-12` | `supabase/tests/030_functions_test.sql` |
 | `F-signup-*` | `supabase/tests/040_auth_test.sql` |
