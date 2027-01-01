@@ -16,8 +16,8 @@
 
 ワークフローは `main` に入るまで動かせない。`main` に入れたら、Actions の画面か `gh workflow run held-updates.yml` で動かす。
 
-- [ ] 1 回目: `check` と `report` が合格し、ラベルと Issue が 1 つできる。Node.js 26 に上げられることが載り、ユーザーに通知が届く
-- [ ] 2 回目: 同じ Issue が書き直され、コメントは増えない
-- [ ] status.md と development.md のリンクから Issue が開き、Issue のリンクから development.md の見出しへ飛べる
-- [ ] 決めた曜日に、自動で動く
-- [ ] この変更の状態を「完了」にする
+- [x] 1 回目: `check` と `report` が合格し、ラベルと Issue が 1 つできる。Node.js 26 に上げられることが載り、ユーザーに通知が届く
+- [x] 2 回目: 同じ Issue が書き直され、コメントは増えない
+- [x] status.md と development.md のリンクから Issue が開き、Issue のリンクから development.md の見出しへ飛べる
+- [x] 決めた曜日に、自動で動く
+- [x] この変更の状態を「完了」にする

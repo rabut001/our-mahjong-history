@@ -1,6 +1,6 @@
 # 022 据え置き中の版を点検する
 
-状態: **作業中**（残りは[マージ後の確認](tasks.md#マージ後の確認)）
+状態: **完了**
 
 ## 目的
 
@@ -45,13 +45,14 @@
 
 ## 分かっていること
 
-2026-12-31 に確かめた。
+2026-12-31 に確かめた。定期実行の時刻は 2027-01-01。
 
 - 終了コードでは判定できない。`typescript@latest`（7.1.2）は、今の lockfile があると `npm install` が警告だけで成功し、無いと `ERESOLVE` で失敗する。`--force` を付ければどちらも成功し、不一致は `npm ls` に出る
 - `npm ls typescript` は、省略できる peer（`eslint-config-next`）も含めて不一致を見つけ、終了コードが 1 になる。TypeScript 6.0.3 と、対応している依存（Prettier）では 0。依存名で絞らないと、もとからある ESLint の不一致でいつも 1 になる
 - 対応範囲が合っても、lint や型検査が通るとは限らない。通知は「試す時期」の合図であり、確かめるのは更新 PR の CI
 - 見るのは最新版だけ。TypeScript 7.0 には対応し、最新の 7.1 には対応していない、という間は通知されない。求められている範囲は Issue に出る
 - 公開リポジトリでは、60 日間活動が無いと定期実行が[自動で止まる](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)。何が活動に当たるかと、止まったときに知らせが来るかは、文書に書かれていない。気づけるように、Issue に最終点検の日付を出す
+- 定期実行は、決めた時刻より遅れることがある。最初の回は、金曜 7:23（日本時間）の予定が 11:50 に始まった
 - 定期実行の失敗は、ワークフローを作った人（`cron` を書き換えたら、その人）に[通知される](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs)
 
 ## 作業文書
