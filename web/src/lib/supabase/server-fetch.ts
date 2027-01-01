@@ -52,14 +52,17 @@ async function errorCode(response: Response): Promise<unknown> {
   }
 }
 
-/** サーバーの Supabase クライアントに渡す fetch。失敗した要求を 1 行ずつログに残す */
+/**
+ * サーバーの Supabase クライアントに渡す fetch。失敗した要求を 1 行ずつログに残す。
+ * Supabase は別の場所へ移さないので、転送の返事は追わず、失敗にする
+ */
 export async function serverFetch(
   input: RequestInfo | URL,
   init?: RequestInit,
 ): Promise<Response> {
   let response: Response;
   try {
-    response = await fetch(input, init);
+    response = await fetch(input, { ...init, redirect: "error" });
   } catch (error) {
     const { name, cause } = error as Error & { cause?: { code?: unknown } };
     logFailure(operationName(input, init), 0, cause?.code ?? name, false);

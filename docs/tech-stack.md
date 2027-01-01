@@ -248,7 +248,7 @@ URL は Vercel のログに残るので、利用者が入力した内容を、�
 サーバーから Supabase への要求が失敗すると、Vercel のログに 1 行残る。例: `[failure] POST rest/rpc/join_community status=500 code=P0002`。
 
 - 書くのは `web/src/lib/supabase/server-fetch.ts` だけ。サーバーの Supabase クライアントに `fetch` として渡すので、呼ぶ側では書かない
-- 処理の名前は、メソッドと、表・関数・Auth の入口の名前。クエリは、値が入るので書かない。`code` は英数字と `_` `-` だけを通し、ほかと、無いときは `unknown`。`status=0` は、応答が無かったこと
+- 処理の名前は、メソッドと、表・関数・Auth の入口の名前。クエリは、値が入るので書かない。`code` は英数字と `_` `-` だけを通し、ほかと、無いときは `unknown`。`status=0` は、応答が無かったことか、別の場所への転送が返ってきたこと
 - 読み取りは Supabase のクライアントがやり直すので、1 回の失敗が何行かになることがある
 - `/auth/callback` が失敗したときも、同じ形で残す。クエリの `error` は誰でも好きな文字にできるので書かず、見分けた結果（`denied`、`expired`、`oauth`）、`code` が無いときの `no_code`、Supabase のエラーの `code` のどれかを書く
 
@@ -273,6 +273,6 @@ Google / LINE でのログインから戻るとき、`/auth/callback` のクエ�
 | ブラウザ | Supabase Auth | Google / LINE のログインの開始と、戻り |
 | ブラウザ | Google、LINE | ログインの画面。アイコンの画像（`avatar_url` の場所から、見る人のブラウザが直接読む。サーバーは読まない） |
 | ブラウザ | Cloudflare（`challenges.cloudflare.com`） | メールでのログインの画面（`/login/email`、`/signup/email`）だけ。[ロボット対策の確認](auth.md#ロボット対策の確認)のスクリプトと欄 |
-| Vercel のサーバー | Supabase | 認証とデータ API。ほかへは通信しない |
+| Vercel のサーバー | Supabase | 認証とデータ API。ほかへは通信しない。別の場所への転送が返ってきても、追わずに失敗として扱う（`web/src/lib/supabase/server-fetch.ts`） |
 | Supabase Auth | Google、LINE、SMTP のサーバー、Cloudflare | ログインの確認、メールの送信、ロボット対策の確認。Cloudflare に渡すのは、トークンと、呼び出し元の IP アドレス |
 | GitHub Actions、Vercel のビルド | npm などの配布元 | 依存の取得 |
