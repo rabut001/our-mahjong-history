@@ -43,6 +43,7 @@ Node.js のメジャーを上げるときは、`@types/node` も合わせる。N
 | Studio | http://127.0.0.1:25323 |
 | API | http://127.0.0.1:25321 |
 | DB | postgresql://postgres:postgres@127.0.0.1:25322/postgres |
+| Mailpit（ログインのコードなど、手元のメールが届く） | http://127.0.0.1:25324 |
 | 未使用サービス | Storage / Realtime / Vector / Edge Runtime は切ってある |
 
 ポートは 32768 より小さい番号にする。それ以上は Linux が外向きの通信に自動で割り当てる範囲で、先に使われると `supabase start` が失敗する（[025](changes/025-supabase-ports/)）。
@@ -76,7 +77,7 @@ WSL2 は NAT のため、PC の `localhost:3000` だけでは同一 Wi-Fi のス
 powershell -ExecutionPolicy Bypass -File .devcontainer/expose-lan.ps1
 ```
 
-4. スクリプトが表示する `http://<PCのIPv4>:3000` をスマホで開く。PC の `localhost` はそのまま使える。メールのログイン／登録は Next.js 経由なので、この URL でも使える。コードのメールは、PC で Mailpit（`http://127.0.0.1:25324`）を開いて見る。Google / LINE は LAN IP では使わない。
+4. スクリプトが表示する `http://<PCのIPv4>:3000` をスマホで開く。PC の `localhost` はそのまま使える。メールのログイン／登録は Next.js 経由なので、この URL でも使える。コードのメールは、PC で [Mailpit](#ローカル-supabase) を開いて見る。Google / LINE は LAN IP では使わない。
 
 **元に戻す**
 

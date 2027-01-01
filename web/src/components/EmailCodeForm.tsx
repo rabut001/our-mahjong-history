@@ -44,8 +44,9 @@ type Captcha = {
   cancel(): void;
 };
 
+// 連打の制限（docs/auth.md）で止められたときも、ここに来る
 const CONNECTION_FAILED_MESSAGE =
-  "通信できませんでした。電波の状態を確かめて、もう一度試してください。";
+  "通信できませんでした。電波の状態を確かめて、もう一度試してください。何度も続くときは、10分ほど待ってからにしてください。";
 
 async function nextState(
   prev: State,

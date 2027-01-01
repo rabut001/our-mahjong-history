@@ -183,6 +183,17 @@ test.describe("メールのコードでのログイン", () => {
     await expect(codeField(page)).toHaveValue(second);
     await page.unrouteAll({ behavior: "wait" });
 
+    await page.route("**/login/email*", (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({ status: 429, body: "Too Many Requests" })
+        : route.continue(),
+    );
+    await verify(page, second);
+    await expect(
+      page.getByText("何度も続くときは、10分ほど待ってからにしてください。"),
+    ).toBeVisible();
+    await page.unrouteAll({ behavior: "wait" });
+
     await page.getByRole("button", { name: "ログインする" }).click();
     await expectHeading(page, "表示名の登録");
     expect(urls()).not.toContain("cloudflare");
