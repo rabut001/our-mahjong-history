@@ -23,18 +23,18 @@ export async function requireSession(): Promise<{
   return { supabase, user };
 }
 
+/** ログイン中の人の利用中プロフィール。退会していれば data は null */
+export function getOwnProfile(supabase: AppClient) {
+  return supabase.rpc("get_own_profile").maybeSingle();
+}
+
 export async function requireActiveProfile(): Promise<{
   supabase: AppClient;
   user: User;
   profile: HomeProfile;
 }> {
   const { supabase, user } = await requireSession();
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("id, display_name, comment, avatar_url")
-    .eq("auth_user_id", user.id)
-    .is("withdrawn_at", null)
-    .maybeSingle();
+  const { data, error } = await getOwnProfile(supabase);
 
   if (error) {
     throw new Error("プロフィールを取得できませんでした。");

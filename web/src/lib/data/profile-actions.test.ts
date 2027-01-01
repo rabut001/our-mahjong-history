@@ -20,15 +20,10 @@ vi.mock("@/lib/supabase/admin", () => ({
 vi.mock("@/lib/data/auth", () => {
   const session = {
     user: { id: "auth-id", email: "secret@example.test" },
-    supabase: {
-      rpc: mocks.rpc,
-      auth: { signOut: mocks.signOut },
-      from: () => ({
-        select: () => ({ eq: () => ({ maybeSingle: mocks.profile }) }),
-      }),
-    },
+    supabase: { rpc: mocks.rpc, auth: { signOut: mocks.signOut } },
   };
   return {
+    getOwnProfile: mocks.profile,
     requireSession: async () => session,
     requireActiveProfile: async () => session,
   };

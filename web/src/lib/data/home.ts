@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { getOwnProfile } from "@/lib/data/auth";
 import { toProfile } from "@/lib/data/mappers";
 import { countFromEmbed } from "@/lib/data/helpers";
 import type { HomeCommunity, HomePageData } from "@/lib/data/types";
@@ -12,12 +13,8 @@ export async function getHomePageData(): Promise<HomePageData | null> {
     return null;
   }
 
-  const { data: profileRow, error: profileError } = await supabase
-    .from("profiles")
-    .select("id, display_name, comment, avatar_url")
-    .eq("auth_user_id", user.id)
-    .is("withdrawn_at", null)
-    .maybeSingle();
+  const { data: profileRow, error: profileError } =
+    await getOwnProfile(supabase);
 
   if (profileError) {
     throw new Error("プロフィールを取得できませんでした。");
