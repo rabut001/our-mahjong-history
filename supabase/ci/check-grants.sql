@@ -72,6 +72,7 @@ with expected_list (kind, object, grantee, privileges) as (
     ('function', 'private.trg_match_result_same_tournament()', '全ロール', '権限なし'),
     ('function', 'private.trg_check_match_on_commit()', '全ロール', '権限なし (DEFINER)'),
     ('function', 'private.trg_limit_row_count()', '全ロール', '権限なし (DEFINER)'),
+    ('function', 'private.trg_limit_daily_writes()', '全ロール', '権限なし (DEFINER)'),
     ('function', 'private.normalize_invite_code(text)', '全ロール', '権限なし'),
     ('function', 'private.handle_new_user()', '全ロール', '権限なし (DEFINER)'),
     ('function', 'private.delete_withdrawn_auth_users()', '全ロール', '権限なし')

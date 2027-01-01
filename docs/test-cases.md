@@ -50,6 +50,7 @@ SQL・policy・関数本体は書かない。属性・FK・判定経路・関数
 | M-13 | スキーマ `public` / `private` と、その中のすべての表・列・シーケンス・関数。これから作るものの既定の権限 | 権限 | PUBLIC / `anon` / `authenticated` / `service_role` | 許可の一覧と完全に一致する。一覧に無い権限があっても、一覧にある権限が無くても失敗 | 一覧の正は [`check-grants.sql`](../supabase/ci/check-grants.sql)。[DB の静的検査](tech-stack.md#db-の静的検査) |
 | M-14 | [検証用のテストデータ](../supabase/tests/staging-seed.inc) | 投入 | — | 今の表にエラーなく入り、`public` のすべての表に 1 行以上増える。試合は[そろっている](#試合がそろっていること) | 行の無い表では、migration を[検証用の DB](development.md#db-の変更を確かめる流れ) で試しても意味が無い。表を足したら、データも足す |
 | M-15 | `public` の文字の列すべて | 定義 | — | `C-text-*` の一覧に、もれなく載っている | 列を足したら、[長さ](er.md#文字の長さ)も決める |
+| M-16 | 操作ログを残す表すべて | 定義 | — | [1 日に残せる記録の数](er.md#1-日に残せる記録の数)を数える trigger も、文の前と後の両方に付いている | 表を足したら、どちらも付ける |
 
 M-03、M-04、M-05、M-07、M-08、M-09、M-09b は [027](changes/027-same-db-privileges/) で M-13 にまとめた。番号は使い回さない。
 
@@ -222,6 +223,18 @@ DB（CHECK / UNIQUE / FK / trigger）で落とすもの。アプリ制約のう�
 | C-match_commit-11 | 使用ルールだけを、同じ人数・同じレートの別のルールに UPDATE | 失敗 | 使用ルールの変更 |
 | C-match_commit-12 | 使用ルールを変え、結果も全件入れ替える。同じ使用ルールへの UPDATE、コメントだけの UPDATE | 成功 | 同上 |
 | C-match_commit-13 | 試合の DELETE、大会の削除（`delete_tournament`）、最後の 1 人の離脱 | 成功 | 試合ごと消えるときは見ない |
+
+### 1 日に残せる記録の数
+
+[er.md](er.md#1-日に残せる記録の数)。A の操作ログを、24 時間より前に 20,000 行、24 時間以内に 9,999 行入れてから見る。
+
+| ID | 操作 | アクター | 期待 | 根拠 |
+|----|------|----------|------|------|
+| C-daily-01 | 1 つの文で 10,000 行を超える UPDATE。10,000 行になった後の、大会の UPDATE、ゲストの INSERT、招待コードの発行 | A | 失敗（`OM001`） | 10,000 行まで |
+| C-daily-02 | 10,000 行目になる UPDATE | A | 成功。24 時間より前の行は数えない | 同上 |
+| C-daily-03 | C-daily-01 の後の、プロフィールの編集、除名、離脱、試合の削除、大会の削除（`delete_tournament`）、退会 | A | 成功 | 消す操作と退会は止めない |
+| C-daily-04 | ほかの人の UPDATE。B が 10,000 行に達した後の、`auth.uid()` なしの UPDATE | B、super | 成功 | 人ごとに数える |
+| C-daily-05 | 10,000 行になった後の、大会の名前を空にする UPDATE と、名前が空の大会の INSERT | A | 失敗（`OM001`。CHECK 違反ではない） | 達した後は、行を書く前に断る |
 
 ### 招待コード `community_invite_codes`
 
@@ -676,6 +689,7 @@ ID は付けない。
 | `C-match_commit-*` | `supabase/tests/070_match_commit_test.sql` |
 | `C-text-*`、`C-scale-*`、メタ `M-15` | `supabase/tests/080_text_lengths_test.sql` |
 | `C-count-*` | `supabase/tests/090_row_counts_test.sql` |
+| `C-daily-*`、メタ `M-16` | `supabase/tests/100_daily_writes_test.sql` |
 | RLS `R-*`、メタ `M-01`、`M-02`、`M-02b`、`M-11` | `supabase/tests/020_rls_test.sql` |
 | 関数 `F-*`（下の 2 行を除く）、メタ `M-06`、`M-10`、`M-12` | `supabase/tests/030_functions_test.sql` |
 | `F-signup-*` | `supabase/tests/040_auth_test.sql` |

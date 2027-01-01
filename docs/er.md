@@ -301,6 +301,16 @@ Google / LINE から届く名前は、長さも中身も決められない。登
 - 足すときだけ見る。上限に達していても、編集、削除、離脱、退会はできる
 - 同時に足しても超えない。数える前に、親の行を `FOR NO KEY UPDATE` でロックする。外部キーの確認（`FOR KEY SHARE`）とは重なってよいロックなので、ほかの操作と互いを待ち合わない。所属は、プロフィール、麻雀グループの順
 
+### 1 日に残せる記録の数
+
+1 人が直近 24 時間に残せる[操作ログ](#操作ログ-activity_logs)は 10,000 行まで。件数の上限とは別に、足しては消す、同じ行を何度も変える、といった操作も数える。
+
+- 行を足す・変える文の前と後に、trigger（`private.trg_limit_daily_writes`）が数える。達していたら書く前に断り、その文で超えたら文ごと取り消す。どちらも `OM001`
+- 試合の新規の保存は 5 行、編集は 9 行なので、1 日に 1,000 回の編集でも届かない
+- 消す操作、退会、プロフィールの編集は止めない。ログインにも関わらない。消した行も数には入る
+- 操作した人が分からないとき（SQL Editor など）は数えない
+- 保存どうしを待たせないよう、数えるときにロックは取らない
+
 ---
 
 ## 招待コード `community_invite_codes`
@@ -520,6 +530,7 @@ Server Action が、ログイン中の本人として `withdraw_account` を呼�
 | `private.trg_check_match_on_commit` | `matches` の INSERT と使用ルールの UPDATE、`match_results` の INSERT / UPDATE / DELETE の、確定のときの trigger | [試合がそろっていること](#試合がそろっていることの決まり)を確かめる。`anon` / `authenticated` に `EXECUTE` を出さない |
 | `private.trg_append_activity_log` | 業務表の AFTER INSERT / UPDATE / DELETE の trigger | [操作ログ](#操作ログ-activity_logs)を 1 行足す。`anon` / `authenticated` に `EXECUTE` を出さない |
 | `private.trg_limit_row_count` | 親のある表の INSERT の trigger（文ごと） | [件数の上限](#件数の上限)を見る。`anon` / `authenticated` に `EXECUTE` を出さない |
+| `private.trg_limit_daily_writes` | 操作ログを残す表の INSERT / UPDATE の trigger（文ごと） | [1 日に残せる記録の数](#1-日に残せる記録の数)を見る。同上 |
 | `private.delete_withdrawn_auth_users` | `pg_cron` のジョブ `delete-withdrawn-auth-users`。1 時間ごとに `postgres` として | `profiles.auth_user_id` から指されていない `auth.users` を消す。`anon` / `authenticated` に `EXECUTE` を出さない |
 
 ---
