@@ -95,6 +95,26 @@ describe("parseRuleInput", () => {
     },
   );
 
+  it("長すぎる表示名・その他ポイント・メモは、それぞれの欄のエラー", () => {
+    const long = (length: number) =>
+      parseRuleInput({
+        ...base,
+        name: "あ".repeat(length),
+        otherNames: ["祝儀", "", "あ".repeat(length)],
+        notes: "あ".repeat(length * 20),
+      });
+    expect(long(50).ok).toBe(true);
+    expect(long(51)).toEqual({
+      ok: false,
+      fieldErrors: {
+        name: "表示名は50文字までで入力してください（今は51文字）。",
+        otherNames:
+          "その他ポイントは50文字までで入力してください（今は51文字）。",
+        notes: "メモは1,000文字までで入力してください（今は1,020文字）。",
+      },
+    });
+  });
+
   it("負のレートはエラー", () => {
     const parsed = parseRuleInput({ ...base, rate: "-1" });
     expect(parsed.ok).toBe(false);

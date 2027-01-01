@@ -5,7 +5,12 @@ import {
   RATE_RANGE,
   RULE_SCORE_RANGE,
 } from "@/lib/domain/limits";
-import { requiredTrimmed, trimToNull } from "@/lib/domain/text";
+import {
+  parseName,
+  parseOptionalName,
+  parseOptionalText,
+  type Parsed,
+} from "@/lib/domain/text";
 
 export type RuleFieldErrors = {
   name?: string;
@@ -13,7 +18,9 @@ export type RuleFieldErrors = {
   returnScore?: string;
   umaPoints1?: string;
   umaPoints2?: string;
+  otherNames?: string;
   rate?: string;
+  notes?: string;
 };
 
 export type ParsedRule = {
@@ -111,7 +118,7 @@ function parseInteger(
   emptyMessage: string,
   range: { min: number; max: number },
   rangeMessage: string,
-): { ok: true; value: number } | { ok: false; error: string } {
+): Parsed<number> {
   const trimmed = raw.trim();
   if (!trimmed) {
     return { ok: false, error: emptyMessage };
@@ -126,9 +133,7 @@ function parseInteger(
   return { ok: true, value };
 }
 
-function parseRate(
-  raw: string,
-): { ok: true; value: number } | { ok: false; error: string } {
+function parseRate(raw: string): Parsed<number> {
   const trimmed = raw.trim();
   if (!trimmed) {
     return { ok: false, error: "レートを入力してください。" };
@@ -157,7 +162,7 @@ export function parseRuleInput(
   | { ok: true; value: ParsedRule }
   | { ok: false; fieldErrors: RuleFieldErrors } {
   const fieldErrors: RuleFieldErrors = {};
-  const name = requiredTrimmed(input.name, MISSING_RULE_NAME_MESSAGE);
+  const name = parseName(input.name, "表示名", MISSING_RULE_NAME_MESSAGE);
   if (!name.ok) {
     fieldErrors.name = name.error;
   }
@@ -221,14 +226,23 @@ export function parseRuleInput(
     }
   }
 
+  const packed: string[] = [];
+  for (const item of input.otherNames.slice(0, 5)) {
+    const otherName = parseOptionalName(item, "その他ポイント");
+    if (!otherName.ok) {
+      fieldErrors.otherNames = otherName.error;
+    } else if (otherName.value !== null) {
+      packed.push(otherName.value);
+    }
+  }
+  const notes = parseOptionalText(input.notes, "メモ");
+  if (!notes.ok) {
+    fieldErrors.notes = notes.error;
+  }
+
   if (Object.keys(fieldErrors).length > 0 || !name.ok) {
     return { ok: false, fieldErrors };
   }
-
-  const packed = input.otherNames
-    .map((item) => item.trim())
-    .filter((item) => item.length > 0)
-    .slice(0, 5);
 
   return {
     ok: true,
@@ -250,7 +264,7 @@ export function parseRuleInput(
       otherPoints4Name: packed[3] ?? null,
       otherPoints5Name: packed[4] ?? null,
       rate: rate.ok ? rate.value : 0,
-      notes: trimToNull(input.notes),
+      notes: notes.ok ? notes.value : null,
     },
   };
 }

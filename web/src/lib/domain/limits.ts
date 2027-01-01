@@ -15,3 +15,7 @@ export const POINT_RANGE_MESSAGE =
 export function isInRange(value: number, range: Range): boolean {
   return value >= range.min && value <= range.max;
 }
+
+/** 文字の長さ。正は docs/er.md の「文字の長さ」で、DB の CHECK と同じ */
+export const NAME_MAX_LENGTH = 50;
+export const TEXT_MAX_LENGTH = 1_000;

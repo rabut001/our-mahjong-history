@@ -15,6 +15,7 @@ type ExtraRuleFieldsProps = {
   otherNames: string[];
   onOtherNameChange: (index: number, value: string) => void;
   onAddOtherName: () => void;
+  otherNamesError?: string;
 };
 
 export function ExtraRuleFields({
@@ -26,6 +27,7 @@ export function ExtraRuleFields({
   otherNames,
   onOtherNameChange,
   onAddOtherName,
+  otherNamesError,
 }: ExtraRuleFieldsProps) {
   return (
     <>
@@ -93,6 +95,9 @@ export function ExtraRuleFields({
             </li>
           ))}
         </ul>
+        {otherNamesError ? (
+          <p className="mt-1 text-sm text-muted">{otherNamesError}</p>
+        ) : null}
         <p className="mt-2 text-sm text-muted">
           試合で手入力する枠です。未使用なら空のままで大丈夫です。
         </p>

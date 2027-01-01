@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { parseDisplayName, trimToNull } from "@/lib/domain";
+import { parseProfileForm } from "@/lib/domain";
 import {
   getOwnProfile,
   requireActiveProfile,
@@ -16,16 +16,18 @@ export async function updateProfileAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const parsed = parseDisplayName(String(formData.get("displayName") ?? ""));
+  const parsed = parseProfileForm(formData);
   if (!parsed.ok) {
-    return { fieldErrors: { displayName: parsed.error } };
+    return { fieldErrors: parsed.fieldErrors };
   }
-  const comment = trimToNull(String(formData.get("comment") ?? ""));
 
   const { supabase, profile } = await requireActiveProfile();
   const { error } = await supabase
     .from("profiles")
-    .update({ display_name: parsed.value, comment })
+    .update({
+      display_name: parsed.value.displayName,
+      comment: parsed.value.comment,
+    })
     .eq("id", profile.id);
 
   if (error) {

@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { trimToNull } from "@/lib/domain";
 import { requireActiveProfile } from "@/lib/data/auth";
 import { isUuid, publicErrorMessage } from "@/lib/data/helpers";
 import {
@@ -34,11 +33,11 @@ export async function saveAdjustmentsAction(
   // 省略した引数は NULL で保存される
   const { error } = await supabase.rpc("save_point_adjustments", {
     tournament_id: tournamentId,
-    adjustment_points_1_title: trimToNull(titles.value[0] ?? "") ?? undefined,
-    adjustment_points_2_title: trimToNull(titles.value[1] ?? "") ?? undefined,
-    adjustment_points_3_title: trimToNull(titles.value[2] ?? "") ?? undefined,
-    adjustment_points_4_title: trimToNull(titles.value[3] ?? "") ?? undefined,
-    adjustment_points_5_title: trimToNull(titles.value[4] ?? "") ?? undefined,
+    adjustment_points_1_title: titles.value[0] ?? undefined,
+    adjustment_points_2_title: titles.value[1] ?? undefined,
+    adjustment_points_3_title: titles.value[2] ?? undefined,
+    adjustment_points_4_title: titles.value[3] ?? undefined,
+    adjustment_points_5_title: titles.value[4] ?? undefined,
     adjustments: rows.value.map(({ participantId, amounts }) => ({
       tournament_participant_id: participantId,
       adjustment_points_1: amounts[0],

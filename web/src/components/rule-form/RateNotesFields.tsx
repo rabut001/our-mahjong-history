@@ -13,6 +13,7 @@ type RateNotesFieldsProps = {
   notes: string;
   onNotesChange: (value: string) => void;
   rateError?: string;
+  notesError?: string;
 };
 
 export function RateNotesFields({
@@ -23,6 +24,7 @@ export function RateNotesFields({
   notes,
   onNotesChange,
   rateError,
+  notesError,
 }: RateNotesFieldsProps) {
   return (
     <>
@@ -38,7 +40,7 @@ export function RateNotesFields({
         />
       </Field>
 
-      <Field label="メモ">
+      <Field label="メモ" error={notesError}>
         <textarea
           value={notes}
           onChange={(event) => onNotesChange(event.target.value)}

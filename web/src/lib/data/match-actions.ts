@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { calculateMatchPoints, trimToNull } from "@/lib/domain";
+import { calculateMatchPoints, parseOptionalText } from "@/lib/domain";
 import { requireActiveProfile } from "@/lib/data/auth";
 import { isUuid, publicErrorMessage } from "@/lib/data/helpers";
 import { parseManualTitles, parseMatchPlayers } from "@/lib/data/match-input";
@@ -19,6 +19,13 @@ async function saveMatch(formData: FormData, matchId: string | null) {
   const titles = parseManualTitles(formData.get("manualTitles"));
   if (!titles.ok) {
     return { formError: titles.error };
+  }
+  const comment = parseOptionalText(
+    String(formData.get("comment") ?? ""),
+    "コメント",
+  );
+  if (!comment.ok) {
+    return { formError: comment.error };
   }
 
   const { supabase } = await requireActiveProfile();
@@ -42,7 +49,6 @@ async function saveMatch(formData: FormData, matchId: string | null) {
     return { formError: players.error };
   }
   const calculated = calculateMatchPoints(players.value, rule);
-  const comment = trimToNull(String(formData.get("comment") ?? ""));
 
   // 試合と結果は 1 つのトランザクションで保存する。途中で失敗したら元のまま残る。
   // 省略した引数は NULL で保存される
@@ -50,10 +56,10 @@ async function saveMatch(formData: FormData, matchId: string | null) {
     match_id: matchId ?? undefined,
     tournament_id: tournamentId,
     tournament_rule_id: ruleId,
-    comment: comment ?? undefined,
-    manual_points_1_title: trimToNull(titles.value[0] ?? "") ?? undefined,
-    manual_points_2_title: trimToNull(titles.value[1] ?? "") ?? undefined,
-    manual_points_3_title: trimToNull(titles.value[2] ?? "") ?? undefined,
+    comment: comment.value ?? undefined,
+    manual_points_1_title: titles.value[0] ?? undefined,
+    manual_points_2_title: titles.value[1] ?? undefined,
+    manual_points_3_title: titles.value[2] ?? undefined,
     results: calculated.map((row) => ({
       tournament_participant_id: row.participantId,
       seat: row.seat,

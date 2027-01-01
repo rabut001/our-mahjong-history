@@ -262,6 +262,7 @@ export function RuleForm({
         otherNames={otherNames}
         onOtherNameChange={updateOtherName}
         onAddOtherName={addOtherName}
+        otherNamesError={state.fieldErrors?.otherNames}
       />
       <RateNotesFields
         readOnly={readOnly}
@@ -271,6 +272,7 @@ export function RuleForm({
         notes={notes}
         onNotesChange={setNotes}
         rateError={state.fieldErrors?.rate}
+        notesError={state.fieldErrors?.notes}
       />
 
       {state.formError ? (

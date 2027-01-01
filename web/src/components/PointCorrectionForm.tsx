@@ -201,7 +201,9 @@ export function PointCorrectionForm({
               return (
                 <tr key={participant.id}>
                   <th className="sticky left-0 z-10 bg-surface px-2 py-1 text-left font-medium">
-                    {participant.name}
+                    <span className="line-clamp-2 max-w-28">
+                      {participant.name}
+                    </span>
                   </th>
                   <td className="px-1 py-2 text-center tabular-nums text-muted">
                     {formatPoints(participant.matchPoints)}

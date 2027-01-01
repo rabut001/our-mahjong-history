@@ -7,7 +7,7 @@ export const textareaClass =
 export const TEXTAREA_ROWS = 3;
 export const labelClass = "block text-sm";
 export const gridLabelClass =
-  "flex items-center text-xs leading-tight text-muted";
+  "flex items-center text-xs leading-tight text-muted wrap-anywhere";
 export const cellInputClass =
   "w-full min-w-0 rounded-ui border border-line bg-field px-0.5 py-1 text-center text-sm tabular-nums disabled:border-transparent disabled:bg-transparent disabled:text-muted";
 export const cellSelectClass =

@@ -2,11 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import {
-  isInviteCodeFormat,
-  parseCommunityName,
-  trimToNull,
-} from "@/lib/domain";
+import { isInviteCodeFormat, parseCommunityForm } from "@/lib/domain";
 import { requireActiveProfile } from "@/lib/data/auth";
 import { isUuid, publicErrorMessage } from "@/lib/data/helpers";
 import type { FormState } from "@/lib/data/types";
@@ -23,18 +19,16 @@ export async function createCommunityAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const parsed = parseCommunityName(String(formData.get("name") ?? ""));
+  const parsed = parseCommunityForm(formData);
   if (!parsed.ok) {
-    return { fieldErrors: { name: parsed.error } };
+    return { fieldErrors: parsed.fieldErrors };
   }
-  const comment = trimToNull(String(formData.get("comment") ?? ""));
 
   const { supabase } = await requireActiveProfile();
-  const payload: { name: string; comment?: string } = { name: parsed.value };
-  if (comment) {
-    payload.comment = comment;
-  }
-  const { data, error } = await supabase.rpc("create_community", payload);
+  const { data, error } = await supabase.rpc("create_community", {
+    name: parsed.value.name,
+    comment: parsed.value.comment ?? undefined,
+  });
 
   if (error || !data) {
     return {
@@ -58,16 +52,15 @@ export async function updateCommunityAction(
     return { formError: "麻雀グループが見つかりません。" };
   }
 
-  const parsed = parseCommunityName(String(formData.get("name") ?? ""));
+  const parsed = parseCommunityForm(formData);
   if (!parsed.ok) {
-    return { fieldErrors: { name: parsed.error } };
+    return { fieldErrors: parsed.fieldErrors };
   }
-  const comment = trimToNull(String(formData.get("comment") ?? ""));
 
   const { supabase } = await requireActiveProfile();
   const { error } = await supabase
     .from("communities")
-    .update({ name: parsed.value, comment })
+    .update(parsed.value)
     .eq("id", communityId);
 
   if (error) {
