@@ -233,7 +233,7 @@ erDiagram
 
 - 所有は麻雀グループ（`community_id`）のみ。`created_by` は属性であり、ER 図のリレーションにはしない
 - 再発行は旧行を消して新しい行を入れる（差し替え）。旧コードは無効。期限だけ延ばす操作は持たない（再発行する）
-- アプリの業務操作としては行の UPDATE は使わない（RLS 上 UPDATE を許可しても、再発行は差し替え）
+- 行の UPDATE はできない（再発行は差し替え）
 - 期限切れまで何度でも使える。使用回数の上限は持たない
 - 除名（操作した人と、外れる人が違う `community_memberships` の DELETE）で、その麻雀グループの行を trigger が消す。離脱と退会では消さない。操作した人が取れないとき（SQL Editor など）も消さない
 - 未所属者はこの表を SELECT できない
@@ -303,18 +303,18 @@ erDiagram
 
 **関数**: Server Action から `supabase.rpc`（[RPC](#rpc)）。
 
-「可」は、判定経路を満たせば直接操作してよい、の意味。追加条件があれば同じセルに書く。未ログインはすべて不可。墓石はログインできないので「呼び出し人のメンバーシップ」にはならない。
+「可」は、判定経路を満たせば直接操作してよい、の意味。書ける列は[列ごとの決まり](#列ごとの決まり)で限る。追加条件があれば同じセルに書く。未ログインはすべて不可。墓石はログインできないので「呼び出し人のメンバーシップ」にはならない。
 
 | テーブル | 判定経路 | SELECT | INSERT | UPDATE | DELETE |
 |----------|----------|--------|--------|--------|--------|
-| `profiles` | SELECT は次のいずれか。（1）この行の `auth_user_id` が呼び出し人。（2）`community_memberships` を共有する。（3）`tournament_participants.user_id` = この行の `id` かつ、その大会の `community_id` について呼び出し人のメンバーシップがある。UPDATE は (1) のみ | 可。所属メンバーは (2)。離脱・退会後の墓石は (3) のみ | 不可（Auth 登録時の trigger `private.handle_new_user`） | 可（表示名・コメント）。`withdrawn_at` / `auth_user_id` の変更と、表示名を「退会済みユーザ」にすることは **`withdraw_account` のみ**（直接 UPDATE は不可） | 不可（退会は墓石。行は残す） |
+| `profiles` | SELECT は次のいずれか。（1）この行の `auth_user_id` が呼び出し人。（2）`community_memberships` を共有する。（3）`tournament_participants.user_id` = この行の `id` かつ、その大会の `community_id` について呼び出し人のメンバーシップがある。UPDATE は (1) のみ | 可。所属メンバーは (2)。離脱・退会後の墓石は (3) のみ | 不可（Auth 登録時の trigger `private.handle_new_user`） | 可。表示名を「退会済みユーザ」にすることと、`withdrawn_at` / `auth_user_id` の変更は **`withdraw_account` のみ** | 不可（退会は墓石。行は残す） |
 | `communities` | `community_memberships`（`community_id` = この行の `id`） | 可（所属している麻雀グループだけ） | 不可（`create_community` が、麻雀グループと自分のメンバーシップをまとめて作る） | 可 | 可、かつ **空**（大会 0 かつ既定ルール 0） |
 | `community_memberships` | 同じ表（この行の `community_id` について、呼び出し人のメンバーシップがある） | 可（同じ麻雀グループのメンバー一覧。抜けた人の行は無い） | 不可（`join_community` または `create_community`） | 不可 | 可（**除名**は他人の行の直接 DELETE。**離脱**の正規経路は `leave_community`。自分の行の直接 DELETE も RLS 上は可）。**最後の 1 行**が消えたら麻雀グループごと消す（trigger。空でない麻雀グループの直接 DELETE は使わない） |
 | `community_rules` | `community_memberships`（この行の `community_id`） | 可 | 可 | 可 | 可 |
-| `community_invite_codes` | `community_memberships`（この行の `community_id`） | 可。**未所属者は不可**（参加はコードを渡す関数） | 可 | 可（実装都合。業務操作の再発行は差し替え） | 可 |
+| `community_invite_codes` | `community_memberships`（この行の `community_id`） | 可。**未所属者は不可**（参加はコードを渡す関数） | 可 | 不可（再発行は差し替え） | 可 |
 | `tournaments` | `community_memberships`（この行の `community_id`） | 可 | 可 | 可 | 可。試合・参加者・ルールが残っている間は FK で RESTRICT（`delete_tournament` で子から消す） |
 | `tournament_rules` | `tournaments`（`tournament_id`）→ `community_memberships`（大会の `community_id`） | 可 | 可 | 可。**試合が 1 件でも紐づいていれば不可**（trigger 等） | 可。試合が紐づいている間は RESTRICT |
-| `tournament_participants` | `tournaments`（`tournament_id`）→ `community_memberships`（大会の `community_id`） | 可 | 可。`user_id` を付けるならその人は当該麻雀グループの **現メンバー**（墓石不可）。ゲストは表示名 | 可。`user_id` を付ける／変える場合も現メンバーであること | 可。試合結果がある間は RESTRICT。修正ポイントは CASCADE |
+| `tournament_participants` | `tournaments`（`tournament_id`）→ `community_memberships`（大会の `community_id`） | 可 | 可。`user_id` を付けるならその人は当該麻雀グループの **現メンバー**（墓石不可）。ゲストは表示名 | 可（ゲスト表示名だけ） | 可。試合結果がある間は RESTRICT。修正ポイントは CASCADE |
 | `tournament_point_adjustments` | `tournament_participants` → `tournaments` → `community_memberships`（大会の `community_id`） | 可 | 可 | 可 | 可 |
 | `matches` | `tournaments`（`tournament_id`）→ `community_memberships`（大会の `community_id`） | 可 | 可 | 可 | 可（試合結果は CASCADE） |
 | `match_results` | `matches` → `tournaments` → `community_memberships`（大会の `community_id`） | 可 | 可 | 可 | 可 |
@@ -322,12 +322,26 @@ erDiagram
 
 `profiles` の SELECT (3) は、所属が切れたあとも対局の名前を出すため。
 
+### 列ごとの決まり
+
+`authenticated` が書ける列は、列の権限で限る。列の一覧の正は [`check-grants.sql`](../supabase/ci/check-grants.sql)。ここに無い変更は、所属していても失敗する。
+
+| 列 | INSERT | UPDATE | 理由 |
+|----|--------|--------|------|
+| 値（名前、点数、ポイント、コメントなど） | 可 | 可 | 業務操作 |
+| 親（行が指す先。`community_id`、`tournament_id`、`match_id`、`tournament_participant_id`、参加者の `user_id`） | 可 | **不可** | 記録は、作った場所から動かさない。親と子の大会と麻雀グループが、いつもそろう |
+| 試合の `tournament_rule_id` | 可 | 可 | 試合の編集でルールを選び直せる。複合 FK で、同じ大会のものに限る |
+| `id` | 可 | 不可 | 省けば DB が決める |
+| `created_at` / `updated_at` | **不可** | **不可** | DB が入れる（既定値と trigger）。試合の並びは `created_at` で決まる |
+| `profiles` の `avatar_url` | — | **不可** | 登録のときに Google / LINE から入る。変える機能は無い |
+| 招待コードの全列 | 可（日時を除く） | **不可** | 再発行は差し替え |
+
 ### 権限の付け方
 
 RLS とは別に、ロールごとの権限（GRANT）が要る。どのロールに何を付けているかの正は [`check-grants.sql`](../supabase/ci/check-grants.sql) の一覧。
 
 - 既定の権限は無い。表・シーケンス・関数は、作っただけでは `postgres` しか使えない。どの環境でも同じ
-- 作る migration の中で、使うロールにだけ GRANT する。一覧も同じ変更の中で直す。権限を出さないものも「権限なし」と書く
+- 作る migration の中で、使うロールにだけ GRANT する。`authenticated` の INSERT と UPDATE は、列を並べて付ける。一覧も同じ変更の中で直す。権限を出さないものも「権限なし」と書く
 - `anon` と `PUBLIC` には付けない
 - `service_role` にも自動では付かない。サーバー側で使うときだけ GRANT する
 - policy の式や、SECURITY INVOKER の関数・trigger 関数の中で呼ぶ関数は、呼び出し人の権限で動く。`authenticated` にも EXECUTE が要る

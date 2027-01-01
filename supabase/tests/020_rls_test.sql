@@ -872,6 +872,84 @@ SELECT throws_ok(
 );
 RESET ROLE;
 
+-- 列ごとの決まり。A に、自分だけの麻雀グループと、その大会・大会ルールを持たせる
+INSERT INTO public.communities (id, name) VALUES ('c0000000-0000-4000-8000-0000000000c9', 'Aだけ');
+INSERT INTO public.community_memberships (community_id, user_id)
+VALUES ('c0000000-0000-4000-8000-0000000000c9', omh_test.profile_a());
+INSERT INTO public.tournaments (id, community_id, held_on, name)
+VALUES ('e0000000-0000-4000-8000-0000000000c9', 'c0000000-0000-4000-8000-0000000000c9', DATE '2026-01-01', 'Aの大会');
+SELECT omh_test.insert_tournament_rule(
+  'f0000000-0000-4000-8000-0000000000c9', 'e0000000-0000-4000-8000-0000000000c9', 'Aのルール'
+);
+SELECT omh_test.set_auth(omh_test.auth_a());
+SET LOCAL ROLE authenticated;
+SELECT throws_ok(
+  format($q$UPDATE public.profiles SET avatar_url = 'https://example.com/a.png' WHERE id = %L$q$, omh_test.profile_a()),
+  '42501', NULL, 'R-columns-01'
+);
+SELECT throws_ok(
+  format($q$UPDATE public.%I SET community_id = 'c0000000-0000-4000-8000-0000000000c9' WHERE community_id = %L$q$, t, omh_test.community_1()),
+  '42501', NULL, 'R-columns-02 ' || t
+)
+FROM unnest(ARRAY['tournaments', 'community_rules', 'community_invite_codes']) AS t;
+SELECT throws_ok(q, '42501', NULL, 'R-columns-03 ' || t)
+FROM (
+  VALUES
+    ('tournament_rules', format(
+      $q$UPDATE public.tournament_rules SET tournament_id = 'e0000000-0000-4000-8000-0000000000c9' WHERE id = %L$q$,
+      omh_test.t_rule_free()
+    )),
+    ('tournament_participants', format(
+      $q$UPDATE public.tournament_participants SET tournament_id = 'e0000000-0000-4000-8000-0000000000c9' WHERE id = %L$q$,
+      omh_test.part_c()
+    )),
+    ('matches', format(
+      $q$UPDATE public.matches
+         SET tournament_id = 'e0000000-0000-4000-8000-0000000000c9',
+             tournament_rule_id = 'f0000000-0000-4000-8000-0000000000c9'
+         WHERE id = %L$q$,
+      omh_test.match_1()
+    ))
+) AS v (t, q);
+SELECT throws_ok(q, '42501', NULL, 'R-columns-04 ' || t)
+FROM (
+  VALUES
+    ('tournament_point_adjustments.tournament_participant_id', format(
+      'UPDATE public.tournament_point_adjustments SET tournament_participant_id = %L', omh_test.part_guest()
+    )),
+    ('match_results.match_id', format(
+      'UPDATE public.match_results SET match_id = match_id WHERE match_id = %L', omh_test.match_1()
+    )),
+    ('match_results.tournament_participant_id', format(
+      'UPDATE public.match_results SET tournament_participant_id = %L WHERE tournament_participant_id = %L',
+      omh_test.part_guest(), omh_test.part_a()
+    )),
+    ('tournament_participants.user_id', format(
+      'UPDATE public.tournament_participants SET user_id = %L WHERE id = %L', omh_test.profile_a(), omh_test.part_c()
+    ))
+) AS v (t, q);
+SELECT throws_ok(
+  format('UPDATE public.%I SET created_at = now()', t), '42501', NULL, 'R-columns-05 ' || t
+)
+FROM unnest(ARRAY[
+  'profiles', 'communities', 'community_rules', 'community_invite_codes', 'tournaments', 'tournament_rules',
+  'tournament_participants', 'tournament_point_adjustments', 'matches', 'match_results'
+]) AS t;
+SELECT throws_ok(
+  format('INSERT INTO public.%I (created_at) VALUES (now())', t), '42501', NULL, 'R-columns-06 ' || t
+)
+FROM unnest(ARRAY[
+  'community_rules', 'community_invite_codes', 'tournaments', 'tournament_rules',
+  'tournament_participants', 'tournament_point_adjustments', 'matches', 'match_results'
+]) AS t;
+SELECT throws_ok(
+  format('UPDATE public.community_invite_codes SET %s', c), '42501', NULL, 'R-columns-07 ' || c
+)
+FROM unnest(ARRAY[
+  'code = ''ABCDEFGHJP''', 'expires_at = now() + interval ''30 days''', 'created_by = created_by'
+]) AS c;
+RESET ROLE;
+
 -- logs
 SELECT omh_test.set_auth(omh_test.auth_a());
 SET LOCAL ROLE authenticated;

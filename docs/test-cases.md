@@ -343,6 +343,20 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 | R-participants-06 | INSERT で `user_id` = B | A | 失敗 | 現メンバーであること |
 | R-participants-07 | 使用中大会ルールを UPDATE | A | 失敗 | C-tournament_rules-10 と同じ現象。RLS ではなく trigger |
 
+### 列ごとの決まり
+
+[er.md の列ごとの決まり](er.md#列ごとの決まり)。書ける列の過不足は M-13 で見る。ここでは、決まりのとおりに失敗することを、代表の操作で見る。アクターは A。A はグループ 1 のほかに、自分だけの麻雀グループと、その大会・大会ルールを持つ。
+
+| ID | 操作 | 期待 | 根拠 |
+|----|------|------|------|
+| R-columns-01 | 自分の `avatar_url` を UPDATE | 失敗 | 本人が変えられるのは表示名とコメント |
+| R-columns-02 | 大会・既定ルール・招待コードの `community_id` を、A の別の麻雀グループに UPDATE | 失敗 | 親は変えられない |
+| R-columns-03 | 未使用の大会ルール・参加者・試合の `tournament_id` を、A の別の大会に UPDATE（試合は使用ルールも同時に変える） | 失敗 | 同上 |
+| R-columns-04 | 修正ポイントの参加者、試合結果の試合と参加者、参加者の `user_id` を UPDATE | 失敗 | 同上 |
+| R-columns-05 | UPDATE できる表のそれぞれで、`created_at` を UPDATE | 失敗 | 日時は DB が入れる |
+| R-columns-06 | INSERT できる表のそれぞれで、`created_at` を付けて INSERT | 失敗 | 同上 |
+| R-columns-07 | 招待コードの `code` / `expires_at` / `created_by` を UPDATE | 失敗 | 再発行は差し替え |
+
 ### 操作ログ `activity_logs`
 
 | ID | 操作 | アクター | 期待 | 根拠 |

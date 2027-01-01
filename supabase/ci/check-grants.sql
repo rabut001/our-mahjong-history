@@ -9,7 +9,7 @@
 --
 -- 種類ごとの書き方
 --   schema    スキーマ
---   table     表・ビュー。列だけに付ける権限は column に「スキーマ.表.列」で書く
+--   table     表・ビュー。列だけに付ける権限は、下の expected_columns に表ごとに書く
 --   sequence  シーケンス
 --   function  関数。SECURITY DEFINER は後ろに (DEFINER) を付ける
 --   default   postgres がこれから作るものの既定の権限。1 行も書かない
@@ -26,20 +26,16 @@ with expected_list (kind, object, grantee, privileges) as (
     ('schema', 'private', 'service_role', 'USAGE'),
 
     ('table', 'public.profiles', 'authenticated', 'SELECT'),
-    ('column', 'public.profiles.display_name', 'authenticated', 'UPDATE'),
-    ('column', 'public.profiles.comment', 'authenticated', 'UPDATE'),
-    ('column', 'public.profiles.avatar_url', 'authenticated', 'UPDATE'),
-    ('column', 'public.profiles.updated_at', 'authenticated', 'UPDATE'),
-    ('table', 'public.communities', 'authenticated', 'SELECT, UPDATE, DELETE'),
+    ('table', 'public.communities', 'authenticated', 'SELECT, DELETE'),
     ('table', 'public.community_memberships', 'authenticated', 'SELECT, DELETE'),
-    ('table', 'public.community_rules', 'authenticated', 'SELECT, INSERT, UPDATE, DELETE'),
-    ('table', 'public.community_invite_codes', 'authenticated', 'SELECT, INSERT, UPDATE, DELETE'),
-    ('table', 'public.tournaments', 'authenticated', 'SELECT, INSERT, UPDATE, DELETE'),
-    ('table', 'public.tournament_rules', 'authenticated', 'SELECT, INSERT, UPDATE, DELETE'),
-    ('table', 'public.tournament_participants', 'authenticated', 'SELECT, INSERT, UPDATE, DELETE'),
-    ('table', 'public.tournament_point_adjustments', 'authenticated', 'SELECT, INSERT, UPDATE, DELETE'),
-    ('table', 'public.matches', 'authenticated', 'SELECT, INSERT, UPDATE, DELETE'),
-    ('table', 'public.match_results', 'authenticated', 'SELECT, INSERT, UPDATE, DELETE'),
+    ('table', 'public.community_rules', 'authenticated', 'SELECT, DELETE'),
+    ('table', 'public.community_invite_codes', 'authenticated', 'SELECT, DELETE'),
+    ('table', 'public.tournaments', 'authenticated', 'SELECT, DELETE'),
+    ('table', 'public.tournament_rules', 'authenticated', 'SELECT, DELETE'),
+    ('table', 'public.tournament_participants', 'authenticated', 'SELECT, DELETE'),
+    ('table', 'public.tournament_point_adjustments', 'authenticated', 'SELECT, DELETE'),
+    ('table', 'public.matches', 'authenticated', 'SELECT, DELETE'),
+    ('table', 'public.match_results', 'authenticated', 'SELECT, DELETE'),
 
     ('table', 'public.profiles', 'service_role', 'ALL'),
     ('table', 'public.communities', 'service_role', 'ALL'),
@@ -81,7 +77,32 @@ with expected_list (kind, object, grantee, privileges) as (
     ('function', 'private.handle_new_user()', '全ロール', '権限なし (DEFINER)'),
     ('function', 'private.delete_withdrawn_auth_users()', '全ロール', '権限なし')
 ),
+-- 列だけに付ける権限。表、ロール、権限、列の並び。ここに無い列は書けない
+expected_columns (table_name, grantee, privilege, columns) as (
+  values
+    ('public.profiles', 'authenticated', 'UPDATE', 'display_name, comment'),
+    ('public.communities', 'authenticated', 'UPDATE', 'name, comment'),
+    ('public.community_rules', 'authenticated', 'INSERT', 'id, community_id, name, player_count, starting_score, return_score, oka_tie_handling, uma_enabled, uma_tie_handling, uma_points_1, uma_points_2, tobi_enabled, yakitori_enabled, other_points_1_name, other_points_2_name, other_points_3_name, other_points_4_name, other_points_5_name, rate, notes'),
+    ('public.community_rules', 'authenticated', 'UPDATE', 'name, player_count, starting_score, return_score, oka_tie_handling, uma_enabled, uma_tie_handling, uma_points_1, uma_points_2, tobi_enabled, yakitori_enabled, other_points_1_name, other_points_2_name, other_points_3_name, other_points_4_name, other_points_5_name, rate, notes'),
+    ('public.community_invite_codes', 'authenticated', 'INSERT', 'id, community_id, code, expires_at, created_by'),
+    ('public.tournaments', 'authenticated', 'INSERT', 'id, community_id, held_on, name, memo, adjustment_points_1_title, adjustment_points_2_title, adjustment_points_3_title, adjustment_points_4_title, adjustment_points_5_title'),
+    ('public.tournaments', 'authenticated', 'UPDATE', 'held_on, name, memo, adjustment_points_1_title, adjustment_points_2_title, adjustment_points_3_title, adjustment_points_4_title, adjustment_points_5_title'),
+    ('public.tournament_rules', 'authenticated', 'INSERT', 'id, tournament_id, name, player_count, starting_score, return_score, oka_tie_handling, uma_enabled, uma_tie_handling, uma_points_1, uma_points_2, tobi_enabled, yakitori_enabled, other_points_1_name, other_points_2_name, other_points_3_name, other_points_4_name, other_points_5_name, rate, notes'),
+    ('public.tournament_rules', 'authenticated', 'UPDATE', 'name, player_count, starting_score, return_score, oka_tie_handling, uma_enabled, uma_tie_handling, uma_points_1, uma_points_2, tobi_enabled, yakitori_enabled, other_points_1_name, other_points_2_name, other_points_3_name, other_points_4_name, other_points_5_name, rate, notes'),
+    ('public.tournament_participants', 'authenticated', 'INSERT', 'id, tournament_id, user_id, guest_display_name'),
+    ('public.tournament_participants', 'authenticated', 'UPDATE', 'guest_display_name'),
+    ('public.tournament_point_adjustments', 'authenticated', 'INSERT', 'id, tournament_participant_id, adjustment_points_1, adjustment_points_2, adjustment_points_3, adjustment_points_4, adjustment_points_5'),
+    ('public.tournament_point_adjustments', 'authenticated', 'UPDATE', 'adjustment_points_1, adjustment_points_2, adjustment_points_3, adjustment_points_4, adjustment_points_5'),
+    ('public.matches', 'authenticated', 'INSERT', 'id, tournament_id, tournament_rule_id, manual_points_1_title, manual_points_2_title, manual_points_3_title, comment'),
+    ('public.matches', 'authenticated', 'UPDATE', 'tournament_rule_id, manual_points_1_title, manual_points_2_title, manual_points_3_title, comment'),
+    ('public.match_results', 'authenticated', 'INSERT', 'id, match_id, tournament_participant_id, seat, score, base_points, uma_points, tobi_points, yakitori_points, other_points_1, other_points_2, other_points_3, other_points_4, other_points_5, manual_points_1, manual_points_2, manual_points_3, points, rank'),
+    ('public.match_results', 'authenticated', 'UPDATE', 'seat, score, base_points, uma_points, tobi_points, yakitori_points, other_points_1, other_points_2, other_points_3, other_points_4, other_points_5, manual_points_1, manual_points_2, manual_points_3, points, rank')
+),
 expected as (
+  select 'column' as kind, e.table_name || '.' || c.name as object, e.grantee, e.privilege
+  from expected_columns e
+  cross join lateral pg_catalog.unnest(pg_catalog.string_to_array(e.columns, ', ')) as c (name)
+  union all
   select e.kind, e.object, e.grantee, p.privilege
   from expected_list e
   cross join lateral pg_catalog.unnest(pg_catalog.string_to_array(
