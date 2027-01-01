@@ -170,6 +170,11 @@ overlap "$auth_l" "$join" "$auth_l" "$withdraw"
 [[ "$second_status" == 0 ]] || fail "X-12 退会も成功するはずでした"
 [[ "$(count "public.community_memberships WHERE user_id = '$profile_l'")" == 0 ]] || fail "X-12 退会した人が所属しています"
 
+overlap "$auth_l" "$withdraw" "$auth_l" "$withdraw"
+[[ "$second_status" == 0 ]] || fail "X-15 後の退会も成功するはずでした"
+[[ "$(count "public.profiles WHERE id = '$profile_l' AND withdrawn_at IS NOT NULL")" == 1 ]] || fail "X-15 墓石になっていません"
+[[ "$(count "auth.users WHERE id = '$auth_l'")" == 0 ]] || fail "X-15 Auth が残っています"
+
 # 未使用のルールのレートを変えるのと、そのルールでレート 1 の試合を足すのを重ねる
 rule="f0000000-0000-4000-8000-000000000002"
 set_rate="UPDATE public.tournament_rules SET rate = 2 WHERE id = '$rule'"
@@ -189,4 +194,4 @@ overlap "$auth_a" "$save_match; SET CONSTRAINTS ALL IMMEDIATE" "$auth_c" "$set_r
 [[ "$second_status" != 0 && "$second_out" == *使用中の大会ルールは修正できない* ]] || fail "X-14 ルールの変更は失敗するはずでした"
 [[ "$(db -c "SELECT rate FROM public.tournament_rules WHERE id = '$rule'")" == 1 ]] || fail "X-14 ルールが変わっています"
 
-echo "membership-concurrency: X-01..X-03 / X-05..X-14 OK"
+echo "membership-concurrency: X-01..X-03 / X-05..X-15 OK"

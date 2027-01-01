@@ -10,9 +10,22 @@
 - [x] 止め方と戻し方を `development.md` に書き、手元の DB で試す
 - [x] `bash scripts/check.sh` の `web`、`db`、`e2e`
 
+## 2 退会
+
+- [x] `withdraw_account` が `auth.users` まで消す（`20270102120000_withdraw_deletes_auth_user.sql`）
+
 ## 検証用の環境での確認
 
 030 の確認の後に行う。
+
+- [ ] migration を反映する前に、次の 4 つがすべて `true` になる。`postgres` が、入口の関数で `auth.sessions` と `auth.users` を読め、退会で `auth.users` を消せることの確認。読むだけなので、本番でも 1 回目の反映の前に見る
+
+  ```sql
+  select has_table_privilege('postgres', 'auth.sessions', 'SELECT') as can_read_sessions,
+         has_table_privilege('postgres', 'auth.users', 'SELECT') as can_read_users,
+         has_table_privilege('postgres', 'auth.users', 'DELETE') as can_delete_users,
+         (select rolbypassrls from pg_roles where rolname = 'postgres') as bypass_rls;
+  ```
 
 - [ ] `bash scripts/staging-db.sh rebuild` が最後まで通る
 - [ ] migration を反映する前にログインしたブラウザで、反映の後も、画面を開いて試合を保存できる

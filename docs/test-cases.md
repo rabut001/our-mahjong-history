@@ -464,9 +464,11 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 | F-withdraw-01 | RPC | A（グループ 1 に C が残る。大会参加者でもある） | 表示名「退会済みユーザ」、コメントと `avatar_url` 空、`withdrawn_at` あり、`auth_user_id` NULL。グループ 1 のメンバーシップは無い。大会参加者の `user_id` は墓石を指す。C からそのプロフィールが読める | 墓石 + 全離脱 |
 | F-withdraw-02 | 最後の 1 人のグループだけ所属 | A | そのグループごと消える | 最後の 1 人ならグループ削除 |
 | F-withdraw-03 | 複数グループに所属 | A（1 と 2） | すべてのメンバーシップが消える。最後の 1 人だったグループだけ削除 | 全グループから離脱 |
-| F-withdraw-04 | RPC | 未ログイン | 失敗 | 本人 |
+| F-withdraw-04 | RPC | 未ログイン。トークンに本人の ID が無い | 失敗 | 本人 |
 | F-withdraw-05 | 直接 UPDATE で F-withdraw-01 と同じ列変更 | A | 失敗 | R-profiles-09〜11 |
-| F-withdraw-06 | 関数のあと `auth.users` が残っていても Postgres 上は墓石 | A | プロフィールはログイン不可の形。Auth 削除は Server Action 側 | Auth は関数の外 |
+| F-withdraw-06 | RPC | A（ログインのセッションがある） | A の `auth.users` とセッションも消える。ほかの人の `auth.users` は残る | 消す相手は `auth.uid()` だけ |
+| F-withdraw-07 | RPC | 墓石になったのに `auth.users` が残っている人 | 成功し、その人の `auth.users` だけが消える。墓石の `profiles` は変わらない | 途中で止まった退会の続き |
+| F-withdraw-08 | `auth.users` の DELETE が失敗する（テスト用の trigger） | グループ 1 のメンバー | 失敗。プロフィールは利用中で、所属も残る | 途中で失敗したら元のまま |
 
 ### `save_match`
 
@@ -516,7 +518,7 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 
 | ID | 操作 | アクター | 期待 | 根拠 |
 |----|------|----------|------|------|
-| F-authclean-01 | 退会後に `auth.users` が残った状態で実行 | postgres | その `auth.users` が消える。墓石の `profiles` は残る | 退会は Auth も消す |
+| F-authclean-01 | 墓石になったのに `auth.users` が残った状態で実行 | postgres | その `auth.users` が消える。墓石の `profiles` は残る | 退会は Auth も消す |
 | F-authclean-02 | 同じ実行 | postgres | 利用中の人の `auth.users` は消えない | 退会した人だけ |
 | F-authclean-03 | 利用中の人の `auth.users` を直接 DELETE | postgres | 失敗 | 片付けの条件を誤っても消えない |
 | F-authclean-04 | 実行 | 未ログイン・A | 失敗 | 定期実行だけが呼ぶ |
@@ -581,7 +583,7 @@ JWT + anon キー。画面テストにはしない。GRANT と RPC 公開、デ�
 | P-24 | Auth でログインして受け取ったもの。更新して受け取ったものと、更新の前のもの | 通る |
 | P-25 | この端末だけのログアウト（`scope=local`）の後。更新の前のものも含む | 断る。別の端末のものは通る |
 | P-26 | 全端末のログアウト（`scope=global`）の後 | どの端末のものも断る |
-| P-27 | 退会して、`auth.users` が消えた後 | 断る |
+| P-27 | P-04 で退会した後 | 断る |
 | P-28 | `POST /rpc/check_api_request` | 失敗（`private` は API に出ない） |
 
 ---
@@ -605,6 +607,7 @@ JWT + anon キー。画面テストにはしない。GRANT と RPC 公開、デ�
 | X-12 | L が `join_community` | L が `withdraw_account` | 両方成功し、L の所属は残らない | 退会は、確定した参加も消す |
 | X-13 | A が、未使用の大会ルールのレートを変える | C が、そのルールの前のレートで計算した試合を `save_match` | 保存は失敗し、試合は残らない | 試合は、確定のときの使用ルールで確かめる |
 | X-14 | A が、未使用の大会ルールで試合を `save_match` | C が、そのルールのレートを変える | 変更は失敗する | 使用中のルールは修正できない |
+| X-15 | L が `withdraw_account` | L が `withdraw_account` | 両方成功し、L は墓石で、`auth.users` は消えている | 後の退会は、先の確定を待つ |
 
 X-04 は X-05 に替えた。番号は使い回さない。
 

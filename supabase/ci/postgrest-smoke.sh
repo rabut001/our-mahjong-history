@@ -375,7 +375,6 @@ auth 204 "/logout?scope=global" "$phone_token" '{}'
 rejected "P-26 ログアウトした端末" "$phone_token"
 rejected "P-26 別の端末" "$pc_token"
 
-db -c "DELETE FROM auth.users WHERE id = '$auth_w'"
 rejected "P-27 退会の後" "$token_w"
 
 code="$(req POST /rpc/check_api_request "$token_b" '{}')"

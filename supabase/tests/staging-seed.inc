@@ -154,6 +154,5 @@ BEGIN
   PERFORM set_config('request.jwt.claims', json_build_object('sub', auth_withdrawn, 'role', 'authenticated')::text, true);
   PERFORM public.withdraw_account();
   PERFORM set_config('request.jwt.claims', '', true);
-  DELETE FROM auth.users WHERE id = auth_withdrawn;
 END
 $seed$;
