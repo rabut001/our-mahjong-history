@@ -215,6 +215,20 @@ code="$(req POST /matches "$token_a" \
 [[ "$code" == "400" ]] || fail "P-17 expected 400 got $code"
 [[ "$(matches_now)" == "$matches_before" ]] || fail "P-16 / P-17 試合が変わっています"
 
+for name in "" "$(printf 'あ%.0s' {1..51})"; do
+  code="$(req PATCH "/communities?id=eq.c0000000-0000-4000-8000-000000000001" "$token_a" "{\"name\":\"$name\"}")"
+  [[ "$code" == "400" ]] && grep -q '"code":"23514"' /tmp/omh-pgrst-body || fail "P-29 expected 400 got $code"
+done
+
+guest_body='{"tournament_id":"e0000000-0000-4000-8000-000000000001","guest_display_name":"P-30"}'
+db -c "INSERT INTO public.tournament_participants (tournament_id, guest_display_name)
+  SELECT 'e0000000-0000-4000-8000-000000000001', 'P-30 ' || i FROM generate_series(1, 195) AS i" >/dev/null
+code="$(req POST /tournament_participants "$token_a" "$guest_body")"
+[[ "$code" == "400" ]] || fail "P-30 expected 400 got $code"
+grep -q '"code":"OM001"' /tmp/omh-pgrst-body || fail "P-30 code が OM001 ではありません"
+grep -q '"message":"参加者は、ゲストと合わせて200人までです。"' /tmp/omh-pgrst-body || fail "P-30 文が違います"
+db -c "DELETE FROM public.tournament_participants WHERE guest_display_name LIKE 'P-30 %'" >/dev/null
+
 save_point_adjustments_body='{"tournament_id":"e0000000-0000-4000-8000-000000000001","adjustment_points_1_title":"席順","adjustments":[{"tournament_participant_id":"11000000-0000-4000-8000-000000000001","adjustment_points_1":1.5,"adjustment_points_2":0,"adjustment_points_3":0,"adjustment_points_4":0,"adjustment_points_5":0}]}'
 delete_tournament_body='{"tournament_id":"e0000000-0000-4000-8000-000000000001"}'
 
@@ -383,7 +397,7 @@ rejected "P-27 退会の後" "$token_w"
 code="$(req POST /rpc/check_api_request "$token_b" '{}')"
 [[ "$code" == "404" ]] || fail "P-28 expected 404 got $code"
 
-echo "postgrest-smoke: P-01..P-28 / F-helper-04 OK"
+echo "postgrest-smoke: P-01..P-30 / F-helper-04 OK"
 
 db >/dev/null <<'SQL'
 DELETE FROM public.profiles p USING auth.users u WHERE u.id = p.auth_user_id AND u.email = 'smoke-login@example.com';

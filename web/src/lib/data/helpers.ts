@@ -34,11 +34,17 @@ export function isSessionInvalid(error: { code?: string }): boolean {
   return error.code === "session_invalid";
 }
 
+/** 件数などの上限を超えたときに DB が返すコード。文は画面にそのまま出せる（docs/er.md の「件数の上限」） */
+const LIMIT_EXCEEDED = "OM001";
+
 export function publicErrorMessage(
   error: { message?: string; code?: string } | null,
   fallback: string,
 ): string {
   const message = error?.message ?? "";
+  if (error?.code === LIMIT_EXCEEDED && message) {
+    return message;
+  }
   if (message.includes("招待コードが無効")) {
     return "招待コードが無効です。";
   }

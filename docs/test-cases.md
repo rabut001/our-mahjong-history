@@ -49,7 +49,6 @@ SQL・policy・関数本体は書かない。属性・FK・判定経路・関数
 | M-12 | `save_match`、`save_point_adjustments`、`delete_tournament` | 定義 | — | SECURITY INVOKER。`search_path` が固定 | RLS をそのまま効かせる（[RPC](er.md#rpc)） |
 | M-13 | スキーマ `public` / `private` と、その中のすべての表・列・シーケンス・関数。これから作るものの既定の権限 | 権限 | PUBLIC / `anon` / `authenticated` / `service_role` | 許可の一覧と完全に一致する。一覧に無い権限があっても、一覧にある権限が無くても失敗 | 一覧の正は [`check-grants.sql`](../supabase/ci/check-grants.sql)。[DB の静的検査](tech-stack.md#db-の静的検査) |
 | M-14 | [検証用のテストデータ](../supabase/tests/staging-seed.inc) | 投入 | — | 今の表にエラーなく入り、`public` のすべての表に 1 行以上増える。試合は[そろっている](#試合がそろっていること) | 行の無い表では、migration を[検証用の DB](development.md#db-の変更を確かめる流れ) で試しても意味が無い。表を足したら、データも足す |
-
 | M-15 | `public` の文字の列すべて | 定義 | — | `C-text-*` の一覧に、もれなく載っている | 列を足したら、[長さ](er.md#文字の長さ)も決める |
 
 M-03、M-04、M-05、M-07、M-08、M-09、M-09b は [027](changes/027-same-db-privileges/) で M-13 にまとめた。番号は使い回さない。
@@ -191,6 +190,18 @@ DB（CHECK / UNIQUE / FK / trigger）で落とすもの。アプリ制約のう�
 | C-text-07 | `avatar_url` を 2,049 文字と 2,048 文字にする（seed） | 2,049 文字だけ CHECK 違反 | 2,048 文字まで |
 | C-scale-01 | 小数の列を、小数点以下 51 桁にする | CHECK 違反 | 50 桁まで |
 | C-scale-02 | 小数の列を、小数点以下 50 桁にする | 成功 | 同上 |
+
+### 件数の上限
+
+[er.md の件数の上限](er.md#件数の上限)。C-count-01〜03 は、既定ルール、大会、大会ルール、参加者、試合のそれぞれで見る。アクターは A。
+
+| ID | 操作 | 期待 | 根拠 |
+|----|------|------|------|
+| C-count-01 | 上限を 1 件だけ超える行を、1 つの文で INSERT。上限に達した後に 1 件 INSERT | 失敗（`OM001`）。文に上限の数が入る | 件数の上限 |
+| C-count-02 | 上限ちょうどまで INSERT | 成功 | 同上 |
+| C-count-03 | 上限に達した大会を編集する、参加者を 1 人外して 1 人足す、大会を消す | 成功 | 足すときだけ見る |
+| C-count-04 | 99 の麻雀グループに所属する人が、`create_community` を 2 回。次に、別のグループへの参加、所属しているグループのコードでの参加、離脱、離脱の後の参加、退会 | 2 回目の作成と、別のグループへの参加だけが失敗（`OM001`） | 1 人の所属は 100 まで。離脱と退会は止めない |
+| C-count-05 | 200 人の麻雀グループに、201 人目が参加 | 失敗（`OM001`） | メンバーは 200 人まで |
 
 ### 試合がそろっていること
 
@@ -592,6 +603,8 @@ JWT + anon キー。画面テストにはしない。GRANT と RPC 公開、デ�
 | P-15 | `POST /rpc/issue_invite_code` | A の JWT | 成功。`GET /community_invite_codes` で新しいコードが読める |
 | P-16 | `POST /rpc/save_match`。結果が 3 件の新規作成と、順位が点数と合わない編集 | A の JWT | 失敗。試合は増えず、編集の前の結果が残る |
 | P-17 | `POST /matches`（結果なし） | A の JWT | 失敗。試合は増えない |
+| P-29 | `PATCH /communities`。名前が空文字、51 文字 | A の JWT | 400。`code` は `23514` |
+| P-30 | 参加者が 200 人の大会に、`POST /tournament_participants` | A の JWT | 400。`code` は `OM001`、`message` は上限の文。アプリがこの文を画面に出す |
 
 ### 要求を受け付けるトークン
 
@@ -633,6 +646,10 @@ JWT + anon キー。画面テストにはしない。GRANT と RPC 公開、デ�
 | X-13 | A が、未使用の大会ルールのレートを変える | C が、そのルールの前のレートで計算した試合を `save_match` | 保存は失敗し、試合は残らない | 試合は、確定のときの使用ルールで確かめる |
 | X-14 | A が、未使用の大会ルールで試合を `save_match` | C が、そのルールのレートを変える | 変更は失敗する | 使用中のルールは修正できない |
 | X-15 | L が `withdraw_account` | L が `withdraw_account` | 両方成功し、L は墓石で、`auth.users` は消えている | 後の退会は、先の確定を待つ |
+| X-16 | A が、999 件の大会がある麻雀グループに大会を足す | C が、同じ麻雀グループに大会を足す | 後の操作は失敗し、大会は 1,000 件 | 同時でも上限を超えない |
+| X-17 | 99 の麻雀グループに所属する L が `create_community` | L が `join_community` | 参加は失敗し、L の所属は 100 | 同上 |
+| X-18 | A が `save_match`（新規） | C が、同じ大会に `save_match`（新規） | 両方成功し、試合が 2 件増える | 順番に数える |
+| X-19 | A が `save_match`（新規） | C が、その大会を `delete_tournament` | 両方成功し、大会は消える | 互いのロックを待ち合わない |
 
 X-04 は X-05 に替えた。番号は使い回さない。
 
@@ -658,6 +675,7 @@ ID は付けない。
 | [値の範囲](er.md#値の範囲)のケース | `supabase/tests/060_value_ranges_test.sql` |
 | `C-match_commit-*` | `supabase/tests/070_match_commit_test.sql` |
 | `C-text-*`、`C-scale-*`、メタ `M-15` | `supabase/tests/080_text_lengths_test.sql` |
+| `C-count-*` | `supabase/tests/090_row_counts_test.sql` |
 | RLS `R-*`、メタ `M-01`、`M-02`、`M-02b`、`M-11` | `supabase/tests/020_rls_test.sql` |
 | 関数 `F-*`（下の 2 行を除く）、メタ `M-06`、`M-10`、`M-12` | `supabase/tests/030_functions_test.sql` |
 | `F-signup-*` | `supabase/tests/040_auth_test.sql` |

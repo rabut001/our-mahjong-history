@@ -281,6 +281,28 @@ Google / LINE から届く名前は、長さも中身も決められない。登
 
 ---
 
+## 件数の上限
+
+行を足すときに、親ごとの件数を trigger（`private.trg_limit_row_count`）が見る。ふつうの使い方では届かない値で、際限なく増えないことが目的。上限の正は、この表と `supabase/migrations/` の trigger の引数。
+
+| 数えるもの | 上限 | 決め方 |
+|------------|------|--------|
+| 1 人が所属する麻雀グループ | 100 | |
+| 麻雀グループのメンバー | 200 人 | |
+| 麻雀グループの既定ルール | 50 件 | |
+| 麻雀グループの大会 | 1,000 件 | 週 1 回で 19 年分。データ API が 1 度に返すのは 1,000 行までなので、これより多いと一覧に出ない |
+| 大会のルール | 50 件 | 既定ルールをすべてコピーできる |
+| 大会の参加者（ゲストを含む） | 200 人 | メンバー全員が出られる |
+| 大会の試合 | 500 件 | |
+
+招待コード（麻雀グループに 1 つ）、修正ポイント（参加者に 1 行）、試合結果（使用ルールの人数）は、ほかの制約で決まる。
+
+- 超えたら、全体を取り消し、`OM001` と、画面にそのまま出せる文を返す
+- 足すときだけ見る。上限に達していても、編集、削除、離脱、退会はできる
+- 同時に足しても超えない。数える前に、親の行を `FOR NO KEY UPDATE` でロックする。外部キーの確認（`FOR KEY SHARE`）とは重なってよいロックなので、ほかの操作と互いを待ち合わない。所属は、プロフィール、麻雀グループの順
+
+---
+
 ## 招待コード `community_invite_codes`
 
 | 属性 | 識別子 | 型 | 必須 | 制約・備考 |
@@ -497,6 +519,7 @@ Server Action が、ログイン中の本人として `withdraw_account` を呼�
 | `private.handle_new_user` | `auth.users` の INSERT の trigger | 利用中の `profiles` を 1 行作る |
 | `private.trg_check_match_on_commit` | `matches` の INSERT と使用ルールの UPDATE、`match_results` の INSERT / UPDATE / DELETE の、確定のときの trigger | [試合がそろっていること](#試合がそろっていることの決まり)を確かめる。`anon` / `authenticated` に `EXECUTE` を出さない |
 | `private.trg_append_activity_log` | 業務表の AFTER INSERT / UPDATE / DELETE の trigger | [操作ログ](#操作ログ-activity_logs)を 1 行足す。`anon` / `authenticated` に `EXECUTE` を出さない |
+| `private.trg_limit_row_count` | 親のある表の INSERT の trigger（文ごと） | [件数の上限](#件数の上限)を見る。`anon` / `authenticated` に `EXECUTE` を出さない |
 | `private.delete_withdrawn_auth_users` | `pg_cron` のジョブ `delete-withdrawn-auth-users`。1 時間ごとに `postgres` として | `profiles.auth_user_id` から指されていない `auth.users` を消す。`anon` / `authenticated` に `EXECUTE` を出さない |
 
 ---

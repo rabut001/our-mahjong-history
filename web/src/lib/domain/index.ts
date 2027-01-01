@@ -20,6 +20,7 @@ export {
 export type { Parsed } from "./text";
 export {
   isInRange,
+  PARTICIPANT_MAX,
   POINT_RANGE,
   POINT_RANGE_MESSAGE,
   RATE_RANGE,

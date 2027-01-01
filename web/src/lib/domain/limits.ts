@@ -19,3 +19,6 @@ export function isInRange(value: number, range: Range): boolean {
 /** 文字の長さ。正は docs/er.md の「文字の長さ」で、DB の CHECK と同じ */
 export const NAME_MAX_LENGTH = 50;
 export const TEXT_MAX_LENGTH = 1_000;
+
+/** 大会の参加者（ゲストを含む）。正は docs/er.md の「件数の上限」で、DB の trigger と同じ */
+export const PARTICIPANT_MAX = 200;

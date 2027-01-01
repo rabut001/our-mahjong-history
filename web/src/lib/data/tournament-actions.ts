@@ -2,7 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { parseGuestName, parseTournamentForm } from "@/lib/domain";
+import {
+  PARTICIPANT_MAX,
+  parseGuestName,
+  parseTournamentForm,
+} from "@/lib/domain";
 import { requireActiveProfile } from "@/lib/data/auth";
 import {
   isForeignKeyViolation,
@@ -47,6 +51,12 @@ export async function createTournamentAction(
       return { formError: guestName.error };
     }
     guestNames.push(guestName.value);
+  }
+  // 大会を作った後に参加者で断られると、大会だけが残る
+  if (userIds.length + guestNames.length > PARTICIPANT_MAX) {
+    return {
+      formError: `参加者は、ゲストと合わせて${PARTICIPANT_MAX}人までです。`,
+    };
   }
 
   const { supabase } = await requireActiveProfile();
