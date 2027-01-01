@@ -241,6 +241,7 @@ test.describe("メールのコードでのログイン", () => {
     await codePage
       .getByRole("button", { name: "コードを受け取っている方" })
       .click();
+    await expect(codeField(codePage)).toBeVisible();
     await emailField(codePage).fill(e2eEmail());
     await codeField(codePage).fill("00000000");
 
