@@ -88,6 +88,17 @@ SET encrypted_password = extensions.crypt('$password', extensions.gen_salt('bf')
 WHERE email LIKE 'staging-%@example.com';
 SQL
 
+    # 入口の関数の設定はロールに付くので、db reset では消えない。残ると、関数の無い <ref> に
+    # 作り直したときに、データ API のすべての要求が失敗する。要る <ref> なら、migration が付け直す
+    staging db query --yes "$(
+      cat <<'SQL'
+do $$ begin
+  alter role authenticator reset pgrst.db_pre_request;
+  notify pgrst, 'reload config';
+end $$
+SQL
+    )"
+
     staging db reset --yes --sql-paths seed.sql --sql-paths password.sql
     echo "staging-db: テスト用のアカウントは staging-1@example.com など。パスワードは .env.staging.local"
     ;;
