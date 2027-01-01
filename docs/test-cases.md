@@ -43,8 +43,8 @@ SQL・policy・関数本体は書かない。属性・FK・判定経路・関数
 | M-01 | `public` の業務テーブルすべて | 定義 | — | `ENABLE ROW LEVEL SECURITY` | [er.md RLS](er.md#rls-方針) |
 | M-02 | 業務テーブル（`activity_logs` 以外） | 定義 | — | 各表に policy が 1 本以上 | 同上 |
 | M-02b | `activity_logs` | 定義 | — | RLS 有効。アプリ向け policy は 0 本（デフォルト拒否） | trigger のみが書く |
-| M-06 | `private.is_community_member`、DEFINER の RPC 6 本、`private.trg_append_activity_log` | 定義 | — | SECURITY DEFINER の `search_path` が固定 | [DB の静的検査](tech-stack.md#db-の静的検査) |
-| M-10 | DEFINER の RPC 6 本と `private.is_community_member` | 定義 | — | 引数名に `user_id` / `auth_user_id` / `uid` および `p_` 付きを使わない。本体に `auth.uid()` がある | [DB の静的検査](tech-stack.md#db-の静的検査) |
+| M-06 | `private.is_community_member`、`private.check_api_request`、DEFINER の RPC 6 本、`private.trg_append_activity_log` | 定義 | — | SECURITY DEFINER の `search_path` が固定 | [DB の静的検査](tech-stack.md#db-の静的検査) |
+| M-10 | DEFINER の RPC 6 本、`private.is_community_member`、`private.check_api_request` | 定義 | — | 引数名に `user_id` / `auth_user_id` / `uid` および `p_` 付きを使わない。本体に `auth.uid()` がある | [DB の静的検査](tech-stack.md#db-の静的検査) |
 | M-11 | 業務テーブル | 定義 | — | `community_id` を持たないのは `profiles` / `activity_logs` / `match_results` 等、er.md のとおり。`activity_logs` に `community_id` が無い | [操作ログ](er.md#操作ログ-activity_logs) |
 | M-12 | `save_match`、`save_point_adjustments`、`delete_tournament` | 定義 | — | SECURITY INVOKER。`search_path` が固定 | RLS をそのまま効かせる（[RPC](er.md#rpc)） |
 | M-13 | スキーマ `public` / `private` と、その中のすべての表・列・シーケンス・関数。これから作るものの既定の権限 | 権限 | PUBLIC / `anon` / `authenticated` / `service_role` | 許可の一覧と完全に一致する。一覧に無い権限があっても、一覧にある権限が無くても失敗 | 一覧の正は [`check-grants.sql`](../supabase/ci/check-grants.sql)。[DB の静的検査](tech-stack.md#db-の静的検査) |
@@ -544,7 +544,7 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 
 ## PostgREST（副）
 
-JWT + anon キー。画面テストにはしない。GRANT と RPC 公開の通し。
+JWT + anon キー。画面テストにはしない。GRANT と RPC 公開、データ API の入口の通し。
 
 | ID | 操作 | アクター | 期待 |
 |----|------|----------|------|
@@ -565,6 +565,24 @@ JWT + anon キー。画面テストにはしない。GRANT と RPC 公開の通�
 | P-15 | `POST /rpc/issue_invite_code` | A の JWT | 成功。`GET /community_invite_codes` で新しいコードが読める |
 | P-16 | `POST /rpc/save_match`。結果が 3 件の新規作成と、順位が点数と合わない編集 | A の JWT | 失敗。試合は増えず、編集の前の結果が残る |
 | P-17 | `POST /matches`（結果なし） | A の JWT | 失敗。試合は増えない |
+
+### 要求を受け付けるトークン
+
+[データ API の入口](er.md#データ-api-の入口)の決まり。「断る」は、読み取り（GET）も書き込み（PATCH）も RPC（POST）も、状態コード 401 と `session_invalid` が返り、何も変わらないこと。「通る」は、3 つとも成功すること。
+
+| ID | トークン | 期待 |
+|----|----------|------|
+| P-18 | 続いているセッションのもの。`aud` は `authenticated`、または `authenticated` を含む配列 | 通る |
+| P-19 | セッションが無い。`session_id` が無い。`session_id` が UUID でない。ほかの人のセッション | 断る |
+| P-20 | `aud` が違う、無い、`null`、空の配列 | 断る |
+| P-21 | 期限を過ぎたセッション。停止中の利用者 | 断る。期限の前と、停止が明けた後は通る |
+| P-22 | トークンそのものの期限切れ | 401（PostgREST が先に断る） |
+| P-23 | 利用者のトークンなし（`anon` の鍵だけ）。`service_role` の鍵 | 入口では止まらない。`anon` は権限が無くて失敗し、`service_role` は表を読める |
+| P-24 | Auth でログインして受け取ったもの。更新して受け取ったものと、更新の前のもの | 通る |
+| P-25 | この端末だけのログアウト（`scope=local`）の後。更新の前のものも含む | 断る。別の端末のものは通る |
+| P-26 | 全端末のログアウト（`scope=global`）の後 | どの端末のものも断る |
+| P-27 | 退会して、`auth.users` が消えた後 | 断る |
+| P-28 | `POST /rpc/check_api_request` | 失敗（`private` は API に出ない） |
 
 ---
 

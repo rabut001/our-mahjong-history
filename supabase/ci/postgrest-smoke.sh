@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PostgREST 通し（JWT + GRANT + RPC）。画面テストにはしない。
+# PostgREST 通し（JWT + データ API の入口 + GRANT + RPC）。画面テストにはしない。
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -15,12 +15,24 @@ fi
 
 eval "$(supabase_cli status -o env)"
 : "${ANON_KEY:?}"
+: "${SERVICE_ROLE_KEY:?}"
+: "${API_URL:?}"
 : "${JWT_SECRET:?}"
 : "${REST_URL:?}"
 
 auth_a="a0000000-0000-4000-8000-000000000001"
 auth_b="a0000000-0000-4000-8000-000000000002"
 auth_w="a0000000-0000-4000-8000-00000000000a"
+# 続いているセッション。auth.users を消すと一緒に消える
+session_a="5e000000-0000-4000-8000-000000000001"
+session_b="5e000000-0000-4000-8000-000000000002"
+session_w="5e000000-0000-4000-8000-00000000000a"
+# Auth でログインする人（P-24〜P-26）
+login_email="smoke-login@example.com"
+
+db() {
+  docker exec -i "$container" psql -U postgres -d postgres -qAt -v ON_ERROR_STOP=1 "$@"
+}
 
 {
   cat "$root/supabase/tests/helpers.inc"
@@ -34,34 +46,42 @@ SELECT omh_test.insert_active_profile(
   'a0000000-0000-4000-8000-00000000000a',
   'W'
 );
+INSERT INTO auth.sessions (id, user_id, created_at, updated_at, aal) VALUES
+  ('5e000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000001', now(), now(), 'aal1'),
+  ('5e000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000002', now(), now(), 'aal1'),
+  ('5e000000-0000-4000-8000-00000000000a', 'a0000000-0000-4000-8000-00000000000a', now(), now(), 'aal1');
+DELETE FROM public.profiles p USING auth.users u WHERE u.id = p.auth_user_id AND u.email = 'smoke-login@example.com';
+DELETE FROM auth.users WHERE email = 'smoke-login@example.com';
 SQL
-} | docker exec -i "$container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 >/dev/null
+} | db >/dev/null
 
+# $1 の人の、$2 のセッションのトークン。$3 があれば、その JavaScript の式で中身を直す（c が本体）
 jwt_for() {
-  JWT_SECRET="$JWT_SECRET" SUB="$1" node --input-type=module <<'EOF'
+  JWT_SECRET="$JWT_SECRET" SUB="$1" SESSION_ID="$2" EDIT="${3:-}" node --input-type=module <<'EOF'
 import crypto from "node:crypto";
 const secret = process.env.JWT_SECRET;
 const sub = process.env.SUB;
 const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
 const now = Math.floor(Date.now() / 1000);
-const payload = Buffer.from(
-  JSON.stringify({
-    iss: "supabase-demo",
-    role: "authenticated",
-    aud: "authenticated",
-    sub,
-    iat: now,
-    exp: now + 3600,
-  }),
-).toString("base64url");
+const claims = {
+  iss: "supabase-demo",
+  role: "authenticated",
+  aud: "authenticated",
+  sub,
+  session_id: process.env.SESSION_ID,
+  iat: now,
+  exp: now + 3600,
+};
+new Function("c", process.env.EDIT)(claims);
+const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
 const sig = crypto.createHmac("sha256", secret).update(`${header}.${payload}`).digest("base64url");
 process.stdout.write(`${header}.${payload}.${sig}`);
 EOF
 }
 
-token_a="$(jwt_for "$auth_a")"
-token_b="$(jwt_for "$auth_b")"
-token_w="$(jwt_for "$auth_w")"
+token_a="$(jwt_for "$auth_a" "$session_a")"
+token_b="$(jwt_for "$auth_b" "$session_b")"
+token_w="$(jwt_for "$auth_w" "$session_w")"
 
 req() {
   local method="$1"
@@ -230,9 +250,142 @@ code="$(req POST /rpc/leave_community "$token_a" '{"community_id":"c0000000-0000
 code="$(req POST /rpc/withdraw_account "$token_w" '{}')"
 [[ "$code" == "204" || "$code" == "200" ]] || fail "P-04 expected 200/204 got $code"
 
-echo "postgrest-smoke: P-01..P-17 / F-helper-04 OK"
+# ---- 要求を受け付けるトークン ----
 
-docker exec -i "$container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 >/dev/null <<'SQL'
+# B の表示名を変える要求。断られたら変わらない
+rename_b() {
+  req PATCH "/profiles?id=eq.b0000000-0000-4000-8000-000000000002" "$1" '{"display_name":"変えた名前"}'
+}
+
+accepted() {
+  local label="$1" token="$2" code
+  code="$(req GET "/communities?select=id" "$token")"
+  [[ "$code" == "200" ]] || fail "$label GET: expected 200 got $code"
+  code="$(req POST /rpc/get_own_profile "$token" '{}')"
+  [[ "$code" == "200" ]] || fail "$label RPC: expected 200 got $code"
+  code="$(req PATCH "/communities?id=is.null" "$token" '{"comment":null}')"
+  [[ "$code" == "204" ]] || fail "$label PATCH: expected 204 got $code"
+}
+
+is_session_invalid() {
+  local label="$1" code="$2"
+  [[ "$code" == "401" ]] || fail "$label: expected 401 got $code"
+  grep -q '"code":"session_invalid"' /tmp/omh-pgrst-body || fail "$label: session_invalid のはずでした"
+}
+
+rejected() {
+  local label="$1" token="$2"
+  is_session_invalid "$label GET" "$(req GET "/communities?select=id" "$token")"
+  is_session_invalid "$label RPC" "$(req POST /rpc/get_own_profile "$token" '{}')"
+  is_session_invalid "$label PATCH" "$(rename_b "$token")"
+  [[ "$(db -c "SELECT display_name FROM public.profiles WHERE id = 'b0000000-0000-4000-8000-000000000002'")" == "B" ]] \
+    || fail "$label: 断った要求で表示名が変わっています"
+}
+
+b_with() {
+  jwt_for "$auth_b" "$session_b" "$1"
+}
+
+accepted "P-18 続いているセッション" "$token_b"
+accepted "P-18 aud が配列" "$(b_with 'c.aud = ["other", "authenticated"]')"
+
+rejected "P-19 セッションが無い" "$(jwt_for "$auth_b" "5e000000-0000-4000-8000-0000000000ff")"
+rejected "P-19 session_id が無い" "$(b_with 'delete c.session_id')"
+rejected "P-19 session_id が null" "$(b_with 'c.session_id = null')"
+rejected "P-19 session_id が UUID でない" "$(b_with 'c.session_id = "x"')"
+rejected "P-19 ほかの人のセッション" "$(jwt_for "$auth_b" "$session_a")"
+
+rejected "P-20 aud が違う" "$(b_with 'c.aud = "other"')"
+rejected "P-20 aud が無い" "$(b_with 'delete c.aud')"
+rejected "P-20 aud が null" "$(b_with 'c.aud = null')"
+rejected "P-20 aud が空の配列" "$(b_with 'c.aud = []')"
+
+db -c "UPDATE auth.sessions SET not_after = now() + interval '1 hour' WHERE id = '$session_b'"
+accepted "P-21 セッションの期限の前" "$token_b"
+db -c "UPDATE auth.sessions SET not_after = now() - interval '1 second' WHERE id = '$session_b'"
+rejected "P-21 セッションの期限の後" "$token_b"
+db -c "UPDATE auth.sessions SET not_after = NULL WHERE id = '$session_b'"
+db -c "UPDATE auth.users SET banned_until = now() + interval '1 hour' WHERE id = '$auth_b'"
+rejected "P-21 停止中" "$token_b"
+db -c "UPDATE auth.users SET banned_until = now() - interval '1 second' WHERE id = '$auth_b'"
+accepted "P-21 停止が明けた後" "$token_b"
+
+# PostgREST は時計のずれを 30 秒まで許す
+expired="$(b_with 'c.iat -= 7200; c.exp = c.iat + 3600')"
+for path in "GET /communities?select=id" "POST /rpc/get_own_profile"; do
+  code="$(req "${path%% *}" "${path#* }" "$expired")"
+  [[ "$code" == "401" ]] || fail "P-22 $path: expected 401 got $code"
+  grep -q '"code":"PGRST303"' /tmp/omh-pgrst-body || fail "P-22 $path: PGRST303 のはずでした"
+done
+
+# anon は入口を通り、表と関数の権限が無くて失敗する
+for token in "" "$ANON_KEY"; do
+  for path in "GET /communities?select=id" "POST /rpc/get_own_profile"; do
+    code="$(req "${path%% *}" "${path#* }" "$token")"
+    [[ "$code" == "401" ]] || fail "P-23 anon $path: expected 401 got $code"
+    grep -q '"code":"42501"' /tmp/omh-pgrst-body || fail "P-23 anon $path: 42501 のはずでした"
+  done
+done
+code="$(req GET "/communities?select=id" "$SERVICE_ROLE_KEY")"
+[[ "$code" == "200" ]] || fail "P-23 service_role GET: expected 200 got $code"
+code="$(req PATCH "/communities?id=is.null" "$SERVICE_ROLE_KEY" '{"comment":null}')"
+[[ "$code" == "204" ]] || fail "P-23 service_role PATCH: expected 204 got $code"
+
+# Auth に頼み、応答を返す。$1 は状態コード、$2 はパス、$3 はトークン、$4 は本文
+auth() {
+  local code
+  code="$(curl -sS -o /tmp/omh-auth-body -w "%{http_code}" -X POST "${API_URL}/auth/v1$2" \
+    -H "apikey: ${ANON_KEY}" -H "Authorization: Bearer $3" -H "Content-Type: application/json" -d "$4")"
+  if [[ "$code" != "$1" ]]; then
+    echo "postgrest-smoke: Auth $2: expected $1 got $code" >&2
+    cat /tmp/omh-auth-body >&2
+    exit 1
+  fi
+  cat /tmp/omh-auth-body
+}
+field() {
+  node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).$1"
+}
+# メールを送らずに、メールのログインと同じ形のセッションを作る
+login() {
+  local hash
+  hash="$(auth 200 /admin/generate_link "$SERVICE_ROLE_KEY" "{\"type\":\"magiclink\",\"email\":\"$login_email\"}" | field hashed_token)"
+  auth 200 /verify "$ANON_KEY" "{\"type\":\"email\",\"token_hash\":\"$hash\"}"
+}
+auth 200 /admin/users "$SERVICE_ROLE_KEY" "{\"email\":\"$login_email\",\"email_confirm\":true}" >/dev/null
+
+phone="$(login)"
+phone_first="$(field access_token <<<"$phone")"
+phone_token="$(auth 200 "/token?grant_type=refresh_token" "$ANON_KEY" \
+  "{\"refresh_token\":\"$(field refresh_token <<<"$phone")\"}" | field access_token)"
+pc_token="$(login | field access_token)"
+[[ "$phone_first" != "$phone_token" ]] || fail "P-24 トークンが更新されていません"
+accepted "P-24 ログイン" "$pc_token"
+accepted "P-24 更新して受け取ったもの" "$phone_token"
+accepted "P-24 更新の前のもの" "$phone_first"
+
+auth 204 "/logout?scope=local" "$phone_token" '{}'
+rejected "P-25 この端末" "$phone_token"
+rejected "P-25 この端末の、更新の前のもの" "$phone_first"
+accepted "P-25 別の端末" "$pc_token"
+
+phone_token="$(login | field access_token)"
+accepted "P-26 ログインし直し" "$phone_token"
+auth 204 "/logout?scope=global" "$phone_token" '{}'
+rejected "P-26 ログアウトした端末" "$phone_token"
+rejected "P-26 別の端末" "$pc_token"
+
+db -c "DELETE FROM auth.users WHERE id = '$auth_w'"
+rejected "P-27 退会の後" "$token_w"
+
+code="$(req POST /rpc/check_api_request "$token_b" '{}')"
+[[ "$code" == "404" ]] || fail "P-28 expected 404 got $code"
+
+echo "postgrest-smoke: P-01..P-28 / F-helper-04 OK"
+
+db >/dev/null <<'SQL'
+DELETE FROM public.profiles p USING auth.users u WHERE u.id = p.auth_user_id AND u.email = 'smoke-login@example.com';
+DELETE FROM auth.users WHERE email = 'smoke-login@example.com';
 SELECT omh_test.cleanup_standard();
 -- 以前の通しでメンバーだけ消えた空グループが残ることがある
 DELETE FROM public.communities WHERE name = 'APIグループ';

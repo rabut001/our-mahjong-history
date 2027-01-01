@@ -85,7 +85,7 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 |----|--------|------|
 | DB / RLS（主） | pgTAP（`supabase test db`。`supabase/tests/*_test.sql`） | [test-cases.md](test-cases.md)。権限行列、制約、関数。成功より、他グループ・未ログイン・墓石・未所属が失敗することを厚くする |
 | DB 静的検査 | `supabase db lint` / `db advisors` / 権限の検査 / `auth.uid()` 検査 | 型、RLS 付け忘れ、`search_path`、表と関数の権限、本人取得。[DB の静的検査](#db-の静的検査) |
-| PostgREST（副） | ローカル Auth の JWT + anon キー | [test-cases.md](test-cases.md) の `P-*`。GRANT・RPC 公開 |
+| PostgREST（副） | ローカル Auth の JWT + anon キー | [test-cases.md](test-cases.md) の `P-*`。GRANT・RPC 公開・[データ API の入口](er.md#データ-api-の入口) |
 | 同時の操作 | 2 つの `psql` 接続 | [test-cases.md](test-cases.md) の `X-*`。ロックと、後から確定した側の判定 |
 | アプリ単体 | Vitest | ポイント計算・順位・整形（[calc-cases.md](calc-cases.md)）と、バリデーションなどの純関数（ケースの文書は持たない）。権限には使わない |
 | アプリ静的検査 | ESLint / `tsc` / Prettier | 型と体裁。有効な `type="button"` に `onClick` が無いものを落とす |
@@ -125,7 +125,7 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 スクリプトは `supabase/ci/`。
 
 - `check-grants.sh` は、一覧に無い権限があっても、一覧にある権限が無くても落とす。`--remote` を付けると、同じ検査を本番に対して行う（[反映の手順](development.md#本番への-migration-の反映)）。`--remote=<ref>` なら、ほかのプロジェクトに対して行う
-- 権限の一覧に `anon` と `PUBLIC` の表・関数の行を足さない。未ログインはすべて不可
+- 権限の一覧に `anon` と `PUBLIC` の表・関数の行を足さない。未ログインはすべて不可。例外は[データ API の入口](er.md#データ-api-の入口)の関数だけ
 - 一覧で `EXECUTE (DEFINER)` を `authenticated` に付けるのは、意図して公開する関数だけ
 - `auth.uid()` の検査は、新しい関数も自動で対象になる。例外は `allowlist.json` の `authUidExclude` に書く
 

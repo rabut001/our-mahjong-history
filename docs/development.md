@@ -49,6 +49,7 @@ CI と同じ内容を手元で実行する。ホストからでもコンテナ�
 |------------|--------------|
 | migration | [DB の変更を確かめる流れ](#db-の変更を確かめる流れ)。必ず行う |
 | `@supabase/*`、`next`、`proxy.ts`、`web/src/lib/supabase/`、認証の設定 | Google と LINE のログイン、メールでの登録、パスワード再設定、退会 |
+| [データ API の入口](er.md#データ-api-の入口)の関数 | migration を反映する前からログインしていたブラウザで、反映の後もそのまま読み書きできること。ログアウトし、ログインし直しても同じこと |
 | 退会に関わる関数やコード | 退会した後にログインできないこと。Auth の利用者が消えていること |
 | ログイン・登録の画面 | スマホの実機でのログイン |
 
@@ -183,3 +184,31 @@ PR のマージでは反映されない。migration を含む PR をマージし
 5. `bash supabase/ci/check-grants.sh --remote` で、本番の権限が[許可の一覧](tech-stack.md#db-の静的検査)と一致することを確かめる。CI と同じ検査で、読み取りだけ。違いが出たら、そこで止めてユーザーに報告する。本番を直接直さず、原因を調べて migration で直す
 
 アプリはマージで先にデプロイされる。反映前の DB で壊れる変更は、先に migration だけを反映できるように PR を分ける。
+
+### データ API の入口の関数を止める
+
+[入口の関数](er.md#データ-api-の入口)に問題があると、ログイン中の全員が読み書きできなくなる。反映した直後は、本番でログインし、画面を開いて保存できることを必ず見る。だめなら、Dashboard の SQL Editor（データ API を通らない）で止める。アプリのデプロイは戻さなくてよい。
+
+1. 関数を、何もしない中身に替える。次の要求から効く
+
+   ```sql
+   create or replace function private.check_api_request() returns void
+   language sql stable security definer set search_path = '' as 'select';
+   ```
+
+2. それでも直らないときは、呼ぶ設定を外す
+
+   ```sql
+   alter role authenticator reset pgrst.db_pre_request;
+   notify pgrst, 'reload config';
+   ```
+
+どちらの場合も、関数は消さない。設定が残ったまま関数が無くなると、すべての要求が失敗する。`alter role … reset all` も使わない。ほかの設定まで消える。
+
+原因が分かったら、直した関数を新しい migration で入れる（`create or replace function`）。2 を行ったときは、同じ migration で設定も付け直す。
+
+今の設定は、次で見られる。`pgrst.db_pre_request=private.check_api_request` があれば、呼ばれている。
+
+```sql
+select setconfig from pg_db_role_setting where setrole = 'authenticator'::regrole;
+```

@@ -381,9 +381,24 @@ RLS とは別に、ロールごとの権限（GRANT）が要る。どのロー�
 
 - 既定の権限は無い。表・シーケンス・関数は、作っただけでは `postgres` しか使えない。どの環境でも同じ
 - 作る migration の中で、使うロールにだけ GRANT する。`authenticated` の INSERT と UPDATE は、列を並べて付ける。一覧も同じ変更の中で直す。権限を出さないものも「権限なし」と書く
-- `anon` と `PUBLIC` には付けない
+- `anon` と `PUBLIC` には付けない。例外は、[データ API の入口](#データ-api-の入口)の関数と、それを呼ぶための `private` の USAGE を、`anon` に付けることだけ
 - `service_role` にも自動では付かない。サーバー側で使うときだけ GRANT する
 - policy の式や、SECURITY INVOKER の関数・trigger 関数の中で呼ぶ関数は、呼び出し人の権限で動く。`authenticated` にも EXECUTE が要る
+
+### データ API の入口
+
+データ API（PostgREST）は、どの要求でも、本体の前に `private.check_api_request` を呼ぶ。ここで断った要求は、表にも RPC にも届かない。
+
+| 要求 | 決まり |
+|------|--------|
+| 利用者のトークン | 次のすべてを満たすものだけを通す。宛先（`aud`）が `authenticated`。トークンの `session_id` のセッションが、本人のもので、続いている（`auth.sessions` に行があり、期限を過ぎていない）。利用者が停止中でない |
+| 未ログイン（`anon`）、管理用の鍵（`service_role`） | セッションが無いので、そのまま通す。何ができるかは[権限](#権限の付け方)で決まる |
+
+- ログアウトするとセッションの行が消えるので、その端末のトークンは、期限が残っていても使えない。全端末のログアウトと、`auth.users` の削除でも同じ。トークンを更新してもセッションは変わらない
+- 断るときは、状態コード 401、`code` は `session_invalid`。トークンそのものの期限切れと署名の誤りは、この関数より前に PostgREST が 401 で断る
+- `session_id` の無いトークンは通さない。テストで作るトークンにも、`auth.sessions` の行を用意する
+- 呼ぶ設定は、`authenticator` ロールの `pgrst.db_pre_request`。migration で付ける。関数だけを消すと、データ API のすべての要求が失敗する（[止め方と戻し方](development.md#データ-api-の入口の関数を止める)）
+- RLS とは役割が違う。入口はトークンが使えるかだけを見て、どの行を読み書きできるかは RLS が決める
 
 ---
 
@@ -453,6 +468,7 @@ Server Action から `supabase.rpc` で呼ぶ。`authenticated` だけが実行�
 | 関数 | 呼ばれ方 | 内容 |
 |------|----------|------|
 | `private.is_community_member(community_id uuid)` | RLS の policy | 呼び出し人の利用中プロフィールが、その麻雀グループに所属しているか。各表の policy はこれに寄せる。policy の式は呼び出し人の権限で評価されるため、`authenticated` には `EXECUTE` を出す。`anon` には出さない |
+| `private.check_api_request()` | データ API の、すべての要求の前 | [トークンが使えるか](#データ-api-の入口)を確かめる。要求のロールで呼ばれるため、`anon`、`authenticated`、`service_role` に `EXECUTE` を出す |
 | `private.handle_new_user` | `auth.users` の INSERT の trigger | 利用中の `profiles` を 1 行作る |
 | `private.trg_check_match_on_commit` | `matches` の INSERT と使用ルールの UPDATE、`match_results` の INSERT / UPDATE / DELETE の、確定のときの trigger | [試合がそろっていること](#試合がそろっていることの決まり)を確かめる。`anon` / `authenticated` に `EXECUTE` を出さない |
 | `private.trg_append_activity_log` | 業務表の AFTER INSERT / UPDATE / DELETE の trigger | [操作ログ](#操作ログ-activity_logs)を 1 行足す。`anon` / `authenticated` に `EXECUTE` を出さない |

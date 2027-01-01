@@ -7,7 +7,9 @@ SELECT ok(
   (SELECT bool_and(prosecdef AND array_to_string(proconfig, ',') LIKE '%search_path=%')
    FROM pg_proc p
    JOIN pg_namespace n ON n.oid = p.pronamespace
-   WHERE (n.nspname = 'private' AND p.proname IN ('is_community_member', 'trg_append_activity_log'))
+   WHERE (n.nspname = 'private' AND p.proname IN (
+     'is_community_member', 'check_api_request', 'trg_append_activity_log'
+   ))
       OR (n.nspname = 'public' AND p.proname IN (
         'create_community', 'join_community', 'leave_community', 'withdraw_account',
         'issue_invite_code', 'get_own_profile'
@@ -23,14 +25,15 @@ SELECT ok(
     WHERE n.nspname IN ('public', 'private')
       AND p.proname IN (
         'create_community', 'join_community', 'leave_community', 'withdraw_account',
-        'issue_invite_code', 'get_own_profile', 'is_community_member'
+        'issue_invite_code', 'get_own_profile', 'is_community_member', 'check_api_request'
       )
       AND lower(a) IN ('user_id', 'auth_user_id', 'uid', 'p_user_id', 'p_auth_user_id', 'p_uid')
   )
-  AND EXISTS (
-    SELECT 1 FROM pg_proc p
+  AND (
+    SELECT count(*) = 2 AND bool_and(p.prosrc ~* 'auth\.uid\s*\(')
+    FROM pg_proc p
     JOIN pg_namespace n ON n.oid = p.pronamespace
-    WHERE n.nspname = 'private' AND p.proname = 'is_community_member' AND p.prosrc ~* 'auth\.uid\s*\('
+    WHERE n.nspname = 'private' AND p.proname IN ('is_community_member', 'check_api_request')
   )
   AND (
     SELECT bool_and(p.prosrc ~* 'auth\.uid\s*\(')
