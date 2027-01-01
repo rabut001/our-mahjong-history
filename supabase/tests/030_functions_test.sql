@@ -592,6 +592,7 @@ SELECT is(
   'F-join-06 lower'
 );
 RESET ROLE;
+SELECT omh_test.set_auth(NULL);
 INSERT INTO public.communities (id, name) VALUES ('c0000000-0000-4000-8000-0000000000e6', '別名');
 INSERT INTO public.community_memberships (community_id, user_id)
 VALUES ('c0000000-0000-4000-8000-0000000000e6', omh_test.profile_a());
@@ -625,6 +626,7 @@ SELECT throws_ok($q$SELECT public.join_community('ABCDEFGHJK')$q$, '42501', NULL
 RESET ROLE;
 
 RESET ROLE;
+SELECT omh_test.set_auth(NULL);
 INSERT INTO public.communities (id, name) VALUES ('c0000000-0000-4000-8000-0000000000e3', '期限当日');
 INSERT INTO public.community_memberships (community_id, user_id)
 VALUES ('c0000000-0000-4000-8000-0000000000e3', omh_test.profile_a());
@@ -655,6 +657,30 @@ SELECT is(
 );
 SELECT throws_ok($q$SELECT public.join_community('XPRD000001')$q$, 'P0002', NULL, 'F-join-09');
 RESET ROLE;
+
+SELECT omh_test.set_auth(omh_test.auth_a());
+SET LOCAL ROLE authenticated;
+DELETE FROM public.community_memberships
+WHERE community_id = omh_test.community_1() AND user_id = omh_test.profile_c();
+RESET ROLE;
+SELECT omh_test.set_auth(omh_test.auth_c());
+SET LOCAL ROLE authenticated;
+SELECT throws_ok(
+  $q$SELECT public.join_community('ABCDEFGHJK')$q$,
+  'P0002',
+  '招待コードが無効です',
+  'F-join-10'
+);
+RESET ROLE;
+SELECT is(
+  (SELECT count(*)::int FROM public.community_memberships
+   WHERE community_id = omh_test.community_1() AND user_id = omh_test.profile_c()),
+  0,
+  'F-join-10 not a member'
+);
+-- 以降のケース用に C を戻す
+INSERT INTO public.community_memberships (community_id, user_id)
+VALUES (omh_test.community_1(), omh_test.profile_c());
 
 SELECT omh_test.set_auth(omh_test.auth_a());
 SET LOCAL ROLE authenticated;

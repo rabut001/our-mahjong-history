@@ -14,8 +14,11 @@ fi
 auth_a="a0000000-0000-4000-8000-000000000001"
 auth_b="a0000000-0000-4000-8000-000000000002"
 auth_c="a0000000-0000-4000-8000-000000000003"
+auth_l="a0000000-0000-4000-8000-000000000004"
+profile_a="b0000000-0000-4000-8000-000000000001"
 profile_b="b0000000-0000-4000-8000-000000000002"
 profile_c="b0000000-0000-4000-8000-000000000003"
+profile_l="b0000000-0000-4000-8000-000000000004"
 group="c0000000-0000-4000-8000-000000000001"
 first_app="omh-concurrency-first"
 
@@ -51,7 +54,7 @@ COMMIT;
 SQL
 }
 
-# 標準フィクスチャ（グループ 1 に A と C、招待コード ABCDEFGHJK）を入れてから、2 つの接続を重ねる。
+# 標準フィクスチャ（グループ 1 に A と C、所属の無い L、招待コード ABCDEFGHJK）を入れてから、2 つの接続を重ねる。
 # 先の接続は、自分の SQL の後、後の接続がロックを待つか終わるまで確定しない。
 overlap() {
   local first_user="$1" first_sql="$2" second_user="$3" second_sql="$4"
@@ -108,4 +111,44 @@ overlap \
 [[ "$(count "public.community_memberships WHERE community_id = '$group' AND user_id = '$profile_b'")" == 1 ]] \
   || fail "X-02 参加した人が残っていません"
 
-echo "membership-concurrency: X-01..X-02 OK"
+remove_c="DELETE FROM public.community_memberships WHERE community_id = '$group' AND user_id = '$profile_c'"
+
+overlap "$auth_a" "$remove_c" "$auth_c" "SELECT public.join_community('ABCDEFGHJK')"
+[[ "$second_status" != 0 && "$second_out" == *招待コードが無効です* ]] || fail "X-03 参加は失敗するはずでした"
+[[ "$(count "public.community_memberships WHERE community_id = '$group' AND user_id = '$profile_c'")" == 0 ]] \
+  || fail "X-03 外した人が所属しています"
+
+overlap "$auth_a" "$remove_c" "$auth_c" \
+  "INSERT INTO public.community_invite_codes (community_id, code, expires_at, created_by) VALUES ('$group', 'ABCDEFGHJM', now() + interval '1 day', '$profile_c')" \
+  "DELETE FROM public.community_invite_codes WHERE community_id = '$group';"
+[[ "$second_status" != 0 ]] || fail "X-04 発行は失敗するはずでした"
+[[ "$(count "public.community_invite_codes WHERE community_id = '$group'")" == 0 ]] || fail "X-04 コードが残っています"
+
+remove_a="DELETE FROM public.community_memberships WHERE community_id = '$group' AND user_id = '$profile_a'"
+
+overlap "$auth_a" "$remove_c" "$auth_c" "$remove_a"
+[[ "$second_status" != 0 && "$second_out" == *所属メンバーだけです* ]] || fail "X-08 後の除名は失敗するはずでした"
+[[ "$(count "public.community_memberships WHERE community_id = '$group' AND user_id = '$profile_a'")" == 1 ]] \
+  || fail "X-08 先に除名した人が残っていません"
+[[ "$(count "public.tournaments WHERE community_id = '$group'")" == 1 ]] || fail "X-08 大会が残っていません"
+
+withdraw="SELECT public.withdraw_account()"
+overlap "$auth_c" "$withdraw" "$auth_c" "$remove_a"
+[[ "$second_status" != 0 && "$second_out" == *所属メンバーだけです* ]] || fail "X-09 除名は失敗するはずでした"
+[[ "$(count "public.community_memberships WHERE community_id = '$group' AND user_id = '$profile_a'")" == 1 ]] \
+  || fail "X-09 残る人が所属していません"
+
+join="SELECT public.join_community('ABCDEFGHJK')"
+overlap "$auth_l" "$withdraw" "$auth_l" "$join"
+[[ "$second_status" != 0 && "$second_out" == *利用中プロフィールが必要です* ]] || fail "X-10 参加は失敗するはずでした"
+[[ "$(count "public.community_memberships WHERE user_id = '$profile_l'")" == 0 ]] || fail "X-10 退会した人が所属しています"
+
+overlap "$auth_l" "$withdraw" "$auth_l" "SELECT public.create_community('X-11')"
+[[ "$second_status" != 0 && "$second_out" == *利用中プロフィールが必要です* ]] || fail "X-11 作成は失敗するはずでした"
+[[ "$(count "public.community_memberships WHERE user_id = '$profile_l'")" == 0 ]] || fail "X-11 退会した人が所属しています"
+
+overlap "$auth_l" "$join" "$auth_l" "$withdraw"
+[[ "$second_status" == 0 ]] || fail "X-12 退会も成功するはずでした"
+[[ "$(count "public.community_memberships WHERE user_id = '$profile_l'")" == 0 ]] || fail "X-12 退会した人が所属しています"
+
+echo "membership-concurrency: X-01..X-04 / X-08..X-12 OK"

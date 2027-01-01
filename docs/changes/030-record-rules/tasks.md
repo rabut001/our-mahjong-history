@@ -6,8 +6,8 @@
 
 - [x] 操作ログの列と、麻雀グループが消えた記録。退会の順番（`20270102010000_activity_log_details.sql`）
 - [x] 最後の 1 人の判定を順番に処理する（`20270102020000_lock_community_on_leave.sql`）
-- [ ] 除名で招待コードを無効にする（`20270102030000_revoke_invite_on_removal.sql`）
-- [ ] 除名の確認ダイアログ
+- [x] 除名で招待コードを無効にする（`20270102030000_revoke_invite_on_removal.sql`）
+- [x] 除名の確認ダイアログ
 - [ ] `bash scripts/check.sh` の `web`、`db`、`e2e`
 
 ## 2 変えられる列と親の関係

@@ -235,9 +235,10 @@ erDiagram
 - 再発行は旧行を消して新しい行を入れる（差し替え）。旧コードは無効。期限だけ延ばす操作は持たない（再発行する）
 - アプリの業務操作としては行の UPDATE は使わない（RLS 上 UPDATE を許可しても、再発行は差し替え）
 - 期限切れまで何度でも使える。使用回数の上限は持たない
+- 除名（操作した人と、外れる人が違う `community_memberships` の DELETE）で、その麻雀グループの行を trigger が消す。離脱と退会では消さない。操作した人が取れないとき（SQL Editor など）も消さない
 - 未所属者はこの表を SELECT できない
 - 参加は `join_community`（引数はコード）。未所属者が `community_memberships` へ直接 INSERT することは許可しない
-- 発行は所属メンバーの直接 INSERT。保存前に大文字化する（小文字で入れても大文字で保存）。I / L / O / U は発行時に受け付けない（CHECK）。参加時は大小無視、Crockford の別名（`I`/`L` → `1`、`O` → `0`）を正規化して照合する
+- 発行は所属メンバーの直接 INSERT。除名と重なったときは、除名の確定を待ち、その後の所属で判定する（trigger）。保存前に大文字化する（小文字で入れても大文字で保存）。I / L / O / U は発行時に受け付けない（CHECK）。参加時は大小無視、Crockford の別名（`I`/`L` → `1`、`O` → `0`）を正規化して照合する
 
 ## 操作ログ `activity_logs`
 
@@ -273,6 +274,8 @@ erDiagram
 | 離脱 | `community_memberships` / `delete` | 操作者と対象の人が同じ |
 | 退会 | `community_memberships` / `delete` | 離脱と同じ形で、`created_at` がその人の `profiles.withdrawn_at` と同じ |
 | 麻雀グループが消えた | `communities` / `delete` | 最後の 1 人が抜けたときは、その人の行と日時が同じ |
+
+除名で無効になった招待コードは、別の行にしない。除名の行があれば、コードも無効になっている。
 
 ## 削除方針
 
@@ -344,12 +347,13 @@ Server Action から `supabase.rpc` で呼ぶ。`authenticated` だけが実行�
 | 関数 | 戻り | 内容 |
 |------|------|------|
 | `create_community(name text, comment text 省略可)` | 麻雀グループ ID | `communities` と、自分の `community_memberships` を INSERT |
-| `join_community(code text)` | 麻雀グループ ID | 招待コードを正規化して照合し、自分の `community_memberships` を INSERT。既に所属していれば何もしない |
+| `join_community(code text)` | 麻雀グループ ID | 招待コードを正規化して照合し、自分の `community_memberships` を INSERT。既に所属していれば何もしない。除名と重なったときは、除名の確定を待ってから照合する |
 | `leave_community(community_id uuid)` | なし | 自分のメンバーシップを DELETE。最後の 1 人なら麻雀グループごと消える |
 | `withdraw_account()` | なし | すべての麻雀グループから離脱し（最後の 1 人なら麻雀グループごと消える）、[墓石](#プロフィール-profiles)にする。操作ログに本人が残るよう、この順にする。`auth.users` は消さない |
 
 - 作成と参加を関数にするのは、所属で判定する RLS では、まだ所属していない人がメンバーシップを書けないため。`community_id` が分かれば INSERT できる policy も採らない。麻雀グループ ID を推測して、コードなしで参加できてしまう
-- 除名は関数にしない。所属メンバーが `community_memberships` を直接 DELETE する
+- 除名は関数にしない。所属メンバーが `community_memberships` を直接 DELETE する。招待コードを無効にするのは trigger。同じ trigger が、麻雀グループの行をロックした後の状態で、除名する人の所属を見直す。重なった除名・離脱・退会で、もう所属していなければ断る。1 つの文で自分と相手の行を一緒に消すことも断る
+- `create_community`、`join_community`、`withdraw_account` は、先に自分の `profiles` の行をロックする。本人の操作が重なっても、退会した人の所属は残らない
 - 最後のメンバーシップが消えたら、trigger が麻雀グループごと消す。`leave_community`、`withdraw_account`、直接 DELETE のどれでも孤児を残さない。1 つの文で何人分消えても、文の終わりに 1 度だけ判定する。判定の前に麻雀グループの行をロックし、重なった離脱・除名・参加の確定を待つ
 
 **退会の流れ**

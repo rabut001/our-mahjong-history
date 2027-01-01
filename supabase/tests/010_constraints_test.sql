@@ -244,9 +244,122 @@ SELECT is(
   omh_test.profile_c(),
   'C-memberships-03 participant remains'
 );
--- 以降の RLS 用に C を戻す
+
+-- C-memberships-04〜09: 除名と招待コード。グループ 1 のコードは C-memberships-03 の除名で消えている
+CREATE FUNCTION omh_test.invites(community uuid)
+RETURNS integer
+LANGUAGE sql
+AS $$ SELECT count(*)::int FROM public.community_invite_codes WHERE community_id = community $$;
+-- C を所属に、招待コードをグループ 1 と 2 に戻す
+CREATE FUNCTION omh_test.restore_member_and_invites()
+RETURNS void
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  PERFORM omh_test.set_auth(NULL);
+  INSERT INTO public.community_memberships (community_id, user_id)
+  VALUES (omh_test.community_1(), omh_test.profile_c())
+  ON CONFLICT DO NOTHING;
+  INSERT INTO public.community_invite_codes (community_id, code, expires_at, created_by) VALUES
+    (omh_test.community_1(), 'ABCDEFGHJK', now() + interval '1 day', omh_test.profile_a()),
+    (omh_test.community_2(), 'ABCDEFGHJ2', now() + interval '1 day', omh_test.profile_b())
+  ON CONFLICT DO NOTHING;
+END;
+$$;
+
+SELECT omh_test.restore_member_and_invites();
+SELECT omh_test.set_auth(omh_test.auth_a());
+SET LOCAL ROLE authenticated;
+DELETE FROM public.community_memberships
+WHERE community_id = omh_test.community_1() AND user_id = omh_test.profile_c();
+RESET ROLE;
+SELECT is(omh_test.invites(omh_test.community_1()), 0, 'C-memberships-04');
+SELECT is(omh_test.invites(omh_test.community_2()), 1, 'C-memberships-04 other group');
+
+SELECT omh_test.restore_member_and_invites();
+SELECT omh_test.set_auth(omh_test.auth_c());
+SET LOCAL ROLE authenticated;
+SELECT public.leave_community(omh_test.community_1());
+RESET ROLE;
+SELECT is(omh_test.invites(omh_test.community_1()), 1, 'C-memberships-05 leave_community');
+
+SELECT omh_test.restore_member_and_invites();
+SELECT omh_test.set_auth(omh_test.auth_c());
+SET LOCAL ROLE authenticated;
+DELETE FROM public.community_memberships
+WHERE community_id = omh_test.community_1() AND user_id = omh_test.profile_c();
+RESET ROLE;
+SELECT is(
+  (SELECT count(*)::int FROM public.community_memberships
+   WHERE community_id = omh_test.community_1() AND user_id = omh_test.profile_c()),
+  0,
+  'C-memberships-05 direct delete'
+);
+SELECT is(omh_test.invites(omh_test.community_1()), 1, 'C-memberships-05 direct delete keeps the code');
+
+SELECT omh_test.restore_member_and_invites();
+DELETE FROM public.community_memberships
+WHERE community_id = omh_test.community_1() AND user_id = omh_test.profile_c();
+SELECT is(omh_test.invites(omh_test.community_1()), 1, 'C-memberships-07');
+
+SELECT omh_test.restore_member_and_invites();
+SELECT omh_test.set_auth(omh_test.auth_a());
+SET LOCAL ROLE authenticated;
+SELECT throws_ok(
+  format($q$DELETE FROM public.community_memberships WHERE community_id = %L$q$, omh_test.community_1()),
+  '42501',
+  'メンバーを外せるのは所属メンバーだけです',
+  'C-memberships-08 A'
+);
+RESET ROLE;
+SELECT omh_test.set_auth(omh_test.auth_c());
+SET LOCAL ROLE authenticated;
+SELECT throws_ok(
+  format($q$DELETE FROM public.community_memberships WHERE community_id = %L$q$, omh_test.community_1()),
+  '42501',
+  'メンバーを外せるのは所属メンバーだけです',
+  'C-memberships-08 C'
+);
+RESET ROLE;
+SELECT is(
+  (SELECT count(*)::int FROM public.community_memberships WHERE community_id = omh_test.community_1()),
+  2,
+  'C-memberships-08 members remain'
+);
+
+SELECT omh_test.set_auth(NULL);
+INSERT INTO public.communities (id, name) VALUES ('c0000000-0000-4000-8000-000000000009', '空のグループ');
+INSERT INTO public.community_memberships (community_id, user_id) VALUES
+  ('c0000000-0000-4000-8000-000000000009', omh_test.profile_a()),
+  ('c0000000-0000-4000-8000-000000000009', omh_test.profile_c());
+INSERT INTO public.community_invite_codes (community_id, code, expires_at, created_by)
+VALUES ('c0000000-0000-4000-8000-000000000009', 'ABCDEFGHJ9', now() + interval '1 day', omh_test.profile_a());
+SELECT omh_test.set_auth(omh_test.auth_a());
+SET LOCAL ROLE authenticated;
+SELECT lives_ok(
+  $q$DELETE FROM public.communities WHERE id = 'c0000000-0000-4000-8000-000000000009'$q$,
+  'C-memberships-09'
+);
+RESET ROLE;
+SELECT is(
+  (SELECT count(*)::int FROM public.community_memberships
+   WHERE community_id = 'c0000000-0000-4000-8000-000000000009')
+  + omh_test.invites('c0000000-0000-4000-8000-000000000009'),
+  0,
+  'C-memberships-09 children gone'
+);
+
+-- C は後のケースで使うので、退会する人をその場で作る
+SELECT omh_test.restore_member_and_invites();
+SELECT omh_test.insert_auth_user('a0000000-0000-4000-8000-00000000000a', 'w@example.com', true);
 INSERT INTO public.community_memberships (community_id, user_id)
-VALUES (omh_test.community_1(), omh_test.profile_c());
+SELECT omh_test.community_1(), id FROM public.profiles
+WHERE auth_user_id = 'a0000000-0000-4000-8000-00000000000a';
+SELECT omh_test.set_auth('a0000000-0000-4000-8000-00000000000a');
+SET LOCAL ROLE authenticated;
+SELECT public.withdraw_account();
+RESET ROLE;
+SELECT is(omh_test.invites(omh_test.community_1()), 1, 'C-memberships-06');
 
 -- ルール共通
 SELECT throws_ok(
@@ -1014,15 +1127,18 @@ SELECT bag_eq(
   'C-logs-07 leave_community'
 );
 
+SELECT omh_test.restore_member_and_invites();
+SELECT omh_test.set_auth(omh_test.auth_a());
 DELETE FROM public.activity_logs;
 SET LOCAL ROLE authenticated;
 DELETE FROM public.community_memberships
 WHERE community_id = omh_test.community_1() AND user_id = omh_test.profile_c();
 RESET ROLE;
+SELECT is(omh_test.invites(omh_test.community_1()), 0, 'C-logs-15 code revoked');
 SELECT bag_eq(
   'SELECT * FROM omh_test.logs()',
   $q$VALUES ('community_memberships', 'community', omh_test.community_1(), 'delete', omh_test.profile_a(), omh_test.profile_c())$q$,
-  'C-logs-09'
+  'C-logs-09 / C-logs-15'
 );
 
 SELECT omh_test.set_auth(NULL);

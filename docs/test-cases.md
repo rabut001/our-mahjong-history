@@ -85,6 +85,12 @@ DB（CHECK / UNIQUE / FK / trigger）で落とすもの。アプリ制約のう�
 | C-memberships-01 | 同じ `(community_id, user_id)` を 2 行 | seed | UNIQUE 違反 | UNIQUE (community_id, user_id) |
 | C-memberships-02 | 最後の 1 行を DELETE（グループ 1 に大会・ルールあり） | A（直接または `leave_community`） | 麻雀グループごと消える（試合・参加者も含む）。孤児なし | 最後の 1 人はグループごと消す |
 | C-memberships-03 | メンバーが 2 人以上のとき 1 行 DELETE | A が C を除名 | グループは残る。大会参加者の `user_id` は残る | 離脱・除名でメンバーシップだけ消す |
+| C-memberships-04 | A が C を除名 | A | グループ 1 の招待コードの行が消える。グループ 2 のコードは残る | 除名で招待コードを無効にする |
+| C-memberships-05 | 自分で離脱（`leave_community`、自分の行の直接 DELETE） | C | グループ 1 の招待コードは残る | 離脱では無効にしない |
+| C-memberships-06 | 退会 | グループ 1 に所属する別の人 | グループ 1 の招待コードは残る | 退会では無効にしない |
+| C-memberships-07 | `auth.uid()` なしで C の行を DELETE | super | グループ 1 の招待コードは残る | 操作した人が分からないときは除名として扱わない |
+| C-memberships-08 | 1 つの文で、グループ 1 の自分の行と相手の行を DELETE | A、C | 失敗。どちらの行も残る | 除名できるのは所属メンバーだけ。行の順番によらない |
+| C-memberships-09 | 2 人が所属する空の麻雀グループを DELETE | A | 成功。メンバーシップと招待コードも消える | 明示削除は除名として扱わない |
 
 ### ルール共通（`community_rules` / `tournament_rules`）
 
@@ -189,6 +195,7 @@ DB（CHECK / UNIQUE / FK / trigger）で落とすもの。アプリ制約のう�
 | C-logs-12 | C-logs-11 の後に L が退会（グループ 1 にはほかのメンバーがいる） | メンバーシップの `delete` が 1 行。`actor_user_id` と `target_user_id` が L。`created_at` が L の `withdrawn_at` と同じ | 退会でも残す |
 | C-logs-13 | グループ 2 の最後の 1 人の B が退会 | C-logs-07 と同じ 2 行 | 同上 |
 | C-logs-14 | 空の麻雀グループを A が DELETE | 麻雀グループの `delete` の 1 行だけ | CASCADE のぶんは足さない |
+| C-logs-15 | 招待コードがあるグループ 1 で A が C を除名 | C-logs-09 の 1 行だけ。招待コードの `delete` は足さない | 除名の行で分かる |
 
 ### 削除方針（FK のまとめ）
 
@@ -375,6 +382,7 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 | F-join-07 | RPC | 未ログイン | 失敗 | コードだけでは参加できない |
 | F-join-08 | コードを知っていても `community_memberships` 直接 INSERT | B | 失敗 | R-memberships-03 |
 | F-join-09 | 期限日の翌日以降 | B | 失敗 | その日を過ぎたら使えない |
+| F-join-10 | 除名の前に発行されたコード | A が C を除名した後の C | 失敗。メンバーシップは増えない | 除名で無効になる |
 
 ### `leave_community`
 
@@ -497,6 +505,13 @@ JWT + anon キー。画面テストにはしない。GRANT と RPC 公開の通�
 |----|----------|----------|------|------|
 | X-01 | A が `leave_community` | C が `leave_community`（グループ 1 は A と C だけ） | 両方成功し、グループ 1 が消える | 孤児を残さない |
 | X-02 | B が `join_community` | 最後の 1 人の A が `leave_community` | 両方成功し、グループ 1 と B のメンバーシップが残る | 参加した人がいるので、最後の 1 人ではない |
+| X-03 | A が C を除名 | C が `join_community` | 参加は「招待コードが無効です」で失敗し、C は所属していない | 除名で無効になる |
+| X-04 | A が C を除名 | C が招待コードを INSERT | 発行は失敗し、コードは残らない | 発行は所属メンバーだけ |
+| X-08 | A が C を除名 | C が A を除名 | 後の除名は失敗し、A の所属とグループ 1 の大会が残る | 除名できるのは所属メンバーだけ |
+| X-09 | C が `withdraw_account` | C が A を除名 | 除名は失敗し、A の所属が残る | 同上 |
+| X-10 | L が `withdraw_account` | L が `join_community` | 参加は失敗し、L の所属は残らない | 退会した人は所属しない |
+| X-11 | L が `withdraw_account` | L が `create_community` | 作成は失敗し、L の所属は残らない | 同上 |
+| X-12 | L が `join_community` | L が `withdraw_account` | 両方成功し、L の所属は残らない | 退会は、確定した参加も消す |
 
 ---
 

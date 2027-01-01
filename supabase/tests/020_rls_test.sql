@@ -324,8 +324,11 @@ SELECT is(
   1,
   'R-memberships-06 participant remains'
 );
+-- 以降のケース用に、C と、除名で消えた招待コードを戻す
 INSERT INTO public.community_memberships (community_id, user_id)
 VALUES (omh_test.community_1(), omh_test.profile_c());
+INSERT INTO public.community_invite_codes (community_id, code, expires_at, created_by)
+VALUES (omh_test.community_1(), 'ABCDEFGHJK', now() + interval '1 day', omh_test.profile_a());
 SELECT omh_test.set_auth(omh_test.auth_b());
 SET LOCAL ROLE authenticated;
 SELECT is(

@@ -70,6 +70,8 @@ with expected_list (kind, object, grantee, privileges) as (
     ('function', 'private.tg_set_updated_at()', '全ロール', '権限なし'),
     ('function', 'private.trg_append_activity_log()', '全ロール', '権限なし (DEFINER)'),
     ('function', 'private.trg_delete_community_if_last_member()', '全ロール', '権限なし (DEFINER)'),
+    ('function', 'private.trg_revoke_invite_code_on_removal()', '全ロール', '権限なし (DEFINER)'),
+    ('function', 'private.trg_invite_code_issuer_is_member()', '全ロール', '権限なし (DEFINER)'),
     ('function', 'private.trg_protect_profile_tombstone()', '全ロール', '権限なし'),
     ('function', 'private.trg_uppercase_invite_code()', '全ロール', '権限なし'),
     ('function', 'private.trg_prevent_used_tournament_rule_update()', '全ロール', '権限なし'),
