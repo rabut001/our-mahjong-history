@@ -237,6 +237,23 @@ SELECT is_empty('SELECT 1 FROM auth.users WHERE id = (SELECT id FROM big_user)',
 SELECT omh_test.insert_metadata(id, '{"a":1}') FROM big_user;
 SELECT lives_ok('SELECT omh_test.update_metadata(NULL)', 'F-signup-12 空にする');
 
+INSERT INTO auth.users (id, aud, role, email, encrypted_password, raw_app_meta_data)
+VALUES (
+  'a0000000-0000-4000-8000-0000000000f7', 'authenticated', 'authenticated', 'authuser@example.com', 'x',
+  '{"provider":"email"}'
+);
+SELECT is(
+  (SELECT encrypted_password FROM auth.users WHERE id = 'a0000000-0000-4000-8000-0000000000f7'),
+  NULL, 'F-authuser-01 INSERT'
+);
+UPDATE auth.users SET encrypted_password = 'y', last_sign_in_at = now()
+WHERE id = 'a0000000-0000-4000-8000-0000000000f7';
+SELECT results_eq(
+  $q$SELECT encrypted_password::text, last_sign_in_at FROM auth.users
+     WHERE id = 'a0000000-0000-4000-8000-0000000000f7'$q$,
+  'VALUES (NULL::text, now())', 'F-authuser-01 UPDATE'
+);
+
 SELECT omh_test.set_auth(omh_test.auth_a());
 SET LOCAL ROLE authenticated;
 SELECT throws_ok(

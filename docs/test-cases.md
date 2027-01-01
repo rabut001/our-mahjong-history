@@ -609,6 +609,12 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 | F-signup-14 | Google / LINE での登録 | — | `display_name_decided_at` が入る | 決め済みとする |
 | F-signup-15 | メールで登録した人に、後から Google / LINE の情報を足す UPDATE | — | 表示名も印も変わらない | 決めるのは本人だけ |
 
+### Auth の利用者
+
+| ID | 操作 | アクター | 期待 | 根拠 |
+|----|------|----------|------|------|
+| F-authuser-01 | パスワードを付けた `auth.users` INSERT と、パスワードを書く UPDATE | — | どちらも成功し、`encrypted_password` は空 | [パスワードを持たない](er.md#auth-の利用者) |
+
 ---
 
 ## PostgREST（副）
@@ -647,6 +653,7 @@ JWT + anon キー。画面テストにはしない。GRANT と RPC 公開、デ�
 | P-31 | `POST /signup` と `POST /otp`。`data` が 10,000 バイトより大きい | 413。`auth.users`、`auth.identities`、`profiles` のどれも増えない |
 | P-32 | `POST /signup`。`data` は表示名だけ | 成功。`profiles` の表示名は「名前未設定」。その人のログイン、パスワードと `display_name` の変更、変えた後のログインもできる |
 | P-33 | P-32 の人の `PUT /user`。`data` が 20,000 バイトより大きい | 413。`raw_user_meta_data` は変わらない |
+| P-35 | `POST /signup`、`PUT /user`、`POST /admin/users` でパスワードを付ける。その後に `POST /token?grant_type=password` | 付ける操作は成功し、`encrypted_password` は空。パスワードでのログインは失敗する |
 
 ### 要求を受け付けるトークン
 
@@ -721,7 +728,7 @@ ID は付けない。
 | `C-daily-*`、メタ `M-16` | `supabase/tests/100_daily_writes_test.sql` |
 | RLS `R-*`、メタ `M-01`、`M-02`、`M-02b`、`M-11` | `supabase/tests/020_rls_test.sql` |
 | 関数 `F-*`（下の 2 行を除く）、メタ `M-06`、`M-10`、`M-12` | `supabase/tests/030_functions_test.sql` |
-| `F-signup-*` | `supabase/tests/040_auth_test.sql` |
+| `F-signup-*`、`F-authuser-*` | `supabase/tests/040_auth_test.sql` |
 | メタ `M-13` | `supabase/ci/check-grants.sh`（本番にも同じものを実行する） |
 | メタ `M-14` | `supabase/tests/050_staging_seed_test.sql` |
 | PostgREST `P-*`、`F-helper-04` | `supabase/ci/postgrest-smoke.sh` |

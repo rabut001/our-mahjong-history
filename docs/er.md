@@ -300,9 +300,15 @@ DB で確かめないもの:
 - 届くのは、アプリからは表示名だけ、Google / LINE からは名前、アイコンの URL、メールアドレス、ID など。ふつうは 1,000 バイトに届かないので、上限はその 10 倍以上になる
 - 後からの上限が 2 倍なのは、Google / LINE でのログインが、今ある情報に届いた情報を足して書くため。登録のときの上限まで入っていても、ログインできる
 - 前より大きくならない更新は、上限を超えていても通す
-- この列を変えない更新（パスワード、トークン、ログインの日時など）と、退会は見ない
+- この列を変えない更新（トークン、ログインの日時など）と、退会は見ない
 - 超えたら、登録も更新も取り消し、Auth の API が状態コード 413 を返す
 - `auth.identities.identity_data` は、登録のときは同じ内容を同じトランザクションで書くので、一緒に取り消される
+
+### Auth の利用者
+
+`auth.users` の trigger で、次を守る。アプリからでも、Auth の API からでも同じ。
+
+- **パスワードを持たない**: `encrypted_password` は、登録でも更新でも、いつも空にする（`private.trg_clear_password`）。書く操作は失敗させない。Auth は、メールのコードでの登録でも、使わないパスワードを作って書くため
 
 ---
 
@@ -555,6 +561,7 @@ Server Action が、ログイン中の本人として `withdraw_account` を呼�
 | `private.check_api_request()` | データ API の、すべての要求の前 | [トークンが使えるか](#データ-api-の入口)を確かめる。要求のロールで呼ばれるため、`anon`、`authenticated`、`service_role` に `EXECUTE` を出す |
 | `private.handle_new_user` | `auth.users` の INSERT の trigger | 利用中の `profiles` を 1 行作る |
 | `private.trg_limit_user_metadata` | `auth.users` の INSERT と、`raw_user_meta_data` を変える UPDATE の trigger | [大きさ](#登録のときに届く情報の大きさ)を見る。どのロールにも `EXECUTE` を出さない（trigger は、作るときにだけ権限を見るので、Auth の書き込みでも動く） |
+| `private.trg_clear_password` | `auth.users` の INSERT と、`encrypted_password` を書く UPDATE の trigger | [パスワードを空にする](#auth-の利用者)。同上 |
 | `private.trg_check_match_on_commit` | `matches` の INSERT と使用ルールの UPDATE、`match_results` の INSERT / UPDATE / DELETE の、確定のときの trigger | [試合がそろっていること](#試合がそろっていることの決まり)を確かめる。`anon` / `authenticated` に `EXECUTE` を出さない |
 | `private.trg_append_activity_log` | 業務表の AFTER INSERT / UPDATE / DELETE の trigger | [操作ログ](#操作ログ-activity_logs)を 1 行足す。`anon` / `authenticated` に `EXECUTE` を出さない |
 | `private.trg_limit_row_count` | 親のある表の INSERT の trigger（文ごと） | [件数の上限](#件数の上限)を見る。`anon` / `authenticated` に `EXECUTE` を出さない |

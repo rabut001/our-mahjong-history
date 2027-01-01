@@ -452,7 +452,24 @@ for size in 20000 900000; do
 done
 rm -f /tmp/omh-auth-big
 
-echo "postgrest-smoke: P-01..P-34 / F-helper-04 OK"
+# ---- パスワード ----
+
+# $1 のメールアドレスの人が、$2 のパスワードを持たず、それではログインできない
+without_password() {
+  [[ "$(db -c "SELECT encrypted_password IS NULL FROM auth.users WHERE email = '$1'")" == "t" ]] \
+    || fail "P-35 $1: パスワードがあります"
+  auth 400 "/token?grant_type=password" "$ANON_KEY" "{\"email\":\"$1\",\"password\":\"$2\"}" \
+    | grep -q '"error_code":"invalid_credentials"' || fail "P-35 $1: invalid_credentials のはずでした"
+}
+without_password "$signup_email" second-pass-2
+auth 200 /user "$signup_token" '{"password":"third-pass-3"}' PUT >/dev/null
+without_password "$signup_email" third-pass-3
+admin_email="smoke-admin@example.com"
+auth 200 /admin/users "$SERVICE_ROLE_KEY" \
+  "{\"email\":\"$admin_email\",\"password\":\"first-pass-1\",\"email_confirm\":true}" >/dev/null
+without_password "$admin_email" first-pass-1
+
+echo "postgrest-smoke: P-01..P-35 / F-helper-04 OK"
 
 db >/dev/null <<'SQL'
 DELETE FROM public.profiles p USING auth.users u WHERE u.id = p.auth_user_id AND u.email LIKE 'smoke-%@example.com';
