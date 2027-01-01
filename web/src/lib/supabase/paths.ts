@@ -1,5 +1,6 @@
 export const LOGIN_PATH = "/login";
 export const SIGNUP_PATH = "/signup";
+export const DISPLAY_NAME_PATH = "/display-name";
 export const HOME_PATH = "/communities";
 export const CALLBACK_PATH = "/auth/callback";
 export const FORGOT_PASSWORD_PATH = "/forgot-password";
@@ -44,6 +45,11 @@ export function oauthCallbackUrl(origin: string, next: string) {
     url.searchParams.set("next", next);
   }
   return url.toString();
+}
+
+/** 画面のパスに戻り先を付ける。トップなら付けない */
+export function withNext(path: string, next: string) {
+  return next === HOME_PATH ? path : `${path}?${new URLSearchParams({ next })}`;
 }
 
 export function recoveryCallbackUrl(origin: string) {

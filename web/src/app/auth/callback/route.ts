@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
+import { pathAfterLogin } from "@/lib/data/auth";
 import { createClient } from "@/lib/supabase/server";
 import {
   authQueryKeyFromCallback,
@@ -65,7 +66,8 @@ export async function GET(request: Request) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
-      const response = NextResponse.redirect(new URL(next, requestUrl.origin));
+      const path = await pathAfterLogin(supabase, next);
+      const response = NextResponse.redirect(new URL(path, requestUrl.origin));
       response.cookies.delete(OAUTH_FROM_COOKIE);
       return response;
     }

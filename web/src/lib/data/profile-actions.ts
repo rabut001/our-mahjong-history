@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { parseProfileForm } from "@/lib/domain";
+import { parseDisplayNameForm, parseProfileForm } from "@/lib/domain";
 import {
   getOwnProfile,
   requireActiveProfile,
@@ -10,7 +10,12 @@ import {
 } from "@/lib/data/auth";
 import { isSessionInvalid, publicErrorMessage } from "@/lib/data/helpers";
 import type { FormState } from "@/lib/data/types";
-import { HOME_PATH, LOGIN_PATH, SIGNUP_PATH } from "@/lib/supabase/paths";
+import {
+  HOME_PATH,
+  LOGIN_PATH,
+  SIGNUP_PATH,
+  safeReturnPath,
+} from "@/lib/supabase/paths";
 
 export async function updateProfileAction(
   _prev: FormState,
@@ -42,6 +47,31 @@ export async function updateProfileAction(
   revalidatePath(HOME_PATH);
   revalidatePath("/profile");
   redirect(HOME_PATH);
+}
+
+/** 初めてログインした人が、表示名を決める。まだ決めていない人が呼ぶので requireActiveProfile は通さない */
+export async function decideDisplayNameAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const parsed = parseDisplayNameForm(formData);
+  if (!parsed.ok) {
+    return { fieldErrors: parsed.fieldErrors };
+  }
+
+  const { supabase } = await requireSession();
+  const { error } = await supabase.rpc("decide_display_name", {
+    display_name: parsed.value.displayName,
+  });
+  if (error) {
+    return {
+      formError: publicErrorMessage(error, "表示名を登録できませんでした。"),
+    };
+  }
+
+  // 決める前に開いた画面は、どれもここへの移動として残っている
+  revalidatePath("/", "layout");
+  redirect(safeReturnPath(formData.get("next")));
 }
 
 export async function withdrawAccountAction(

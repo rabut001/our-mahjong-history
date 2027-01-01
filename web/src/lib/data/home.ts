@@ -1,5 +1,7 @@
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { getOwnProfile } from "@/lib/data/auth";
+import { getOwnProfile, isDisplayNameUndecided } from "@/lib/data/auth";
+import { DISPLAY_NAME_PATH } from "@/lib/supabase/paths";
 import { toProfile } from "@/lib/data/mappers";
 import { countFromEmbed } from "@/lib/data/helpers";
 import type { HomeCommunity, HomePageData } from "@/lib/data/types";
@@ -18,6 +20,10 @@ export async function getHomePageData(): Promise<HomePageData | null> {
 
   if (profileError) {
     throw new Error("プロフィールを取得できませんでした。");
+  }
+
+  if (profileRow && isDisplayNameUndecided(profileRow)) {
+    redirect(DISPLAY_NAME_PATH);
   }
 
   const { data: communityRows, error: communityError } = await supabase

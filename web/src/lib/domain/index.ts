@@ -8,6 +8,7 @@ export {
 } from "./invite";
 export {
   parseCommunityForm,
+  parseDisplayNameForm,
   parseProfileForm,
   parseTournamentForm,
 } from "./form-input";
