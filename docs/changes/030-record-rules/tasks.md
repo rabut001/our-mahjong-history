@@ -12,13 +12,23 @@
 
 ## 2 変えられる列と親の関係
 
-- [ ] 作業 2 で足す
+migration（古いアプリでも動く）:
+
+- [ ] 列ごとの権限（`20270102040000_column_privileges.sql`）
+- [ ] アイコンの URL の形（`20270102050000_avatar_url_https.sql`）
+- [ ] 参加者を足す人の所属を先に見る（`20270102060000_participant_actor_first.sql`）
+- [ ] `get_own_profile` と `issue_invite_code`（`20270102070000_own_profile_and_issue_invite.sql`）
+
+確かめること:
+
+- [ ] `bash scripts/check.sh` の `web`、`db`、`e2e`
 
 ## 検証用の環境での確認
 
 - [ ] migration を反映する前に、新しいアプリで主な画面が開き、メンバーを外せる
 - [ ] 反映の後、メンバーを外すと招待コードが「まだありません」に戻り、古いコードで参加できない
 - [ ] 反映の後、前からある操作ログの行が残り、`table_name` と `target_user_id` が空
+- [ ] migration を反映した後、前のアプリのままで、主な画面が開き、招待コードを発行できる
 - [ ] テスト用のアカウントで退会でき、`auth.users` が消える
 
 ## 完了
