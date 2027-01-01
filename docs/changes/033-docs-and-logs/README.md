@@ -56,15 +56,32 @@
 - Next.js が自分で返す決まった文は、変えられない。古い画面から送った Server Action への返事（文字コードが無い）と、末尾の `/` や `//` を直すリダイレクト（手元では種類が無い。本番では Vercel が返す）
 - ブラウザの中での失敗（Google / LINE のログインの開始など）は、サーバーのログに残らない
 
+## 4 大会を作る途中の下書き
+
+| 対象 | 決定 |
+|------|------|
+| 持つ場所 | 作成画面と作成中の追加画面に共通の layout。ブラウザのメモリの中だけで、URL には入れない（[ui/tournament.md](../../ui/tournament.md#作成中の下書き)） |
+| 消えるとき | 作成画面と追加画面の外へ出たとき、再読み込みしたとき。作成できた後、ログアウトした後、次に作り始めるときに、前のものが出ない |
+| 違う人 | 誰の下書きかを一緒に持ち、画面を出すたびに、ログイン中の人と比べる |
+| 開催日 | 最初に出した日付を下書きに入れる。追加画面にいる間に日付が変わっても動かない |
+| 読み込みが終わる前の入力 | 作成画面が動き始めたときに、欄に入っているものを下書きに入れる。ブラウザが前の入力を欄に戻す機能は、作成画面では切る（`autocomplete="off"`） |
+| URL に入れてよいもの | 利用者が入力した内容は、パスにもクエリにも入れない（[tech-stack.md](../../tech-stack.md#ログ)） |
+
+採らなかった案:
+
+- ブラウザの保存領域（`sessionStorage`）に置く: 再読み込みでも残るが、ログアウトした後も端末に残るので、消す仕組みが要る。入力は少なく、参加者とゲストは作成した後でも足せる。ほかの入力の画面も、再読み込みでは残らない
+- 下書きを DB に保存する: 表と、片付けの仕組みが増える
+- 画面の外へ出ても残す: 次に作り始めたときに、前の入力が出て紛らわしい
+
 ## 正
 
 | 種類 | ファイル |
 |------|----------|
 | 仕様 | [auth.md](../../auth.md#戻り先)、[tech-stack.md](../../tech-stack.md)（応答の種類、鍵と証明書、ログ、外との通信）、[development.md](../../development.md#脆弱性を直す期限) |
-| 画面 | [ui/README.md](../../ui/README.md#ナビゲーション)、[ui/community.md](../../ui/community.md#プロフィール) |
-| E2E | [e2e-cases.md](../../e2e-cases.md)（E-20〜E-22） |
+| 画面 | [ui/README.md](../../ui/README.md#ナビゲーション)、[ui/community.md](../../ui/community.md#プロフィール)、[ui/tournament.md](../../ui/tournament.md#作成中の下書き) |
+| E2E | [e2e-cases.md](../../e2e-cases.md)（E-20〜E-25） |
 
-値ごとの細かいケースは Vitest（`web/src/lib/supabase/` の `paths.test.ts` と `server-fetch.test.ts`）。
+値ごとの細かいケースは Vitest（`web/src/lib/supabase/` の `paths.test.ts` と `server-fetch.test.ts`、`web/src/lib/tournament-draft.test.ts`）。
 
 ## 作業文書
 

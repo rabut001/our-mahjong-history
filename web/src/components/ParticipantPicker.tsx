@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useState } from "react";
+import { startTransition, useActionState } from "react";
 import { NavButton } from "@/components/NavButton";
 import {
   compactButtonClass,
@@ -8,7 +8,6 @@ import {
   SectionCard,
 } from "@/components/ui";
 import type { FormState } from "@/lib/data/types";
-import { tournamentCreateDraftQuery } from "@/lib/tournament-create-query";
 
 const PLAYED_NOTE = "試合に出ている人は外せません。";
 
@@ -25,40 +24,34 @@ type GuestRow = {
   played?: boolean;
 };
 
+export type TournamentPeople = {
+  userIds: string[];
+  guests: GuestRow[];
+};
+
 type ParticipantPickerProps = {
   members: CommunityMember[];
-  initialSelectedUserIds: string[];
-  initialGuests: GuestRow[];
+  people: TournamentPeople;
+  onPeopleChange: (people: TournamentPeople) => void;
   addParticipantHref?: string;
   addGuestHref?: string;
-  draftReturnPath?: string;
+  /** 作成のフォームと一緒に送る。編集では、外した時点で保存する */
+  sendWithForm: boolean;
   removeAction?: (prev: FormState, formData: FormData) => Promise<FormState>;
   tournamentId?: string;
-  draftFields?: {
-    heldOn: string;
-    name: string;
-    memo: string;
-  };
-  onDraftPeopleChange?: (people: {
-    userIds: string[];
-    guestNames: string[];
-  }) => void;
 };
 
 export function ParticipantPicker({
   members,
-  initialSelectedUserIds,
-  initialGuests,
+  people,
+  onPeopleChange,
   addParticipantHref,
   addGuestHref,
-  draftReturnPath,
-  draftFields,
+  sendWithForm,
   removeAction,
   tournamentId,
-  onDraftPeopleChange,
 }: ParticipantPickerProps) {
-  const [selectedIds, setSelectedIds] = useState(initialSelectedUserIds);
-  const [guests, setGuests] = useState(initialGuests);
+  const { userIds: selectedIds, guests } = people;
   const [state, formAction, pending] = useActionState<FormState, FormData>(
     removeAndRestoreOnError,
     {},
@@ -69,17 +62,9 @@ export function ParticipantPicker({
   async function removeAndRestoreOnError(prev: FormState, formData: FormData) {
     const result = removeAction ? await removeAction(prev, formData) : {};
     if (result.formError) {
-      setSelectedIds(selectedIds);
-      setGuests(guests);
+      onPeopleChange(people);
     }
     return result;
-  }
-
-  function notify(nextIds: string[], nextGuests: GuestRow[]) {
-    onDraftPeopleChange?.({
-      userIds: nextIds,
-      guestNames: nextGuests.map((guest) => guest.displayName).filter(Boolean),
-    });
   }
 
   const selectedMembers = members.filter((member) =>
@@ -88,34 +73,19 @@ export function ParticipantPicker({
   const hasPlayedMember = selectedMembers.some((member) => member.played);
   const hasPlayedGuest = guests.some((guest) => guest.played);
   const availableCount = members.length - selectedIds.length;
-  const draftQuery = draftReturnPath
-    ? tournamentCreateDraftQuery({
-        heldOn: draftFields?.heldOn ?? "",
-        name: draftFields?.name ?? "",
-        memo: draftFields?.memo ?? "",
-        userIds: selectedIds,
-        guestNames: guests.map((guest) => guest.displayName).filter(Boolean),
-      })
-    : "";
-  const participantAddHref = draftReturnPath
-    ? `${draftReturnPath}/participants${draftQuery}`
-    : addParticipantHref;
-  const guestAddHref = draftReturnPath
-    ? `${draftReturnPath}/guests${draftQuery}`
-    : addGuestHref;
 
   function removeMember(userId: string) {
-    const next = selectedIds.filter((id) => id !== userId);
-    setSelectedIds(next);
-    notify(next, guests);
+    onPeopleChange({
+      userIds: selectedIds.filter((id) => id !== userId),
+      guests,
+    });
   }
 
   function removeGuest(participantId: string | undefined, index: number) {
     const next = participantId
       ? guests.filter((guest) => guest.participantId !== participantId)
       : guests.filter((_, guestIndex) => guestIndex !== index);
-    setGuests(next);
-    notify(selectedIds, next);
+    onPeopleChange({ userIds: selectedIds, guests: next });
   }
 
   function persistRemove(participantId: string | undefined) {
@@ -136,8 +106,8 @@ export function ParticipantPicker({
         <SectionCard
           title="参加者"
           action={
-            participantAddHref && availableCount > 0 ? (
-              <NavButton href={participantAddHref}>追加</NavButton>
+            addParticipantHref && availableCount > 0 ? (
+              <NavButton href={addParticipantHref}>追加</NavButton>
             ) : (
               <button type="button" disabled className={compactButtonClass}>
                 追加
@@ -152,7 +122,7 @@ export function ParticipantPicker({
                   key={member.userId}
                   className="flex items-center justify-between gap-3 py-3"
                 >
-                  {draftReturnPath ? (
+                  {sendWithForm ? (
                     <input type="hidden" name="userId" value={member.userId} />
                   ) : null}
                   <span className={`min-w-0 truncate ${rowTitleClass}`}>
@@ -184,8 +154,8 @@ export function ParticipantPicker({
         <SectionCard
           title="ゲスト参加者"
           action={
-            guestAddHref ? (
-              <NavButton href={guestAddHref}>追加</NavButton>
+            addGuestHref ? (
+              <NavButton href={addGuestHref}>追加</NavButton>
             ) : (
               <button type="button" disabled className={compactButtonClass}>
                 追加
@@ -200,7 +170,7 @@ export function ParticipantPicker({
                   key={guest.participantId ?? `guest-${index}`}
                   className="flex items-center justify-between gap-3 py-3"
                 >
-                  {draftReturnPath && guest.displayName ? (
+                  {sendWithForm && guest.displayName ? (
                     <input
                       type="hidden"
                       name="guestName"

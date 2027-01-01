@@ -39,6 +39,7 @@ export type CommunityTournamentListItem = {
 
 export type CommunityDetail = {
   id: string;
+  viewerId: string;
   name: string;
   comment: string;
   memberCount: number;
