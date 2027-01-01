@@ -1,10 +1,10 @@
-import { expect, test } from "@playwright/test";
 import {
   dataApiCheck,
   expectHeading,
   loginAsE2eUser,
   submitLogin,
 } from "./helpers";
+import { expect, test } from "./test";
 
 test.describe("ログアウトの範囲", () => {
   test.describe.configure({ timeout: 90_000 });

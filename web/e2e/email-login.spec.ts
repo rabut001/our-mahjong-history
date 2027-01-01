@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { e2eEmail } from "./env";
 import {
   codeField,
@@ -11,6 +11,7 @@ import {
   submitLogin,
 } from "./helpers";
 import { receiveCode } from "./mailpit";
+import { expect, test } from "./test";
 
 const stamp = Date.now();
 const newEmail = (name: string) => `e2e-${name}-${stamp}@example.com`;

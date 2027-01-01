@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { securityHeaders } from "./src/lib/security-headers";
 
 const nextConfig: NextConfig = {
   // リポジトリ直下の AGENTS.md を正とするため、Next.js による自動生成はしない
@@ -8,9 +9,16 @@ const nextConfig: NextConfig = {
   experimental: { agentUpgrade: false },
   // next/image は使っていない。使うときは外す
   images: { unoptimized: true },
-  // 画面のデータ（RSC）の応答に、文字コードまで付ける。Server Action は対象にしない
-  // （docs/tech-stack.md の「応答の種類」）
   headers: async () => [
+    {
+      source: "/:path*",
+      headers: securityHeaders({
+        mode: process.env.CSP_MODE,
+        isDev: process.env.NODE_ENV === "development",
+      }),
+    },
+    // 画面のデータ（RSC）の応答に、文字コードまで付ける。Server Action は対象にしない
+    // （docs/tech-stack.md の「応答の種類」）
     {
       source: "/((?!_next/|auth/callback).*)",
       has: [{ type: "header", key: "rsc" }],

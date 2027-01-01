@@ -52,7 +52,7 @@ Server Action の応答には、アプリから種類を付けない。`headers`
 
 ## ブラウザの守り
 
-どの応答にも、次のヘッダーを付ける。画面、リダイレクト、静的ファイル、404、Server Action の応答のどれも同じ。正は `web/src/lib/security-headers.ts`、付ける所は `web/next.config.ts` の `headers`。
+どの応答にも、次のヘッダーを付ける。画面、リダイレクト、静的ファイル、404、Server Action の応答のどれも同じ。例外は、URL の末尾の `/` を外す転送だけ。Next.js がヘッダーを付ける前に返し、移る先のほかに中身が無い。正は `web/src/lib/security-headers.ts`、付ける所は `web/next.config.ts` の `headers`。
 
 | ヘッダー | 決まり |
 |----------|--------|

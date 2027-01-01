@@ -1,4 +1,3 @@
-import { expect, test } from "@playwright/test";
 import { e2eCommunityName, e2eDisplayName } from "./env";
 import {
   expectHeading,
@@ -6,6 +5,7 @@ import {
   loginAsE2eUser,
   openCommunity,
 } from "./helpers";
+import { expect, test } from "./test";
 
 test("E-10 プロフィール編集とユーザ詳細", async ({ page }) => {
   await loginAsE2eUser(page);

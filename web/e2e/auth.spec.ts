@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { e2eDisplayName, e2eEmail } from "./env";
 import {
   codeField,
@@ -10,6 +10,7 @@ import {
   requestCode,
   submitLogin,
 } from "./helpers";
+import { expect, test } from "./test";
 
 const SESSION_COOKIE = "omh-auth";
 
@@ -195,6 +196,86 @@ test("E-31 Server Action は、画面ではないパスでもログインが要�
     const response = await request.get(path, { maxRedirects: 0 });
     expect(response.status(), path).toBe(404);
   }
+});
+
+test("E-36 守りのヘッダーが付く", async ({
+  page,
+  context,
+  request,
+  baseURL,
+  violations,
+}) => {
+  const html = await (await request.get("/login")).text();
+  const script = /\/_next\/static\/[^"]+\.js/.exec(html)?.[0];
+  expect(script).toBeTruthy();
+  const cases: {
+    path: string;
+    headers?: Record<string, string>;
+    status: number;
+  }[] = [
+    { path: "/login", status: 200 },
+    { path: "/login", headers: { RSC: "1" }, status: 200 },
+    { path: "/communities", status: 307 },
+    { path: "/auth/callback", status: 307 },
+    { path: script!, status: 200 },
+    { path: "/none.svg", status: 404 },
+    { path: "/_next/static/none.js", status: 404 },
+  ];
+  const expectHeaders = (actual: Record<string, string>, name: string) => {
+    expect(actual["x-content-type-options"], name).toBe("nosniff");
+    expect(actual["referrer-policy"], name).toBe(
+      "strict-origin-when-cross-origin",
+    );
+    const enforced = actual["content-security-policy"];
+    expect(enforced, name).toContain("frame-ancestors 'none'");
+    expect(
+      actual["content-security-policy-report-only"] ?? enforced,
+      name,
+    ).toContain("default-src 'self'");
+  };
+  for (const { path, headers, status } of cases) {
+    const response = await request.get(path, {
+      headers,
+      maxRedirects: headers ? 1 : 0,
+    });
+    expect(response.status(), path).toBe(status);
+    expectHeaders(response.headers(), path);
+  }
+
+  await page.goto("/login");
+  await expectHeading(page, "ログイン");
+  await page.evaluate(() => {
+    const image = document.createElement("img");
+    image.src = "https://example.com/icon.png";
+    document.body.append(image);
+  });
+  await expect.poll(() => violations.join()).toContain("img-src");
+  violations.length = 0;
+
+  await page.route("**/auth/v1/authorize?*", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<h1>authorize</h1>" }),
+  );
+  const action = page.waitForResponse(
+    (response) => response.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "Googleでログイン" }).click();
+  expectHeaders((await action).headers(), "Server Action");
+  await page.waitForURL("**/auth/v1/authorize?*");
+
+  // 外のサイトから手元のサーバーへの通信は、許さないと、ヘッダーを見る前に止まる
+  await context.grantPermissions(["local-network-access"]);
+  await page.route("https://example.com/", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: `<iframe src="${baseURL}/login"></iframe>`,
+    }),
+  );
+  await page.goto("https://example.com/");
+  await expect.poll(() => violations.join()).toContain("frame-ancestors");
+  await expect(
+    page.frameLocator("iframe").getByRole("heading", { name: "ログイン" }),
+  ).toHaveCount(0);
+  violations.length = 0;
 });
 
 test("E-32 Google と LINE のログインを始める", async ({ page, baseURL }) => {

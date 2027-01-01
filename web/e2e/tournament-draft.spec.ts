@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { e2eCommunityName, e2eDisplayName } from "./env";
 import {
   expectHeading,
@@ -9,6 +9,7 @@ import {
   sectionLink,
   submitLogin,
 } from "./helpers";
+import { expect, test } from "./test";
 
 const stamp = Date.now();
 const heldOn = "2026-11-23";
