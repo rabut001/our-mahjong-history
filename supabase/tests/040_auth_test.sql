@@ -254,6 +254,32 @@ SELECT results_eq(
   'VALUES (NULL::text, now())', 'F-authuser-01 UPDATE'
 );
 
+INSERT INTO auth.users (id, aud, role, email, raw_app_meta_data) VALUES (
+  'a0000000-0000-4000-8000-0000000000f8', 'authenticated', 'authenticated', NULL, '{"provider":"custom:line"}'
+);
+SELECT throws_ok(
+  format('UPDATE auth.users SET email = %L WHERE id = %L', v.email, v.id), 'PT403', NULL, 'F-authuser-02 ' || v.label
+)
+FROM (VALUES
+  ('other@example.com', 'a0000000-0000-4000-8000-0000000000f7', '別のアドレス'),
+  (NULL, 'a0000000-0000-4000-8000-0000000000f7', '空にする'),
+  ('other@example.com', 'a0000000-0000-4000-8000-0000000000f8', '空からアドレス')
+) AS v (email, id, label);
+SELECT lives_ok(
+  $q$UPDATE auth.users SET
+       email = email, email_change = 'other@example.com', email_change_sent_at = now(), email_confirmed_at = now(),
+       last_sign_in_at = now(), confirmation_token = id::text, recovery_token = id::text, email_change_token_new = id::text
+     WHERE id IN ('a0000000-0000-4000-8000-0000000000f7', 'a0000000-0000-4000-8000-0000000000f8')$q$,
+  'F-authuser-03 UPDATE'
+);
+DELETE FROM public.profiles
+WHERE auth_user_id IN ('a0000000-0000-4000-8000-0000000000f7', 'a0000000-0000-4000-8000-0000000000f8');
+SELECT lives_ok(
+  $q$DELETE FROM auth.users
+     WHERE id IN ('a0000000-0000-4000-8000-0000000000f7', 'a0000000-0000-4000-8000-0000000000f8')$q$,
+  'F-authuser-03 DELETE'
+);
+
 SELECT omh_test.set_auth(omh_test.auth_a());
 SET LOCAL ROLE authenticated;
 SELECT throws_ok(

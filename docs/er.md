@@ -309,6 +309,7 @@ DB で確かめないもの:
 `auth.users` の trigger で、次を守る。アプリからでも、Auth の API からでも同じ。
 
 - **パスワードを持たない**: `encrypted_password` は、登録でも更新でも、いつも空にする（`private.trg_clear_password`）。書く操作は失敗させない。Auth は、メールのコードでの登録でも、使わないパスワードを作って書くため
+- **メールアドレスは変えない**: 登録した後に `email` が変わる更新は、管理用の操作でも失敗させる（`private.trg_keep_account_email`。Auth の API は状態コード 403 を返す）。メールのコードで入る人には、メールアドレスがログインの鍵になる。メールアドレスの無い人（LINE）に、後から付けることもできない。別のアドレスにしたい人は、新しく登録する
 
 ---
 
@@ -562,6 +563,7 @@ Server Action が、ログイン中の本人として `withdraw_account` を呼�
 | `private.handle_new_user` | `auth.users` の INSERT の trigger | 利用中の `profiles` を 1 行作る |
 | `private.trg_limit_user_metadata` | `auth.users` の INSERT と、`raw_user_meta_data` を変える UPDATE の trigger | [大きさ](#登録のときに届く情報の大きさ)を見る。どのロールにも `EXECUTE` を出さない（trigger は、作るときにだけ権限を見るので、Auth の書き込みでも動く） |
 | `private.trg_clear_password` | `auth.users` の INSERT と、`encrypted_password` を書く UPDATE の trigger | [パスワードを空にする](#auth-の利用者)。同上 |
+| `private.trg_keep_account_email` | `auth.users` の、`email` が変わる UPDATE の trigger | [変更を断る](#auth-の利用者)。同上 |
 | `private.trg_check_match_on_commit` | `matches` の INSERT と使用ルールの UPDATE、`match_results` の INSERT / UPDATE / DELETE の、確定のときの trigger | [試合がそろっていること](#試合がそろっていることの決まり)を確かめる。`anon` / `authenticated` に `EXECUTE` を出さない |
 | `private.trg_append_activity_log` | 業務表の AFTER INSERT / UPDATE / DELETE の trigger | [操作ログ](#操作ログ-activity_logs)を 1 行足す。`anon` / `authenticated` に `EXECUTE` を出さない |
 | `private.trg_limit_row_count` | 親のある表の INSERT の trigger（文ごと） | [件数の上限](#件数の上限)を見る。`anon` / `authenticated` に `EXECUTE` を出さない |

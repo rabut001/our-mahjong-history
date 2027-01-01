@@ -470,6 +470,27 @@ auth 200 /admin/users "$SERVICE_ROLE_KEY" \
   "{\"email\":\"$admin_email\",\"password\":\"first-pass-1\",\"email_confirm\":true}" >/dev/null
 without_password "$admin_email" first-pass-1
 
+# ---- メールアドレス ----
+
+changed_email="smoke-changed@example.com"
+same_email() {
+  [[ "$(db -c "SELECT count(*) FILTER (WHERE email = '$signup_email') || ' ' || count(*) FILTER (WHERE email = '$changed_email')
+    FROM (SELECT email FROM auth.users UNION ALL SELECT email FROM auth.identities) AS e")" == "2 0" ]] \
+    || fail "P-36 メールアドレスが変わっています"
+}
+auth 200 /user "$signup_token" "{\"email\":\"$changed_email\"}" PUT >/dev/null
+# 今のアドレスと新しいアドレスの、確かめるための値。メールを読まずに作る
+for side in current:200 new:403; do
+  hash="$(auth 200 /admin/generate_link "$SERVICE_ROLE_KEY" \
+    "{\"type\":\"email_change_${side%:*}\",\"email\":\"$signup_email\",\"new_email\":\"$changed_email\"}" | field hashed_token)"
+  auth "${side#*:}" /verify "$ANON_KEY" "{\"type\":\"email_change\",\"token_hash\":\"$hash\"}" >/dev/null
+  same_email
+done
+signup_id="$(db -c "SELECT id FROM auth.users WHERE email = '$signup_email'")"
+auth 403 "/admin/users/$signup_id" "$SERVICE_ROLE_KEY" "{\"email\":\"$changed_email\"}" PUT >/dev/null
+same_email
+accepted "P-36 ログイン" "$(login "$signup_email" | field access_token)"
+
 # ---- メール ----
 
 mailpit() {
@@ -559,7 +580,7 @@ not_used_mail "smoke-code-new@example.com"
 auth 200 /invite "$SERVICE_ROLE_KEY" '{"email":"smoke-invite@example.com"}' >/dev/null
 not_used_mail "smoke-invite@example.com"
 
-echo "postgrest-smoke: P-01..P-35 / P-37..P-39 / F-helper-04 OK"
+echo "postgrest-smoke: P-01..P-39 / F-helper-04 OK"
 
 db >/dev/null <<'SQL'
 DELETE FROM public.profiles p USING auth.users u WHERE u.id = p.auth_user_id AND u.email LIKE 'smoke-%@example.com';
