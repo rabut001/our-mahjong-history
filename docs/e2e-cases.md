@@ -160,7 +160,7 @@ E2E では、[ロボット対策の確認](auth.md#ロボット対策の確認)�
 
 E-32 は、Google / LINE のログインを始める所までを見る。手元と CI の Auth では、どちらも無効なので、ログインは終えられない。通しは[検証用の環境](development.md#検証用の環境で確かめる)で見る。
 
-Auth が失敗したときのログアウトと、ログインしたままログインし直したときは、手元で起こせないので、Vitest（`web/src/lib/data/sign-out.test.ts`）で見る。
+Auth が失敗したときのログアウトと、ログインしたままログインし直したときは、手元で起こせないので、Vitest（`web/src/lib/data/sign-out.test.ts`、`web/src/lib/supabase/update-session.test.ts`）で見る。
 
 `https://` のときの Cookie の名前と `Secure` は、手元の E2E では見られないので、Vitest（`web/src/lib/supabase/client.test.ts`）で見る。
 

@@ -43,6 +43,7 @@
 - 「ほかの端末もログアウト」を確認なしにする: 名前だけでは、押した端末がどうなるかが分からない。確認の文で伝える
 - 終わった後に、ログインへ移る: 押した端末はログインしたままなので、同じ画面に結果を出す
 - ログインしている端末の一覧を出す: 仲間内で使うアプリには大きすぎる。まとめて終わらせれば足りる
+- Auth の障害のとき、要求の入口（`proxy.ts`）で Cookie を消す: どの操作が押されたかを見分けられず、保存を押しただけでもログアウトになる
 - 新しいログインの前に、前のセッションを終える: ログインに失敗すると、ログインしていない状態になる
 
 ## 利用者への影響
@@ -80,7 +81,7 @@
 | 画面 | [ui/auth.md](../../ui/auth.md#google-と-line)、[ui/community.md](../../ui/community.md#プロフィール) |
 | E2E | [e2e-cases.md](../../e2e-cases.md#認証)（E-07、E-27、E-32〜E-35） |
 
-Cookie の属性、分かれた Cookie、`https://` のときの名前は Vitest（`web/src/lib/supabase/client.test.ts`）。ログインを始めるときの戻り先と送信元も Vitest（`web/src/lib/data/auth-actions.test.ts`）。操作ごとのログアウトの範囲、Auth が失敗したとき、ログインし直したときも Vitest（`web/src/lib/data/sign-out.test.ts`）。
+Cookie の属性、分かれた Cookie、`https://` のときの名前は Vitest（`web/src/lib/supabase/client.test.ts`）。ログインを始めるときの戻り先と送信元も Vitest（`web/src/lib/data/auth-actions.test.ts`）。操作ごとのログアウトの範囲、Auth が失敗したとき、ログインし直したときも Vitest（`web/src/lib/data/sign-out.test.ts`、`web/src/lib/supabase/update-session.test.ts`）。
 
 ## 作業文書
 
