@@ -23,7 +23,10 @@ async function skipIfLoggedIn(supabase: AppClient, formData: FormData) {
   }
 }
 
-/** メールアドレスにコードを送る。返す値を、登録のある人とない人で変えない（docs/auth.md） */
+/**
+ * メールアドレスにコードを送る。captchaToken は、Auth がロボット対策の確認に使う。
+ * 返す値を、登録のある人とない人で変えない（docs/auth.md）
+ */
 export async function sendLoginCodeAction(
   formData: FormData,
 ): Promise<SendCodeFailure | null> {
@@ -34,7 +37,12 @@ export async function sendLoginCodeAction(
 
   const supabase = await createClient();
   await skipIfLoggedIn(supabase, formData);
-  const { error } = await supabase.auth.signInWithOtp({ email: email.value });
+  const { error } = await supabase.auth.signInWithOtp({
+    email: email.value,
+    options: {
+      captchaToken: String(formData.get("captchaToken") ?? "") || undefined,
+    },
+  });
   return error ? sendCodeFailure(error) : null;
 }
 

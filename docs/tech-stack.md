@@ -172,6 +172,7 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 |------|--------|------|
 | `NEXT_PUBLIC_SUPABASE_URL` | `web/.env.local` / Vercel | プロジェクト URL（ローカルは `http://127.0.0.1:25321`） |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | 同上 | 公開してよいキー。Vercel には publishable キー、ローカルは `supabase status` の anon キー |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Vercel（本番と検証用で別の値）。ローカルと CI では空 | [ロボット対策の確認](auth.md#ロボット対策の確認)のサイトキー。公開してよい。無ければ確認をしない |
 
 環境変数にしない鍵は、[鍵と証明書](#鍵と証明書)にある。
 
@@ -190,6 +191,7 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 | トークンの署名鍵 | ES256（楕円曲線 P-256） | 全員のログインの状態 | Supabase の中だけ。秘密の側は取り出せない。確かめるための公開の側は、誰でも読める |
 | Google のクライアントシークレット | 決まった文字列 | Google でのログイン | Supabase の Dashboard、Google Cloud |
 | LINE のチャネルシークレット | 決まった文字列 | LINE でのログイン | Supabase の Dashboard、LINE Developers |
+| Turnstile のシークレットキー | 決まった文字列 | [ロボット対策の確認](auth.md#ロボット対策の確認)の結果。サイトキーは公開してよい | Supabase の Dashboard、Cloudflare |
 | SMTP のパスワード | 決まった文字列 | 利用者へのメールの差出人 | Supabase の Dashboard |
 | DB のパスワード | 決まった文字列 | DB のすべて | どこにも置かない。CLI は、ログインの状態でつながる |
 | 開発者のログインの状態（Supabase CLI、GitHub CLI） | サービスが出すトークン | 開発者のアカウントでできることのすべて | 開発コンテナ（Supabase CLI）、ホスト（GitHub CLI） |
@@ -206,6 +208,7 @@ GitHub Actions には鍵を登録していない。job ごとに出る `GITHUB_T
 | トークンの署名鍵 | Supabase が作る | Settings → JWT Keys で Rotate する。誰もログアウトしない。トークンの期限（1 時間）が過ぎるのを、1 時間 15 分待ってから、古い鍵を Revoke する（[文書](https://supabase.com/docs/guides/auth/signing-keys)） | 待たずに Revoke する。発行済みのトークンは使えなくなる |
 | Google のクライアントシークレット | Google Cloud の Clients | 2 つ目を足し、Supabase に入れ、Google でログインできることを見てから、古いほうを Disable して消す（[文書](https://support.google.com/cloud/answer/15549257)） | 同じ手順を、すぐに行う |
 | LINE のチャネルシークレット | LINE Developers の「チャネル基本設定」 | 発行し直すと古いものはすぐに使えなくなるので、続けて Supabase に入れる。その間は LINE でログインできない | 同じ手順を、すぐに行う |
+| Turnstile のシークレットキー | Cloudflare の Turnstile | ウィジェットの Settings で Rotate Secret Key を押し、新しいものを Supabase に入れ、コードを送れることを見る。古いものは約 2 時間で使えなくなる（[文書](https://developers.cloudflare.com/turnstile/troubleshooting/rotate-secret-key/)） | 同じ手順を、すぐに行う |
 | SMTP のパスワード | メールのサービス | 新しいものを作り、本番と検証用の**両方**の Supabase に入れ、メールが届くことを見てから、古いものを消す | 先に古いものを消す。入れ直すまで、メールは届かない |
 | DB のパスワード | Supabase の Database → Settings | 発行し直す。アプリも CLI も使っていないので、ほかに直す所は無い | 同じ |
 | 開発者のログインの状態 | `supabase login`、`gh auth login` | 使わなくなった端末では、ログアウトする | サービスの画面でトークンを消し、ログインし直す。アカウントのパスワードも変える |
@@ -271,6 +274,7 @@ Google / LINE でのログインから戻るとき、`/auth/callback` のクエ�
 | ブラウザ | Vercel | 画面、更新 |
 | ブラウザ | Supabase Auth | Google / LINE のログインの開始と、戻り |
 | ブラウザ | Google、LINE | ログインの画面。アイコンの画像（`avatar_url` の場所から、見る人のブラウザが直接読む。サーバーは読まない） |
+| ブラウザ | Cloudflare（`challenges.cloudflare.com`） | メールでのログインの画面（`/login/email`、`/signup/email`）だけ。[ロボット対策の確認](auth.md#ロボット対策の確認)のスクリプトと欄 |
 | Vercel のサーバー | Supabase | 認証とデータ API。ほかへは通信しない |
-| Supabase Auth | Google、LINE、SMTP のサーバー | ログインの確認、メールの送信 |
+| Supabase Auth | Google、LINE、SMTP のサーバー、Cloudflare | ログインの確認、メールの送信、ロボット対策の確認。Cloudflare に渡すのは、トークンと、呼び出し元の IP アドレス |
 | GitHub Actions、Vercel のビルド | npm などの配布元 | 依存の取得 |

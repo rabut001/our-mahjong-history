@@ -44,7 +44,40 @@ LINE の Custom OAuth2（Manual endpoints。本番 Dashboard。Auto-discovery �
 - 登録の有無と、断られた理由は、画面に出さない。Auth は、コードの誤り、期限切れ、使用済みを、どれも `otp_expired` で返す
 - 確かめた後、表示名を決めていない人は、先に[表示名の登録](ui/auth.md#表示名の登録display-name)へ進む。ほかの画面と Server Action からも送る（`web/src/lib/data/auth.ts` の `requireActiveProfile` と、トップの `getHomePageData`）。画面や Server Action を足すときは、表示だけの画面でも、どちらかを通す
 
+- 送るときは、先に[ロボット対策の確認](#ロボット対策の確認)をする。コードを確かめるときはしない
+
 メールの確認は、どの環境でも有効。本番と検証用のメールは自前の SMTP で送る（Supabase の標準のメールは、チームのアドレスにしか届かず、1 時間に 2 通まで）。検証用も本番と同じサーバーとアカウントで、差出人の名前だけ変える。手元のメールは外へ出ず、Mailpit（`http://127.0.0.1:25324`）に届く。
+
+## ロボット対策の確認
+
+コードを送るとき（初めてと送り直し）だけ、[Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) で確かめる。ほとんどの人には何も見えず、1〜2 秒で終わる。怪しいと見なされた人にだけ、チェックの欄が出る。ほかの操作と、Google / LINE のログインでは使わない。
+
+- ブラウザは、公式のスクリプトでトークンを受け取り、コードを送る要求に付ける（`web/src/lib/turnstile.ts`）。Server Action は、それを `signInWithOtp` の `captchaToken` に渡す
+- **確かめるのは Supabase Auth だけ**。Auth で有効にすると、画面を通さない要求も、トークンが無ければ断られる（`captcha_failed`）
+- トークンは 1 回だけ使え、5 分で切れる。取り置かず、送るたびに新しく取る
+- ブラウザで確認が済まなかったとき（失敗、20 秒待っても終わらない、広告を止める機能でスクリプトが読めない）も、トークンを付けずに送る。Auth で無効なら送れ、有効なら断られて[決めた文](ui/auth.md#メールアドレスでのログイン)が出る。止めたいときに、Auth の設定だけで止められるようにするため
+- サイトキー（`NEXT_PUBLIC_TURNSTILE_SITE_KEY`）が無いと、スクリプトを読まず、確認もしない。手元と CI はこの形で、Auth でも無効（`config.toml` の `[auth.captcha]`）
+
+### 有効にする
+
+検証用、本番の順に行う。**必ず、アプリが先、Supabase が後**。逆にすると、メールのコードを誰にも送れなくなる（ログイン中の人と、Google / LINE は影響を受けない）。
+
+1. Cloudflare の Turnstile で、ウィジェットを作る。本番と検証用で別にする。Widget mode は Managed、Pre-clearance は使わない、Hostname は[アプリの URL](#リダイレクト) のホスト名だけ
+2. Vercel に、`NEXT_PUBLIC_TURNSTILE_SITE_KEY` としてサイトキーを入れ（[置き場](tech-stack.md#環境変数)）、再デプロイする
+3. メールのコードを送れることと、`challenges.cloudflare.com` への通信があることを見る
+4. Supabase の Authentication の設定の「Bot and Abuse Protection」で、CAPTCHA を有効にし、Turnstile を選び、シークレットキーを入れて保存する
+5. もう一度、コードを送れることを見る。送れなければ、すぐに 4 を無効に戻す
+
+止めるときは、Supabase で無効にする。すぐに効き、アプリはそのままでよい。Turnstile を完全にやめるときだけ、その**後に** Vercel の変数を消して再デプロイする。サイトキーの無いアプリに戻すとき（前のデプロイに戻すときも）は、先に Supabase で無効にする。
+
+### 手元で試す
+
+Cloudflare の[試験用の鍵](https://developers.cloudflare.com/turnstile/troubleshooting/testing/)を使う。Cloudflare への通信が要る。終わったら、どれも元に戻す。
+
+1. `web/.env.local` の `NEXT_PUBLIC_TURNSTILE_SITE_KEY` に、試験用のサイトキーを入れる
+2. `supabase/config.toml` の `[auth.captcha]` を `enabled = true` にし、試験用のシークレットキーを渡して起動し直す: `supabase stop && SUPABASE_AUTH_CAPTCHA_SECRET=<鍵> supabase start`
+
+確かめるのは、成功、ブラウザでの失敗、チェックの欄、Auth での失敗、使用済み。この設定のままでは、E2E は通らない。
 
 ## Google と LINE
 
@@ -111,7 +144,7 @@ Google / LINE から戻る先。メールのコードでは使わない。ロー
 
 片方の認証の設定を変えたら、もう片方も合わせる。`supabase config diff --remote=<ref>` で、Cloud の設定と `config.toml` の違いを読み取りだけで出せる。両方の結果を比べる。シークレットの値は出ないが、SMTP のアドレスは出るので、結果をリポジトリに置かない。
 
-違ってよいもの: Site URL、Redirect URLs、SMTP の差出人の名前、Google / LINE のクライアント ID とシークレット。
+違ってよいもの: Site URL、Redirect URLs、SMTP の差出人の名前、Google / LINE のクライアント ID とシークレット、Turnstile の鍵。
 
 それ以外は同じにする。特に見るもの:
 
@@ -123,6 +156,7 @@ Google / LINE から戻る先。メールのコードでは使わない。ロー
 | メールのコードの桁数 / 期限 | 8 桁 / 10 分（`config.toml` と同じ） |
 | メールの件名と文面 | [`supabase/templates/`](#メールの文面) と同じ |
 | 匿名ログイン、手動でのアカウントの連携 | 無効 |
+| [ロボット対策の確認](#ロボット対策の確認)（CAPTCHA） | 有効。Turnstile（手元は無効） |
 | Google | 有効。メールアドレスなしは不可 |
 
 Custom Providers（LINE）と、Google の「メールアドレスなし」などの一部の項目は、このコマンドでは比べられない。Dashboard を見比べる。LINE の値は[上の表](#oauth)。

@@ -125,6 +125,7 @@ test.describe("メールのコードでのログイン", () => {
   test("E-28 だめなときに、理由と次の操作が分かる", async ({ page }) => {
     const email = newEmail("errors");
     const main = page.getByRole("main");
+    const urls = watchUrls(page);
 
     await page.goto("/login/email");
     await page.getByRole("button", { name: "コードを送る" }).click();
@@ -184,6 +185,7 @@ test.describe("メールのコードでのログイン", () => {
 
     await page.getByRole("button", { name: "ログインする" }).click();
     await expectHeading(page, "表示名の登録");
+    expect(urls()).not.toContain("cloudflare");
   });
 
   test("E-29 JavaScript の読み込み前に送っても、アドレスが URL に出ない", async ({

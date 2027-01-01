@@ -15,3 +15,6 @@ export function getSupabaseEnv() {
   }
   return { url, anonKey };
 }
+
+/** ロボット対策の確認の、公開してよい鍵。無ければ、確認をしない */
+export const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;

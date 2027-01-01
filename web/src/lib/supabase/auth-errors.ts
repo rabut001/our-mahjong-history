@@ -10,8 +10,10 @@ export type SendCodeFailure = {
   message: string;
   /** メールアドレスの欄に出す文か */
   field?: "email";
-  /** 送る間隔が短い。前に届いたコードは使えるので、コードを入れる画面へ進めてよい */
+  /** 送る間隔が短いか、全体の送信の枠を超えた。前に届いたコードは使えるので、コードを入れる画面へ進めてよい */
   tooSoon?: boolean;
+  /** Google / LINE も案内する */
+  otherWays?: boolean;
 };
 
 export function sendCodeFailure(error: AuthError): SendCodeFailure {
@@ -19,11 +21,18 @@ export function sendCodeFailure(error: AuthError): SendCodeFailure {
     case "over_email_send_rate_limit":
       return {
         tooSoon: true,
+        otherWays: true,
         message:
-          "続けて送ることはできません。1分ほど待ってから、もう一度送ってください。前に届いたコードがあれば、送ってから10分間は使えます。",
+          "続けて送ることはできません。1分ほど待ってから、もう一度送ってください。前に届いたコードがあれば、送ってから10分間は使えます。それでも送れないときは、時間をおいてください。",
       };
     case "over_request_rate_limit":
       return { message: TOO_MANY_REQUESTS_MESSAGE };
+    case "captcha_failed":
+      return {
+        otherWays: true,
+        message:
+          "ロボットではないことを確かめられませんでした。もう一度試してください。続くときは、広告を止める機能を切るか、別のブラウザで試してください。",
+      };
     case "validation_failed":
     case "email_address_invalid":
       return {

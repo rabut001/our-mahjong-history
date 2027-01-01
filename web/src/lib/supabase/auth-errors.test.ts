@@ -57,6 +57,11 @@ describe("sendCodeFailure", () => {
     });
     expect(failure.tooSoon).toBe(true);
     expect(failure.message).toMatch(/^続けて送ることはできません。/);
+    // 全体の送信の枠を超えたときも、Auth のコードは同じ
+    expect(failure.message).toMatch(
+      /それでも送れないときは、時間をおいてください。$/,
+    );
+    expect(failure.otherWays).toBe(true);
   });
 
   test("points to the address when the address is refused", () => {
@@ -76,11 +81,18 @@ describe("sendCodeFailure", () => {
     });
   });
 
+  test("offers other ways when the sender is not verified", () => {
+    expect(sendCodeFailure({ code: "captcha_failed", status: 400 })).toEqual({
+      otherWays: true,
+      message:
+        "ロボットではないことを確かめられませんでした。もう一度試してください。続くときは、広告を止める機能を切るか、別のブラウザで試してください。",
+    });
+  });
+
   test.each([
     { status: 0 },
     { status: 500 },
     { code: "signup_disabled", status: 422 },
-    { code: "captcha_failed", status: 400 },
   ])("asks to try later for anything else: %j", (error) => {
     expect(sendCodeFailure(error)).toEqual({
       message:
