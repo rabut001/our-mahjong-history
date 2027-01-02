@@ -1,7 +1,8 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { e2eEmail } from "./env";
 import {
   codeField,
+  dataApiCheck,
   emailField,
   expectHeading,
   headingTimeout,
@@ -10,6 +11,7 @@ import {
   submitLogin,
 } from "./helpers";
 import { receiveCode } from "./mailpit";
+import { expect, test } from "./test";
 
 const stamp = Date.now();
 const newEmail = (name: string) => `e2e-${name}-${stamp}@example.com`;
@@ -75,7 +77,7 @@ test.describe("メールのコードでのログイン", () => {
     await expectHeading(page, "俺たちの雀歴");
 
     await page.getByRole("link", { name: "編集" }).click();
-    await page.getByRole("button", { name: "ログアウト" }).click();
+    await page.getByRole("button", { name: "ログアウト", exact: true }).click();
     await expectHeading(page, "ログイン");
     await submitLogin(page, email);
     await expectHeading(page, "俺たちの雀歴");
@@ -109,8 +111,11 @@ test.describe("メールのコードでのログイン", () => {
     await verify(other, code);
     await expectHeading(other, "表示名の登録");
 
+    const expectToken = await dataApiCheck(other);
+    await expectToken("使える");
     await other.getByRole("button", { name: "戻る", exact: true }).click();
     await expectHeading(other, "ログイン");
+    await expectToken("使えない");
     await other.goto("/join?code=ABC");
     await expectHeading(other, "ログイン");
     await submitLogin(other, email);
@@ -241,6 +246,7 @@ test.describe("メールのコードでのログイン", () => {
     await codePage
       .getByRole("button", { name: "コードを受け取っている方" })
       .click();
+    await expect(codeField(codePage)).toBeVisible();
     await emailField(codePage).fill(e2eEmail());
     await codeField(codePage).fill("00000000");
 

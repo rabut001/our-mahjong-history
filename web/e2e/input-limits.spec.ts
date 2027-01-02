@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
 import { expectHeading, loginAsE2eUser } from "./helpers";
+import { expect, test } from "./test";
 
 test("E-19 長さの上限を知らせ、上限ちょうどは保存できる", async ({ page }) => {
   await loginAsE2eUser(page);

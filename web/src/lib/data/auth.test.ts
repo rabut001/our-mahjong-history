@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+  headers: new Headers(),
   getUser: vi.fn(),
   maybeSingle: vi.fn(),
 }));
 
+vi.mock("next/headers", () => ({ headers: async () => mocks.headers }));
 vi.mock("next/navigation", () => ({
   redirect: (path: string) => {
     throw new Error(`redirect:${path}`);
@@ -26,8 +28,13 @@ vi.mock("@/lib/data/profile-actions", () => ({
 }));
 
 import DisplayNamePage from "@/app/display-name/page";
-import { pathAfterLogin, requireActiveProfile } from "@/lib/data/auth";
+import {
+  pathAfterLogin,
+  requireActiveProfile,
+  requireSession,
+} from "@/lib/data/auth";
 import { getHomePageData } from "@/lib/data/home";
+import { RETURN_PATH_HEADER } from "@/lib/supabase/paths";
 
 const row = { id: "p", display_name: "山田", comment: null, avatar_url: null };
 const decided = { ...row, display_name_decided_at: "2027-01-02T00:00:00Z" };
@@ -39,6 +46,23 @@ const givenProfile = (data: object | null) =>
 
 beforeEach(() => {
   mocks.getUser.mockResolvedValue({ data: { user: { id: "auth-id" } } });
+});
+
+describe("ログインが終わった人", () => {
+  it.each([
+    { from: "/join?code=ABC", to: "/login?next=%2Fjoin%3Fcode%3DABC" },
+    { from: "/communities", to: "/login" },
+    { from: null, to: "/login" },
+    { from: "//other.test", to: "/login" },
+  ])("戻り先を付けて、ログインへ: $from", async ({ from, to }) => {
+    mocks.getUser.mockResolvedValue({ data: { user: null } });
+    mocks.headers = new Headers(from ? { [RETURN_PATH_HEADER]: from } : {});
+    for (const check of [requireSession, requireActiveProfile]) {
+      await expect(check()).rejects.toThrow(
+        expect.objectContaining({ message: `redirect:${to}` }),
+      );
+    }
+  });
 });
 
 describe("表示名を決めていない人", () => {

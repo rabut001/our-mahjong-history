@@ -5,8 +5,21 @@
 Supabase Auth を使う。
 
 - 方式: Google、LINE、メールに届く[コード](#メールのコード)（[経路の一覧](#ログインの経路)）
-- ほぼ全ページで認証必須（未認証はログインへリダイレクト）。Server Action は、画面ではないパス（画像など）に送られたものも同じ。見分けるのは `web/src/proxy.ts`
+- ほぼ全ページで認証必須（未認証はログインへリダイレクト）。決まりは[ログインの確認](#ログインの確認)
 - 登録すると、DB の trigger が `profiles` を 1 行作る。表示名とアイコンの決まり方は [er.md](er.md#登録のときの名前)。`user_metadata` には[大きさの上限](er.md#登録のときに届く情報の大きさ)がある
+
+## ログインの確認
+
+| 要求 | 要求の入口（`web/src/proxy.ts`） | その中 |
+|------|----------------------------------|--------|
+| 画面 | Auth に聞き、ログイン中でなければログインへ送る | `requireActiveProfile` など（`web/src/lib/data/auth.ts`） |
+| Server Action | ログインの Cookie が無ければ断り、ログインへ送る。画面ではないパス（画像など）に送られたものも同じ。Cookie があれば、Auth に聞かずに通す | DB に触る前に、`requireSession` か `requireActiveProfile` を通す。ログインが終わっていれば、ログインへ送る |
+
+- Server Action をその中で確かめるのは、2 つの理由から。画面を開いたままログインが終わっても、押すとログイン画面へ移れる。Auth が止まっていても、すぐに[ログアウト](#ログアウト)できる
+- その中で確かめない Server Action は、ログイン用とログアウト用の 5 つだけ。一覧と、ほかがすべて確かめていることは、`web/src/lib/data/server-actions.test.ts` で見る。Supabase のクライアントを作ってよいファイルの一覧も、そこで決める
+- ログインへ送るときは、元の画面を[戻り先](#戻り先)に付ける。Server Action では、押した画面
+- 入口が Server Action を断るときは、401 と、行き先を入れた `x-action-redirect` を返す。画面の部品は、ふつうのリダイレクトを読めないため。Next.js の中で使われているヘッダーで、公開された仕様ではない。Next.js の版を上げたら、[E-31 と E-37](e2e-cases.md#認証) で見る
+- Auth の返事を待つのは、やり直しも含めて 1 回の確認で 10 秒まで、[ログアウト](#ログアウト)で 5 秒まで（`web/src/lib/supabase/auth-limit.ts`）。返事が無いときは、ログイン画面へ送るが、ログインが終わったとは扱わない。Cookie は残し、Auth が戻ればそのまま使える。更新の途中で打ち切っても、同じ Cookie でもう一度更新できる
 
 ## ログインの経路
 
@@ -41,7 +54,7 @@ Supabase Auth にあるほかの経路は使わない。画面を作らないだ
 | 項目 | Google | LINE |
 |------|--------|------|
 | 種別 | 標準プロバイダ | 標準に無い。Custom **OAuth2**（Manual） |
-| クライアント | `signInWithOAuth({ provider: 'google' })` | `signInWithOAuth({ provider: 'custom:line' })`。iPhone の自動ログイン失敗を避けるため、認可 URL に `disable_ios_auto_login=true` を付ける（Google には付けない） |
+| `provider` | `google` | `custom:line`。iPhone の自動ログイン失敗を避けるため、認可 URL に `disable_ios_auto_login=true` を付ける（Google には付けない） |
 | 設定場所 | `config.toml` の `[auth.external.google]`（`enabled = false`）。本番 Dashboard | 本番 Dashboard の Custom Providers。identifier は `custom:line`。種別は OAuth2 / Manual。`config.toml` には書けない（`[auth.third_party.custom]` は、ほかの発行元のトークンを受け入れる設定で、別のもの） |
 | シークレット | `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`（本番）。`client_id` は Google のクライアント ID | LINE チャネル ID / チャネルシークレット（Dashboard。リポジトリに置かない） |
 | メールなし | 不可（既定） | あり得る。Dashboard で email optional。表示名は `name` 必須。scopes は `openid profile`（空だと LINE が `INVALID_SCOPE`） |
@@ -100,7 +113,7 @@ Vercel の Firewall の、回数を制限するルール（[文書](https://verc
 | 動作 | Rate Limit。Fixed Window、600 秒で 20 回、数える単位は IP Address |
 | 超えたとき | Deny (403)。Too Many Requests (429) は、選ぼうとすると有料のプランの案内が出る（2027-01-02）。画面に出る文は同じ。Challenge は、確認の画面を開く動作なので、画面の中からの送信には合わない |
 
-- 1 回のログインは、コードを送るのと確かめるので 2 回。入れ直しや、同じ回線の何人かが続けて入ることを見込んで 20 回にする
+- メールでの 1 回のログインは、コードを送るのと確かめるので 2 回。Google / LINE は、始めるときの 1 回。入れ直しや、同じ回線の何人かが続けて入ることを見込んで 20 回にする
 - 無料のプランでは、回数を制限するルールは 1 つだけ。ほかに使うときは、どちらを残すかを決める
 
 入れるときは、次の順に行う。
@@ -147,7 +160,16 @@ Cloudflare の[試験用の鍵](https://developers.cloudflare.com/turnstile/trou
 
 ## Google と LINE
 
-クライアントから `signInWithOAuth`（共通は `web/src/lib/supabase/oauth.ts`）。`/auth/callback` は、戻ってきた `code` だけをログインに使う。`code` が無いとき、失敗したときは、`auth` クエリでログイン／アカウント作成へ戻す。URL のハッシュ（`#` の後）に付いた値は使わない。
+ログインの開始は、サーバーで行う。ブラウザは、Supabase のクライアントを持たない。
+
+1. ボタンを押すと、Server Action（`web/src/lib/data/auth-actions.ts` の `startOAuthAction`）が `signInWithOAuth` を呼ぶ。引き換えに使う値（PKCE）は Cookie に入れ、行き先の URL だけをブラウザに返す
+2. ブラウザは、その URL（Supabase の `/auth/v1/authorize`）を開き、Google か LINE の画面へ進む
+3. `/auth/callback` に戻ると、サーバーが `code` を Cookie の値と合わせて引き換える
+
+- 始められるのは、アプリの画面からだけ。Next.js が、Server Action の送信元（`Origin`）を、アプリのホスト名と比べる。`Origin` の無い要求と、`null` の要求は、始めずに断る
+- 戻り先の `/auth/callback` は、その `Origin` から作る。受け付けるかは、Supabase が[許可リスト](#リダイレクト)で決める
+
+`/auth/callback` は、戻ってきた `code` だけをログインに使う。`code` が無いとき、失敗したときは、`auth` クエリでログイン／アカウント作成へ戻す。URL のハッシュ（`#` の後）に付いた値は使わない。
 
 ## メールの文面
 
@@ -179,9 +201,65 @@ Cloudflare の[試験用の鍵](https://developers.cloudflare.com/turnstile/trou
 3. `supabase config diff --remote=<ref>`（[読み取りだけ](#本番と検証用の設定を揃える)）で、`auth.email` の期限、桁数、件名、文面が `config.toml` と同じことを見る
 4. 自分のアドレスで申し込み、届いたメールの件名と本文を見る
 
-## ログアウトとトークン
+## Cookie
 
-ログアウトすると、Auth がそのセッションを消す。発行済みのトークンは、期限が残っていても、画面でもデータ API でも使えなくなる。画面は `getUser` が、データ API は[入口の関数](er.md#データ-api-の入口)が、セッションが続いているかを確かめる。
+ログインの情報は、サーバーだけが読む Cookie に入れる。ブラウザのスクリプトからは読めない。Cookie の決まりは `web/src/lib/supabase/cookies.ts`、書く所は `client.ts`。
+
+| 名前 | 中身 | 消えるとき |
+|------|------|------------|
+| `__Host-omh-auth`。長いときは `.0`、`.1` … に分かれる | アクセストークン、更新用のトークン、期限。利用者の情報は入れない。要るときは Auth に聞く | [ログアウト](#ログアウト)したとき、使えなくなったとき。使わなければ 400 日 |
+| `__Host-omh-auth-code-verifier` | Google / LINE で始めたログインを、同じブラウザで終えるための値（PKCE） | ログインできたとき。または 10 分 |
+| `__Host-omh-oauth-from` | 始めた画面（`login` か `signup`）。失敗したときに戻す | `/auth/callback` に戻ったとき。または 10 分 |
+
+- どれも `HttpOnly`、`Secure`、`SameSite=Lax`、`Path=/` で、`Domain` は付けない。消すときも同じものを付ける。`Secure` が無いと、`__Host-` の付いた Cookie は消えない
+- 手元と CI では、`Secure` を付けず、名前の `__Host-` を外す。見分けるのは、Supabase の URL（`NEXT_PUBLIC_SUPABASE_URL`）が `http://` かどうかだけ。それ以外は必ず付ける。付けるべきでない所で付くと、ログインできないので気づく
+- Google / LINE のトークンは、Auth から届いた所で捨てる（`web/src/lib/supabase/server-fetch.ts`）。アプリは使わない
+- 途中の値が 10 分なのは、Auth が、始めてから 5 分を過ぎたログインを断るため
+- Cookie を足すときも、同じ `options` を使う
+
+### 前の名前の Cookie
+
+`sb-<ref>-auth-token…` と `omh_oauth_from` は、前に使っていた名前。読まずに、どの画面を開いても消す（`web/src/lib/supabase/update-session.ts`）。残りうるのは、名前を変えてから 400 日。過ぎたら、消す処理を外してよい。
+
+## ログアウト
+
+終わらせる範囲は、操作ごとに決まっている。Server Action を範囲ごとに分け、画面からは範囲を受け取らない（`web/src/lib/data/`）。
+
+| 操作 | 終わらせるログイン | Server Action |
+|------|--------------------|---------------|
+| [プロフィール](ui/community.md#プロフィール)の「ログアウト」、[表示名の登録](ui/auth.md#表示名の登録display-name)の「戻る」 | 押した端末だけ | `signOutToLoginAction` |
+| プロフィールの「すべての端末からログアウト」 | 押した端末も含めた、すべての端末 | `signOutAllDevicesAction` |
+| [退会](overview.md#退会墓石)と、その続き | すべての端末。DB が、退会と一緒に消す | `withdrawAccountAction`、`finishWithdrawalAction` |
+| 退会が終わっていない人への[案内](ui/community.md#トップcommunities)の「ログアウト」 | すべての端末 | `signOutEverywhereAction` |
+| ログインし直したとき | そのブラウザの、前のログインだけ | `verifyLoginCodeAction` と `/auth/callback` |
+
+- 1 回のログインを、1 つの端末と数える。同じスマホでも、別のブラウザは別の端末になる
+- ログアウトすると、Auth がそのセッションを消す。発行済みのトークンは、期限が残っていても、画面でもデータ API でもすぐに使えなくなる。画面は `getUser` が、データ API は[入口の関数](er.md#データ-api-の入口)が、セッションが続いているかを確かめる
+- Auth への要求が失敗しても、押した端末の [Cookie](#cookie) は必ず消し、ログイン画面へ進む。Auth を待つのは、トークンの更新も含めて 5 秒まで。失敗は[ログ](tech-stack.md#失敗した要求の記録)に残る。Cookie が消えるので、その端末からは、もう使えない
+- 「すべての端末からログアウト」だけは、できなかったことを画面に出す。ほかの端末がログインしたまま残ったことに気づけて、やり直せるように、Cookie は残す
+- ログインし直したときは、新しいログインができた後に、前のものを終わらせる。できなくても、新しいログインは続ける
+
+## ログインの期限
+
+ログインに期限は付けない。一度ログインした端末は、ログアウトするか、400 日使わないまで、ログインしたままになる。同時にログインできる端末の数にも、上限は無い。
+
+- 理由: 対局の合間に、スマホですぐ記録できることを優先する。扱うのは対局の記録だけ。Supabase で期限や端末の数を決める[設定](https://supabase.com/docs/guides/auth/sessions)は、有料のプランにしか無い
+- 代わりに、すべての端末をいつでも[ログアウト](#ログアウト)できるようにする。アクセストークンは 1 時間で切れ、更新用のトークンは 1 回使うと替わる。古いものがもう一度使われると、そのログインは終わる（`config.toml` の `enable_refresh_token_rotation`）
+- 決め直すのは、有料のプランにしたとき、対局の記録のほかに本人の情報を扱うとき
+
+### 端末をなくしたとき
+
+1. なくした端末で、Google、LINE、メールにログインしたままなら、それぞれのサービスの画面で、その端末をログアウトする。残っていると、その端末から、またログインできるため
+2. 別の端末で、いつもの方法でログインする
+3. トップの「編集」からプロフィールを開き、「すべての端末からログアウト」を押す。なくした端末は、すぐに使えなくなる。今使っている端末も、ログインし直す
+
+本人がログインできないときは、本人からの頼みだと確かめてから、開発者が Supabase の SQL Editor で、その人のすべてのログインを終わらせる。
+
+```sql
+-- 先に、その人の auth_user_id を調べる（同じ表示名の人がいることがある）
+select id, auth_user_id, display_name, created_at from public.profiles where display_name = '<表示名>';
+delete from auth.sessions where user_id = '<auth_user_id>';
+```
 
 ## 認証の記録
 
@@ -195,6 +273,7 @@ Supabase Auth の記録（Audit Logs）を DB に書く設定（Dashboard の Au
 画面の戻り先を URL で受け取るのは、ログインの後の `next` と、ユーザ詳細の「戻る」の `from`。どちらも `web/src/lib/supabase/paths.ts` の `safeReturnPath` を通し、返った値だけを使う。戻り先を受け取る所を足すときも同じにする。
 
 - 使うのは、アプリの中のパスだけ。クエリとハッシュは残す
+- Server Action からログインへ送るときの戻り先は、要求の入口が、要求の URL から作って渡す（`RETURN_PATH_HEADER`）。ブラウザが付けた同じ名前の値は使わない
 - URL として解釈した後の値で見分け、解釈した後の値を返す。受け取った文字はそのまま使わない。日本語は符号になる
 - 次のときは使わず、決まった画面（指定が無ければトップ）へ行く: ほかのサイト、パスではないもの、空、同じ名前で 2 つ以上、区切りが続くなど読み方が 1 つに決まらないパス、ログイン・アカウント作成・`/auth/` の画面、Vercel が受け付ける URL の長さ（14 KB）を超えるもの
 

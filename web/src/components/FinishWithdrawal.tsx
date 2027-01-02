@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { blockButtonClass } from "@/components/ui";
-import { signOutToLoginAction } from "@/lib/data/auth-actions";
+import { signOutEverywhereAction } from "@/lib/data/auth-actions";
 import type { FormState } from "@/lib/data/types";
 
 type FinishWithdrawalProps = {
@@ -30,7 +30,7 @@ export function FinishWithdrawal({ action }: FinishWithdrawalProps) {
           退会を完了して登録し直す
         </button>
       </form>
-      <form action={signOutToLoginAction} className="mt-8 text-center">
+      <form action={signOutEverywhereAction} className="mt-8 text-center">
         <button type="submit" className="text-sm text-muted">
           ログアウト
         </button>

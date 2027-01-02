@@ -1,28 +1,20 @@
-import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
-import { getSupabaseEnv } from "@/lib/supabase/env";
-import { serverFetch } from "@/lib/supabase/server-fetch";
-import type { Database } from "@/lib/supabase/database.types";
+import { createSupabaseClient } from "@/lib/supabase/client";
 
-export async function createClient() {
+export async function createClient(options?: { startsOAuth?: boolean }) {
   const cookieStore = await cookies();
-  const { url, anonKey } = getSupabaseEnv();
 
-  return createServerClient<Database>(url, anonKey, {
-    global: { fetch: serverFetch },
-    cookies: {
-      getAll() {
-        return cookieStore.getAll();
-      },
-      setAll(cookiesToSet) {
+  return createSupabaseClient(
+    {
+      getAll: () => cookieStore.getAll(),
+      set(name, value, cookieOptions) {
         try {
-          cookiesToSet.forEach(({ name, value, options }) => {
-            cookieStore.set(name, value, options);
-          });
+          cookieStore.set(name, value, cookieOptions);
         } catch {
           // Server Component から呼ばれた場合は cookie を書けない
         }
       },
     },
-  });
+    options,
+  );
 }

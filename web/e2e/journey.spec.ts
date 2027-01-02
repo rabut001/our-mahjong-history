@@ -1,4 +1,3 @@
-import { expect, test } from "@playwright/test";
 import { e2eDisplayName } from "./env";
 import {
   expectHeading,
@@ -9,6 +8,7 @@ import {
   sectionLink,
   submitExpectingDisabled,
 } from "./helpers";
+import { expect, test } from "./test";
 
 const stamp = Date.now();
 const communityName = `e2eグループ ${stamp}`;

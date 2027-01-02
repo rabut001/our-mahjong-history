@@ -1,77 +1,89 @@
-import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { getSupabaseEnv } from "@/lib/supabase/env";
-import { serverFetch } from "@/lib/supabase/server-fetch";
-import type { Database } from "@/lib/supabase/database.types";
+import { createSupabaseClient } from "@/lib/supabase/client";
+import {
+  cookieSettings,
+  isOldCookie,
+  isSessionCookie,
+} from "@/lib/supabase/cookies";
 import {
   HOME_PATH,
-  LOGIN_PATH,
   AUTH_ERROR_PARAM,
+  RETURN_PATH_HEADER,
   isLoginPage,
   isPublicPath,
+  loginPathFrom,
   safeReturnPath,
 } from "@/lib/supabase/paths";
 
-// 本文は移動先の URL。種類は Next.js が付けない（docs/tech-stack.md の「応答の種類」）
-function redirectTo(url: URL) {
-  return NextResponse.redirect(url, {
-    headers: { "content-type": "text/plain; charset=utf-8" },
-  });
-}
-
 export async function updateSession(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({
-    request,
-  });
-  const { url, anonKey } = getSupabaseEnv();
+  const cookiesToSet: Parameters<NextResponse["cookies"]["set"]>[] = [];
 
-  const supabase = createServerClient<Database>(url, anonKey, {
-    global: { fetch: serverFetch },
-    cookies: {
-      getAll() {
-        return request.cookies.getAll();
-      },
-      setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value }) => {
-          request.cookies.set(name, value);
-        });
-        supabaseResponse = NextResponse.next({
-          request,
-        });
-        cookiesToSet.forEach(({ name, value, options }) => {
-          supabaseResponse.cookies.set(name, value, options);
-        });
-      },
+  const { options } = cookieSettings();
+  for (const { name } of request.cookies.getAll()) {
+    if (isOldCookie(name)) {
+      cookiesToSet.push([name, "", { ...options, maxAge: 0 }]);
+    }
+  }
+
+  function withCookies(response: NextResponse) {
+    cookiesToSet.forEach((cookie) => response.cookies.set(...cookie));
+    return response;
+  }
+
+  // 本文は移動先の URL。種類は Next.js が付けない（docs/tech-stack.md の「応答の種類」）
+  function redirectTo(url: URL) {
+    return withCookies(
+      NextResponse.redirect(url, {
+        headers: { "content-type": "text/plain; charset=utf-8" },
+      }),
+    );
+  }
+
+  const { pathname, search } = request.nextUrl;
+  const publicPath = isPublicPath(pathname);
+
+  // Server Action は、その中でログインを確かめる（docs/auth.md の「ログインの確認」）
+  if (request.headers.has("next-action")) {
+    const currentPath = `${pathname}${search}`;
+    const hasSession = request.cookies
+      .getAll()
+      .some(({ name, value }) => value && isSessionCookie(name));
+    if (!hasSession && !publicPath) {
+      // 画面の部品は、ふつうのリダイレクトを読めない。Server Action の中の redirect と同じヘッダーで知らせる
+      return withCookies(
+        new NextResponse(null, {
+          status: 401,
+          headers: { "x-action-redirect": loginPathFrom(currentPath) },
+        }),
+      );
+    }
+    request.headers.set(RETURN_PATH_HEADER, safeReturnPath(currentPath));
+    return withCookies(NextResponse.next({ request }));
+  }
+
+  // 期限切れの Cookie だと、作るだけで更新が始まる。Server Action の分岐より前では作らない
+  const supabase = createSupabaseClient({
+    getAll: () => request.cookies.getAll(),
+    set(name, value, options) {
+      request.cookies.set(name, value);
+      cookiesToSet.push([name, value, options]);
     },
   });
-
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const pathname = request.nextUrl.pathname;
-  const publicPath = isPublicPath(pathname);
-
   if (!user && !publicPath) {
-    const loginUrl = request.nextUrl.clone();
-    loginUrl.pathname = LOGIN_PATH;
-    loginUrl.search = "";
-    const next = safeReturnPath(`${pathname}${request.nextUrl.search}`);
-    if (next !== HOME_PATH) {
-      loginUrl.searchParams.set("next", next);
-    }
-    return redirectTo(loginUrl);
+    return redirectTo(
+      new URL(loginPathFrom(`${pathname}${search}`), request.nextUrl),
+    );
   }
 
-  // Server Action は止めず、その中で先へ進める
-  if (user && isLoginPage(pathname) && !request.headers.has("next-action")) {
+  if (user && isLoginPage(pathname)) {
     if (!request.nextUrl.searchParams.get(AUTH_ERROR_PARAM)) {
-      const homeUrl = request.nextUrl.clone();
-      homeUrl.pathname = HOME_PATH;
-      homeUrl.search = "";
-      return redirectTo(homeUrl);
+      return redirectTo(new URL(HOME_PATH, request.nextUrl));
     }
   }
 
-  return supabaseResponse;
+  return withCookies(NextResponse.next({ request }));
 }

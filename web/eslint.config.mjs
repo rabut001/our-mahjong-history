@@ -21,6 +21,24 @@ const eslintConfig = defineConfig([
       "local/no-dead-button": "error",
     },
   },
+  {
+    // 違反を見る仕組みの付いた test を使う（docs/e2e-cases.md の「どのケースでも見ること」）
+    files: ["e2e/*.spec.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@playwright/test",
+              importNames: ["test"],
+              message: "./test の test を使ってください。",
+            },
+          ],
+        },
+      ],
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

@@ -21,7 +21,7 @@
 - **読み取り**: React Server Components から Supabase クライアント
 - **更新**: Server Action 内で Supabase クライアントを呼ぶ（薄いラッパー）
 - RLS だけでは循環する更新（麻雀グループの作成・参加、退会など）と、途中で失敗すると中途半端な状態が残る更新（試合とポイントの補正の保存、大会の削除）は、同じ経路で `supabase.rpc`（[Postgres 関数](er.md#関数)）を呼ぶ
-- 認証セッションは `@supabase/ssr`（cookie）
+- 認証セッションは `@supabase/ssr`（[Cookie](auth.md#cookie)）。クライアントは `web/src/lib/supabase/client.ts` の `createSupabaseClient` だけで作り、サーバーだけで使う
 - アプリは、いつもログイン中の本人として Supabase を呼ぶ。管理用のキー（secret / service_role）は使わないので、環境変数にも置かない。退会も [`withdraw_account`](er.md#rpc) で終わる
 
 ## DB の変更
@@ -49,6 +49,65 @@ Server Action の応答には、アプリから種類を付けない。`headers`
 | 画面を移らない（入力の誤りなど） | Next.js が付ける `text/x-component` だけで、文字コードは付かない。形式が UTF-8 と決まっているので、文字化けはしない |
 
 画像の変換（`/_next/image`）は使っていないので、止めている（`images.unoptimized`）。要求には 404 の画面を返す。
+
+## ブラウザの守り
+
+どの応答にも、次のヘッダーを付ける。画面、リダイレクト、静的ファイル、404、Server Action の応答のどれも同じ。例外は、URL の末尾の `/` を外す転送だけ。Next.js がヘッダーを付ける前に返し、移る先のほかに中身が無い。正は `web/src/lib/security-headers.ts`、付ける所は `web/next.config.ts` の `headers`。
+
+| ヘッダー | 決まり |
+|----------|--------|
+| `Content-Security-Policy` | 画面が読み込む相手を、下の表に限る。ほかのサイトの枠には表示させない |
+| `X-Content-Type-Options` | `nosniff`。[応答の種類](#応答の種類)のとおりに扱わせる |
+| `Referrer-Policy` | `strict-origin-when-cross-origin`。ほかのサイトには、アプリの URL のうちホスト名までしか伝えない。`no-referrer` にすると、ブラウザが送信元（`Origin`）を伝えなくなり、Server Action が断られる |
+
+`https://` に限る指定（HSTS）は Vercel が付ける。`http://` を `https://` に読み替える指定（`upgrade-insecure-requests`）は使わない。手元と[スマホでの確認](environment.md#同一-lan-のスマホから見る)は `http://` なので、画面が動かなくなる。
+
+### 読み込む相手
+
+先が増えるときは、[外との通信](#外との通信)とこの表を一緒に直す。
+
+| 種類 | 許すもの |
+|------|----------|
+| スクリプト | 自分のサイト、画面に埋め込まれたもの、`challenges.cloudflare.com`（[ロボット対策の確認](auth.md#ロボット対策の確認)） |
+| 枠（iframe） | `challenges.cloudflare.com` |
+| 画像 | 自分のサイト、アイコンの置き場（`googleusercontent.com` と `line-scdn.net` の下）。ほかの場所のアイコンは読まず、名前の 1 文字目を出す |
+| スタイル | 自分のサイト、画面に埋め込まれたもの |
+| 通信、フォームの送り先、フォントなど、ほかのすべて | 自分のサイト。Google Fonts の書体は、ビルドのときに取り込む |
+| `<object>`、`<base>` | 無し |
+
+- 画面に埋め込まれたスクリプトは止めない。Next.js が画面のデータを、React が、読み込みの前に押された送信の受け止め（[E-29](e2e-cases.md#認証)）を、埋め込んで渡すため。1 つずつ見分ける方式（nonce）は、すべての画面を要求のたびに作る形に変えることになるので、使わない
+- Google / LINE のログインは、画面の移動で始める。移動はこの表の対象ではないので、先を足さなくてよい
+- 開発サーバーでは、スクリプトに `unsafe-eval` も許す（React が開発のときだけ使う）
+- 検証用の Preview に出る Vercel のツールバー（`vercel.live`）は許さない。本番と同じ決まりで確かめるため。効かせると、ツールバーは出なくなる
+
+### 知らせるだけのモードと、止めるモード
+
+`CSP_MODE` で切り替える（[環境変数](#環境変数)）。
+
+| `CSP_MODE` | 動き |
+|------------|------|
+| 無い、`report-only` | ほかのサイトの枠に表示させないことと、`<object>`、`<base>` の決まりだけを効かせる。表の残りは止めず、外れたものをブラウザの開発者ツールに知らせる |
+| `enforce` | すべて効かせる |
+| ほかの値 | ビルドが失敗する。書き間違いで、知らせるだけのままになるのを防ぐ |
+
+この 3 つは、アプリが使っていないものなので、止めても困らない。`X-Content-Type-Options` と `Referrer-Policy` も、モードによらず効く。
+
+知らせは、開いている人のブラウザの開発者ツールの Console に出るだけで、どこにも送らない。`Content Security Policy` で絞り込む。E2E は、どちらのモードでも、知らせが 1 件でもあると失敗する（[e2e-cases.md](e2e-cases.md#どのケースでも見ること)）。
+
+止めるモードに変える手順。検証用、本番の順に行う。
+
+1. 知らせるだけのまま、PC のブラウザで開発者ツールを開き、Google、LINE、メールのコードでのログイン、アイコンの出る画面、試合の保存を通す。知らせが無いことを見る。検証用では、`vercel.live` と `vercel.com` のものは無視してよい
+2. アイコンが、どれも許した置き場にあることを、Supabase の SQL Editor で数える。0 なら進む
+
+   ```sql
+   select count(*) from public.profiles
+   where avatar_url !~ '^https://([a-z0-9-]+\.)+(googleusercontent\.com|line-scdn\.net)/';
+   ```
+
+3. Vercel の Settings → Environment Variables に `CSP_MODE` = `enforce` を足し（検証用は Preview の `staging` だけ、本番は Production）、再デプロイする
+4. もう一度 1 を通す。スマホの実機でも、メールのコードを送れることを見る
+
+戻すときは、`CSP_MODE` を消して再デプロイする。急ぐときは、Vercel で 1 つ前のデプロイに戻す。
 
 ---
 
@@ -166,13 +225,16 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 
 ローカル: `web/.env.local`（git 管理外）。本番: Vercel の Production。検証用: Vercel の Preview のうち `staging` ブランチだけ。ほかの Preview には入れない。本番の値を Preview に入れない。変えたら、再デプロイするまで効かない。
 
+`NEXT_PUBLIC_SUPABASE_…` の 2 つは、名前に `NEXT_PUBLIC_` が付くが、サーバーだけで使い、ブラウザには届かない。ブラウザで動くコードから `web/src/lib/supabase/env.ts` の `getSupabaseEnv` を呼ばない。
+
 鍵は、本番も検証用も新しい形式（publishable）を使う。変数の名前は古い形式（anon）のころのまま。古い形式の鍵は、本番も検証用も 2027-01-01 に無効にしたので、入れても 401 になる。古い形式は Supabase が 2027 年の初めに廃止する予定（[文書](https://supabase.com/docs/guides/api/api-keys)）。使い続けるのは、ローカルの `supabase status` の鍵だけ。
 
 | 変数 | 置き場 | 用途 |
 |------|--------|------|
-| `NEXT_PUBLIC_SUPABASE_URL` | `web/.env.local` / Vercel | プロジェクト URL（ローカルは `http://127.0.0.1:25321`） |
+| `NEXT_PUBLIC_SUPABASE_URL` | `web/.env.local` / Vercel | プロジェクト URL（ローカルは `http://127.0.0.1:25321`）。`http://` のときだけ、[Cookie](auth.md#cookie) の `Secure` を外す |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | 同上 | 公開してよいキー。Vercel には publishable キー、ローカルは `supabase status` の anon キー |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Vercel（本番と検証用で別の値）。ローカルと CI では空 | [ロボット対策の確認](auth.md#ロボット対策の確認)のサイトキー。公開してよい。無ければ確認をしない |
+| `CSP_MODE` | Vercel（本番と検証用）。ローカルと CI では空 | [読み込む相手の決まり](#知らせるだけのモードと止めるモード)を、知らせるだけにするか、止めるか。ビルドのときに決まる |
 
 環境変数にしない鍵は、[鍵と証明書](#鍵と証明書)にある。
 
@@ -187,7 +249,7 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 
 | 鍵 | 方式 | 守るもの | 置き場 |
 |----|------|----------|--------|
-| publishable キー | 決まった文字列 | 無い。アプリを見分けるだけで、公開してよい。記録は RLS と[権限](er.md#権限の付け方)で守る | Vercel の環境変数、ブラウザ |
+| publishable キー | 決まった文字列 | 無い。アプリを見分けるだけで、公開してよい。記録は RLS と[権限](er.md#権限の付け方)で守る | Vercel の環境変数 |
 | トークンの署名鍵 | ES256（楕円曲線 P-256） | 全員のログインの状態 | Supabase の中だけ。秘密の側は取り出せない。確かめるための公開の側は、誰でも読める |
 | Google のクライアントシークレット | 決まった文字列 | Google でのログイン | Supabase の Dashboard、Google Cloud |
 | LINE のチャネルシークレット | 決まった文字列 | LINE でのログイン | Supabase の Dashboard、LINE Developers |
@@ -203,7 +265,7 @@ GitHub Actions には鍵を登録していない。job ごとに出る `GITHUB_T
 
 | 鍵 | 発行 | 入れ替えと、古いものの廃棄 | 漏れたとき |
 |----|------|----------------------------|------------|
-| publishable キー | Supabase の Settings → API Keys | 新しいキーを作り、Vercel に入れて再デプロイしてから、古いキーを消す。開いたままの画面は、読み込み直すまで動かない | 何もしなくてよい |
+| publishable キー | Supabase の Settings → API Keys | 新しいキーを作り、Vercel に入れて再デプロイしてから、古いキーを消す | 何もしなくてよい |
 | トークンの署名鍵 | Supabase が作る | Settings → JWT Keys で Rotate する。誰もログアウトしない。トークンの期限（1 時間）が過ぎるのを、1 時間 15 分待ってから、古い鍵を Revoke する（[文書](https://supabase.com/docs/guides/auth/signing-keys)） | 待たずに Revoke する。発行済みのトークンは使えなくなる |
 | Google のクライアントシークレット | Google Cloud の Clients | 2 つ目を足し、Supabase に入れ、Google でログインできることを見てから、古いほうを Disable して消す（[文書](https://support.google.com/cloud/answer/15549257)） | 同じ手順を、すぐに行う |
 | LINE のチャネルシークレット | LINE Developers の「チャネル基本設定」 | 発行し直すと古いものはすぐに使えなくなるので、続けて Supabase に入れる。その間は LINE でログインできない | 同じ手順を、すぐに行う |
@@ -248,7 +310,7 @@ URL は Vercel のログに残るので、利用者が入力した内容を、�
 サーバーから Supabase への要求が失敗すると、Vercel のログに 1 行残る。例: `[failure] POST rest/rpc/join_community status=500 code=P0002`。
 
 - 書くのは `web/src/lib/supabase/server-fetch.ts` だけ。サーバーの Supabase クライアントに `fetch` として渡すので、呼ぶ側では書かない
-- 処理の名前は、メソッドと、表・関数・Auth の入口の名前。クエリは、値が入るので書かない。`code` は英数字と `_` `-` だけを通し、ほかと、無いときは `unknown`。`status=0` は、応答が無かったこと
+- 処理の名前は、メソッドと、表・関数・Auth の入口の名前。クエリは、値が入るので書かない。`code` は英数字と `_` `-` だけを通し、ほかと、無いときは `unknown`。`status=0` は、応答が無かったこと（Auth は[決めた長さ](auth.md#ログインの確認)で打ち切る）か、別の場所への転送が返ってきたこと
 - 読み取りは Supabase のクライアントがやり直すので、1 回の失敗が何行かになることがある
 - `/auth/callback` が失敗したときも、同じ形で残す。クエリの `error` は誰でも好きな文字にできるので書かず、見分けた結果（`denied`、`expired`、`oauth`）、`code` が無いときの `no_code`、Supabase のエラーの `code` のどれかを書く
 
@@ -270,9 +332,11 @@ Google / LINE でのログインから戻るとき、`/auth/callback` のクエ�
 | 元 | 先 | 用途 |
 |----|----|------|
 | ブラウザ | Vercel | 画面、更新 |
-| ブラウザ | Supabase Auth | Google / LINE のログインの開始と、戻り |
+| ブラウザ | Supabase Auth | Google / LINE のログインで、画面を移る途中に通る。スクリプトからは通信しない |
 | ブラウザ | Google、LINE | ログインの画面。アイコンの画像（`avatar_url` の場所から、見る人のブラウザが直接読む。サーバーは読まない） |
 | ブラウザ | Cloudflare（`challenges.cloudflare.com`） | メールでのログインの画面（`/login/email`、`/signup/email`）だけ。[ロボット対策の確認](auth.md#ロボット対策の確認)のスクリプトと欄 |
-| Vercel のサーバー | Supabase | 認証とデータ API。ほかへは通信しない |
+| Vercel のサーバー | Supabase | 認証とデータ API。ほかへは通信しない。別の場所への転送が返ってきても、追わずに失敗として扱う（`web/src/lib/supabase/server-fetch.ts`） |
 | Supabase Auth | Google、LINE、SMTP のサーバー、Cloudflare | ログインの確認、メールの送信、ロボット対策の確認。Cloudflare に渡すのは、トークンと、呼び出し元の IP アドレス |
-| GitHub Actions、Vercel のビルド | npm などの配布元 | 依存の取得 |
+| GitHub Actions、Vercel のビルド | npm などの配布元 | 依存の取得。Vercel のビルドは、Google Fonts から書体も取り込む |
+
+ブラウザが画面の中で読み込む相手は、[ヘッダーでも限る](#読み込む相手)。

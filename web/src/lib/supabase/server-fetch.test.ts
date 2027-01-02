@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { logFailure, serverFetch } from "@/lib/supabase/server-fetch";
 
@@ -6,6 +8,7 @@ const SECRET = "sato@example.com";
 
 const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 const error = vi.spyOn(console, "error").mockImplementation(() => {});
+const realFetch = fetch;
 const fetchMock = vi.fn<typeof fetch>();
 
 const json = (status: number, body: unknown) =>
@@ -85,6 +88,46 @@ describe("serverFetch", () => {
     await expect(serverFetch(`${BASE}/auth/v1/user`)).rejects.toBe(failure);
     expect(error.mock.calls).toEqual([
       ["[failure] GET auth/user status=0 code=ECONNREFUSED"],
+    ]);
+  });
+
+  it("Google / LINE のトークンは渡さない", async () => {
+    const session = { access_token: "a", refresh_token: "r" };
+    fetchMock.mockResolvedValue(
+      json(200, {
+        ...session,
+        provider_token: SECRET,
+        provider_refresh_token: SECRET,
+      }),
+    );
+    const response = await serverFetch(
+      `${BASE}/auth/v1/token?grant_type=pkce`,
+      { method: "POST" },
+    );
+    await expect(response.json()).resolves.toEqual(session);
+  });
+
+  it("別の場所への転送は追わず、失敗として残す", async () => {
+    const paths: (string | undefined)[] = [];
+    const server = createServer((request, response) => {
+      paths.push(request.url);
+      response.writeHead(307, { location: "/moved" }).end();
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve),
+    );
+    fetchMock.mockImplementation(realFetch);
+    const { port } = server.address() as AddressInfo;
+    try {
+      await expect(
+        serverFetch(`http://127.0.0.1:${port}/rest/v1/matches`),
+      ).rejects.toThrow(TypeError);
+    } finally {
+      server.close();
+    }
+    expect(paths).toEqual(["/rest/v1/matches"]);
+    expect(error.mock.calls).toEqual([
+      ["[failure] GET rest/matches status=0 code=TypeError"],
     ]);
   });
 });

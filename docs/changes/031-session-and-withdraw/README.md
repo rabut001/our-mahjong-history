@@ -69,7 +69,7 @@
 | 種類 | ファイル |
 |------|----------|
 | DB | [er.md](../../er.md#データ-api-の入口) |
-| 認証 | [auth.md](../../auth.md#ログアウトとトークン) |
+| 認証 | [auth.md](../../auth.md#ログアウト) |
 | 環境変数 | [tech-stack.md](../../tech-stack.md#環境変数) |
 | 権限 | [er.md](../../er.md#権限の付け方)、[`check-grants.sql`](../../../supabase/ci/check-grants.sql) |
 | 退会 | [overview.md](../../overview.md#退会墓石)、[er.md](../../er.md#rpc) |

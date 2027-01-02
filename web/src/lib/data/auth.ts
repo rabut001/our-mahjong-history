@@ -1,6 +1,13 @@
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { DISPLAY_NAME_PATH, LOGIN_PATH, withNext } from "@/lib/supabase/paths";
+import {
+  DISPLAY_NAME_PATH,
+  LOGIN_PATH,
+  loginPathFrom,
+  RETURN_PATH_HEADER,
+  withNext,
+} from "@/lib/supabase/paths";
 import { toProfile } from "@/lib/data/mappers";
 import type { HomeProfile } from "@/lib/data/types";
 import type { User } from "@supabase/supabase-js";
@@ -18,7 +25,7 @@ export async function requireSession(): Promise<{
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
-    redirect(LOGIN_PATH);
+    redirect(loginPathFrom((await headers()).get(RETURN_PATH_HEADER)));
   }
   return { supabase, user };
 }

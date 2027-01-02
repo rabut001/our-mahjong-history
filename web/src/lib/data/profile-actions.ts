@@ -9,6 +9,7 @@ import {
   requireSession,
 } from "@/lib/data/auth";
 import { isSessionInvalid, publicErrorMessage } from "@/lib/data/helpers";
+import { signOut } from "@/lib/data/sign-out";
 import type { FormState } from "@/lib/data/types";
 import {
   HOME_PATH,
@@ -91,7 +92,7 @@ export async function withdrawAccountAction(
   }
 
   // セッションはもう無い。ここでは Cookie を消す
-  await supabase.auth.signOut();
+  await signOut(supabase, "global");
 
   revalidatePath(HOME_PATH);
   redirect(LOGIN_PATH);
@@ -125,7 +126,7 @@ export async function finishWithdrawalAction(
       return failed;
     }
   }
-  await supabase.auth.signOut();
+  await signOut(supabase, "global");
 
   revalidatePath(HOME_PATH);
   redirect(SIGNUP_PATH);
