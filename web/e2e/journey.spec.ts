@@ -47,15 +47,18 @@ test.describe.serial("E-12〜E-18 麻雀グループから試合まで", () => {
     await expectHeading(page, "ルールを編集");
   });
 
-  test("E-14 招待コードを発行する", async ({ page }) => {
+  test("E-14 招待コードを発行し、再発行する", async ({ page }) => {
     await loginAsE2eUser(page);
     await openCommunity(page, communityName);
     await sectionLink(page, "メンバー", "招待").click();
     await expectHeading(page, "招待");
     await page.getByRole("button", { name: "発行する" }).click();
-    await expect(page.getByText(/^[0-9A-HJKMNP-TV-Z]{10}$/)).toBeVisible({
-      timeout: 20_000,
-    });
+    const code = page.getByText(/^[0-9A-HJKMNP-TV-Z]{10}$/);
+    await expect(code).toBeVisible({ timeout: 20_000 });
+    const issued = await code.innerText();
+    await page.getByRole("button", { name: "再発行する" }).click();
+    await expect(code).not.toHaveText(issued, { timeout: 20_000 });
+    await expect(code).toBeVisible();
   });
 
   test("E-15 大会作成と作成中の子画面", async ({ page }) => {

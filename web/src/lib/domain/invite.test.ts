@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  INVITE_CODE_LENGTH,
-  inviteExpiresAt,
-  inviteExpiryYmd,
   isInviteActive,
   isInviteCodeFormat,
   normalizeInviteCode,
@@ -25,17 +22,6 @@ describe("isInviteCodeFormat", () => {
     expect(isInviteCodeFormat("ABCDEFGHJ")).toBe(false);
     expect(isInviteCodeFormat("ABCDEFGHJKU")).toBe(false);
     expect(isInviteCodeFormat("ABCDEFGHJ*")).toBe(false);
-  });
-});
-
-describe("inviteExpiryYmd", () => {
-  it("JST の発行日から 7 日後", () => {
-    expect(inviteExpiryYmd("2026-08-18", 7)).toBe("2026-08-25");
-    expect(inviteExpiryYmd("2026-08-28", 7)).toBe("2026-09-04");
-  });
-
-  it("expires_at はその日の JST 正午", () => {
-    expect(inviteExpiresAt("2026-08-18", 7)).toBe("2026-08-25T12:00:00+09:00");
   });
 });
 
@@ -62,11 +48,5 @@ describe("isInviteActive", () => {
 describe("tokyoYmd", () => {
   it("UTC 前日でも JST 当日になる", () => {
     expect(tokyoYmd(new Date("2026-08-18T15:30:00Z"))).toBe("2026-08-19");
-  });
-});
-
-describe("INVITE_CODE_LENGTH", () => {
-  it("10 文字", () => {
-    expect(INVITE_CODE_LENGTH).toBe(10);
   });
 });

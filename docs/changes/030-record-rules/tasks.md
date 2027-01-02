@@ -19,9 +19,15 @@ migration（古いアプリでも動く）:
 - [x] 参加者を足す人の所属を先に見る（`20270102060000_participant_actor_first.sql`）
 - [x] `get_own_profile` と `issue_invite_code`（`20270102070000_own_profile_and_issue_invite.sql`）
 
+アプリ:
+
+- [x] 自分のプロフィールを `get_own_profile` で読む
+- [x] 招待コードを `issue_invite_code` で発行する
+
 確かめること:
 
 - [x] `bash scripts/check.sh` の `web`、`db`、`e2e`
+- [x] 上の migration までの DB で、前のアプリと新しいアプリの両方の `e2e`
 
 ## 反映の前に本番で数える
 
@@ -37,6 +43,7 @@ select count(*) from public.profiles where avatar_url !~* '^https://';
 - [ ] 反映の後、メンバーを外すと招待コードが「まだありません」に戻り、古いコードで参加できない
 - [ ] 反映の後、前からある操作ログの行が残り、`table_name` と `target_user_id` が空
 - [ ] migration を反映した後、前のアプリのままで、主な画面が開き、招待コードを発行できる
+- [ ] 新しいアプリに替えた後、ログイン、招待コードの発行と再発行ができる
 - [ ] テスト用のアカウントで退会でき、`auth.users` が消える
 
 ## 完了

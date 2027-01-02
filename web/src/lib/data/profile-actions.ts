@@ -4,7 +4,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { parseDisplayName, trimToNull } from "@/lib/domain";
 import { deleteAuthUser, tryCreateAdminClient } from "@/lib/data/auth-admin";
-import { requireActiveProfile, requireSession } from "@/lib/data/auth";
+import {
+  getOwnProfile,
+  requireActiveProfile,
+  requireSession,
+} from "@/lib/data/auth";
 import { publicErrorMessage } from "@/lib/data/helpers";
 import type { FormState } from "@/lib/data/types";
 import { HOME_PATH, LOGIN_PATH, SIGNUP_PATH } from "@/lib/supabase/paths";
@@ -80,11 +84,7 @@ export async function finishWithdrawalAction(
     formError: "退会を完了できませんでした。時間をおいてやり直してください。",
   };
 
-  const { data: profile, error } = await supabase
-    .from("profiles")
-    .select("id")
-    .eq("auth_user_id", user.id)
-    .maybeSingle();
+  const { data: profile, error } = await getOwnProfile(supabase);
   if (error) {
     return failed;
   }
