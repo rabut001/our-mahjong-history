@@ -17,7 +17,7 @@ SQL・policy・関数本体は書かない。属性・FK・判定経路・関数
 | 期待 | 成功・0 件・失敗（制約違反 / RLS で 0 件またはエラー） |
 | 根拠 | [er.md](er.md) の節 |
 
-成功判定は **authenticated 相当**（JWT の `auth.uid()` がアクター）で行う。スーパーユーザー（`postgres` / service role）で通ったことだけを成功と数えない。service role は seed と `activity_logs` の確認だけに使う。
+成功判定は **authenticated 相当**（JWT の `auth.uid()` がアクター）で行う。`postgres` で通ったことだけを成功と数えない。`postgres` は seed と `activity_logs` の確認だけに使う。
 
 ---
 
@@ -212,7 +212,7 @@ DB（CHECK / UNIQUE / FK / trigger）で落とすもの。アプリ制約のう�
 |----|------|------|------|
 | C-logs-02 | `action` が `insert` / `update` / `delete` 以外 | 失敗 | 列挙 |
 | C-logs-03 | 対象の麻雀グループ / 大会 / 試合を消す | 既存のログ行は残る。`entity_id` は当時の PK | FK を張らない。CASCADE しない |
-| C-logs-04 | A が大会を INSERT | service role で見たログに `entity_type = tournament` / `action = insert` / `actor_user_id` = A / その大会 ID が 1 行 | trigger |
+| C-logs-04 | A が大会を INSERT | `postgres` で見たログに `entity_type = tournament` / `action = insert` / `actor_user_id` = A / その大会 ID が 1 行 | trigger |
 | C-logs-05 | A が試合結果を UPDATE | ログは `match` / `update`（試合 ID）。試合結果 ID では残さない | 子は親キーへ寄せる |
 | C-logs-06 | A が試合を DELETE（結果が CASCADE） | `match` / `delete` が 1 行。結果件数ぶんのログは増えない | `pg_trigger_depth() > 1` では足さない |
 | C-logs-07 | 最後の 1 人離脱でグループごと削除（直接の DELETE、`leave_community`） | メンバーシップの `delete` と、麻雀グループの `delete`（`table_name = communities`）の 2 行だけ。配下の試合・参加者件数ぶんは増えない | 麻雀グループが消えたことは、trigger の中でも残す |
@@ -396,7 +396,8 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 | R-logs-03 | INSERT（`actor_user_id` = 自分のプロフィール） | A | 失敗 | 直 INSERT しない。trigger のみ |
 | R-logs-04 | INSERT（`actor_user_id` = C） | A | 失敗 | 同上 |
 | R-logs-05 | UPDATE / DELETE | A | 失敗 | 改ざん防止 |
-| R-logs-06 | SELECT | service role | 読める | 開発者確認 |
+| R-logs-06 | SELECT | `service_role` | 失敗 | 管理用の鍵は使わない |
+| R-logs-07 | SELECT | `postgres` | 読める | 開発者確認 |
 
 ---
 
@@ -469,6 +470,7 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 | F-withdraw-06 | RPC | A（ログインのセッションがある） | A の `auth.users` とセッションも消える。ほかの人の `auth.users` は残る | 消す相手は `auth.uid()` だけ |
 | F-withdraw-07 | RPC | 墓石になったのに `auth.users` が残っている人 | 成功し、その人の `auth.users` だけが消える。墓石の `profiles` は変わらない | 途中で止まった退会の続き |
 | F-withdraw-08 | `auth.users` の DELETE が失敗する（テスト用の trigger） | グループ 1 のメンバー | 失敗。プロフィールは利用中で、所属も残る | 途中で失敗したら元のまま |
+| F-withdraw-09 | F-withdraw-07 の後にもう一度 RPC。その人の `auth.users` はもう無い | 墓石で、`auth.users` も無い人 | 成功し、ほかの人の `auth.users` も墓石の `profiles` も変わらない | 定期実行と重なっても終えられる |
 
 ### `save_match`
 
@@ -579,7 +581,7 @@ JWT + anon キー。画面テストにはしない。GRANT と RPC 公開、デ�
 | P-20 | `aud` が違う、無い、`null`、空の配列 | 断る |
 | P-21 | 期限を過ぎたセッション。停止中の利用者 | 断る。期限の前と、停止が明けた後は通る |
 | P-22 | トークンそのものの期限切れ | 401（PostgREST が先に断る） |
-| P-23 | 利用者のトークンなし（`anon` の鍵だけ）。`service_role` の鍵 | 入口では止まらない。`anon` は権限が無くて失敗し、`service_role` は表を読める |
+| P-23 | 利用者のトークンなし（`anon` の鍵だけ）。`service_role` の鍵 | 入口では止まらない。どちらも、表と関数の権限が無くて失敗する |
 | P-24 | Auth でログインして受け取ったもの。更新して受け取ったものと、更新の前のもの | 通る |
 | P-25 | この端末だけのログアウト（`scope=local`）の後。更新の前のものも含む | 断る。別の端末のものは通る |
 | P-26 | 全端末のログアウト（`scope=global`）の後 | どの端末のものも断る |

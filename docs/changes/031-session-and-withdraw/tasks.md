@@ -13,6 +13,11 @@
 ## 2 退会
 
 - [x] `withdraw_account` が `auth.users` まで消す（`20270102120000_withdraw_deletes_auth_user.sql`）
+- [x] アプリの退会と、退会の続きを `withdraw_account` だけにする。管理用のクライアントと環境変数を消す
+- [x] `service_role` から表と関数の権限を外す（`20270102130000_revoke_service_role.sql`）
+- [x] 手元で、画面から退会する。`auth.users` が消え、ログインできず、対局の記録は「退会済みユーザ」で残る。Auth だけが残った人が、トップの案内から消して登録し直せる。[本番への出し方](README.md#本番への出し方)の、どの段階のアプリと DB の組み合わせでも退会が終わる
+- [x] 手元で、`auth.users` を消せないようにして退会する。「退会できませんでした。」が出て、そのまま使い続けられる
+- [x] `bash scripts/check.sh` の `web`、`db`、`e2e`
 
 ## 検証用の環境での確認
 
@@ -33,6 +38,17 @@
 - [ ] ログアウトし、ログインし直せる
 - [ ] `select setconfig from pg_db_role_setting where setrole = 'authenticator'::regrole;` に `pgrst.db_pre_request` がある
 - [ ] [止め方](../../development.md#データ-api-の入口の関数を止める)の 1 と 2 が SQL Editor で動く。試した後は、`rebuild` と `push` で元に戻す
+- [ ] メール、Google、LINE のそれぞれで登録した人が、画面から退会できる。Dashboard の Authentication から消え、同じ方法で登録し直すと別の人になる
+- [ ] 前のアプリ（`main`）と、反映した後の DB の組み合わせでも、退会できる
+
+## 管理用の鍵を消す
+
+[出し方](README.md#本番への出し方)の 3 まで終わり、本番で退会を 1 回確かめた後に、ユーザーが行う。検証用、本番の順。
+
+- [ ] Vercel の Settings → Environment Variables で、`SUPABASE_SERVICE_ROLE_KEY` を消す。Production と、Preview の `staging` の両方。その後に再デプロイする
+- [ ] 画面を開き、試合の保存と退会ができることを見る
+- [ ] Supabase の Dashboard の Settings → API Keys で、secret キーを消す。使っているものはほかに無い。publishable キーは消さない
+- [ ] 手元の `web/.env.local` から、`SUPABASE_SERVICE_ROLE_KEY` の行を消す
 
 ## 完了
 

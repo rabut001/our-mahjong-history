@@ -318,7 +318,7 @@ for path in "GET /communities?select=id" "POST /rpc/get_own_profile"; do
   grep -q '"code":"PGRST303"' /tmp/omh-pgrst-body || fail "P-22 $path: PGRST303 のはずでした"
 done
 
-# anon は入口を通り、表と関数の権限が無くて失敗する
+# anon と service_role は入口を通り、表と関数の権限が無くて失敗する
 for token in "" "$ANON_KEY"; do
   for path in "GET /communities?select=id" "POST /rpc/get_own_profile"; do
     code="$(req "${path%% *}" "${path#* }" "$token")"
@@ -326,10 +326,13 @@ for token in "" "$ANON_KEY"; do
     grep -q '"code":"42501"' /tmp/omh-pgrst-body || fail "P-23 anon $path: 42501 のはずでした"
   done
 done
-code="$(req GET "/communities?select=id" "$SERVICE_ROLE_KEY")"
-[[ "$code" == "200" ]] || fail "P-23 service_role GET: expected 200 got $code"
-code="$(req PATCH "/communities?id=is.null" "$SERVICE_ROLE_KEY" '{"comment":null}')"
-[[ "$code" == "204" ]] || fail "P-23 service_role PATCH: expected 204 got $code"
+for path in "GET /communities?select=id" "GET /activity_logs?select=id" "PATCH /communities?id=is.null" "POST /rpc/get_own_profile"; do
+  body=""
+  [[ "$path" != PATCH* ]] || body='{"comment":null}'
+  code="$(req "${path%% *}" "${path#* }" "$SERVICE_ROLE_KEY" "$body")"
+  [[ "$code" == "403" ]] || fail "P-23 service_role $path: expected 403 got $code"
+  grep -q '"code":"42501"' /tmp/omh-pgrst-body || fail "P-23 service_role $path: 42501 のはずでした"
+done
 
 # Auth に頼み、応答を返す。$1 は状態コード、$2 はパス、$3 はトークン、$4 は本文
 auth() {

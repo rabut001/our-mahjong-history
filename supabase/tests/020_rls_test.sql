@@ -1012,9 +1012,9 @@ SET LOCAL ROLE authenticated;
 SELECT throws_ok('SELECT * FROM public.activity_logs', '42501', NULL, 'R-logs-02');
 RESET ROLE;
 SET LOCAL ROLE service_role;
-SELECT lives_ok('SELECT * FROM public.activity_logs', 'R-logs-06');
-SELECT cmp_ok((SELECT count(*)::int FROM public.activity_logs), '>', 0, 'R-logs-06 nonempty');
+SELECT throws_ok('SELECT * FROM public.activity_logs', '42501', NULL, 'R-logs-06');
 RESET ROLE;
+SELECT cmp_ok((SELECT count(*)::int FROM public.activity_logs), '>', 0, 'R-logs-07');
 
 SELECT * FROM finish();
 ROLLBACK;

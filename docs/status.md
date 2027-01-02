@@ -13,7 +13,7 @@
 | アプリ | 本番で稼働中（[our-mahjong-history.vercel.app](https://our-mahjong-history.vercel.app)）。当初の開発は完了。今ある機能は [overview.md](overview.md#機能の範囲) |
 | 本番 DB | migration の反映は手動。反映の状況は `supabase migration list --remote` で見る（[手順](development.md#本番への-migration-の反映)） |
 | 検証用の環境 | PR を `staging` に写して、DB とログインをマージ前に確かめる（[手順](development.md#検証用の環境で確かめる)） |
-| 作業中 | [030](changes/030-record-rules/): 記録の決まりを DB で守る。[031](changes/031-session-and-withdraw/): データ API の入口で、トークンのセッションと宛先を確かめる。退会を 1 つの関数で終わらせる |
+| 作業中 | [030](changes/030-record-rules/): 記録の決まりを DB で守る。[031](changes/031-session-and-withdraw/): データ API の入口で、トークンのセッションと宛先を確かめる。退会を 1 つの関数で終わらせ、アプリから管理用の鍵を無くす |
 | 次のアクション | セキュリティ監査の再開か 024 を[ユーザーが選ぶ](#ユーザーの確認待ち)。届いた更新 PR は[手順](development.md#依存の更新-pr)に沿って見る |
 
 ## 予定

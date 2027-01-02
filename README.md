@@ -23,7 +23,7 @@
 ```bash
 bash scripts/in-container.sh 'cd web && npm ci'   # supabase CLI もここで入る
 bash scripts/in-container.sh 'supabase start'
-cp web/.env.example web/.env.local   # supabase status の URL / anon キー / service_role を入れる
+cp web/.env.example web/.env.local   # supabase status の URL / anon キーを入れる
 bash scripts/in-container.sh 'cd web && npm run dev'
 ```
 

@@ -296,7 +296,7 @@ DB で確かめないもの:
 - **書き手は trigger**（`private.trg_append_activity_log`）。対象は `profiles` と `activity_logs` を除くすべての業務表。アプリ（Server Action）も認証ロールも `activity_logs` へ直 INSERT しない
 - 操作者はセッションの `auth.uid()` に対応する利用中プロフィール。取れないとき（seed 等）は行を足さない
 - CASCADE や「最後の 1 人」で子がまとめて消えるときは、**起点の操作だけ**残す（`pg_trigger_depth() > 1` のときと、親の行がもう無いときは足さない）。例外は麻雀グループの DELETE で、trigger の中でも残す
-- RLS: アプリロール（`anon` / `authenticated`）は **SELECT / INSERT / UPDATE / DELETE すべて不可**。GRANT も出さない。開発者の確認は service role 等（RLS 外）。trigger はテーブル所有者として書く
+- RLS: アプリロール（`anon` / `authenticated`）は **SELECT / INSERT / UPDATE / DELETE すべて不可**。GRANT も出さない。開発者の確認は SQL Editor（`postgres`。RLS 外）。trigger はテーブル所有者として書く
 - 麻雀グループや対象行を消してもログは残す（CASCADE しない）
 - `updated_at` は持たない（追記のみ）
 
@@ -353,7 +353,7 @@ DB で確かめないもの:
 | `tournament_point_adjustments` | `tournament_participants` → `tournaments` → `community_memberships`（大会の `community_id`） | 可 | 可 | 可 | 可 |
 | `matches` | `tournaments`（`tournament_id`）→ `community_memberships`（大会の `community_id`） | 可 | 可（結果も[そろえる](#試合がそろっていることの決まり)ので、`save_match` を使う） | 可 | 可（試合結果は CASCADE） |
 | `match_results` | `matches` → `tournaments` → `community_memberships`（大会の `community_id`） | 可 | 可（[そろっている](#試合がそろっていることの決まり)とき。UPDATE・DELETE も同じ） | 可 | 可 |
-| `activity_logs` | 麻雀グループは見ない。アプリロールはすべて不可 | **不可**。開発者は service role 等（RLS 外） | **不可**（trigger のみ） | 不可 | 不可 |
+| `activity_logs` | 麻雀グループは見ない。アプリロールはすべて不可 | **不可**。開発者は SQL Editor（`postgres`。RLS 外） | **不可**（trigger のみ） | 不可 | 不可 |
 
 `profiles` の SELECT (3) は、所属が切れたあとも対局の名前を出すため。
 
@@ -382,7 +382,7 @@ RLS とは別に、ロールごとの権限（GRANT）が要る。どのロー�
 - 既定の権限は無い。表・シーケンス・関数は、作っただけでは `postgres` しか使えない。どの環境でも同じ
 - 作る migration の中で、使うロールにだけ GRANT する。`authenticated` の INSERT と UPDATE は、列を並べて付ける。一覧も同じ変更の中で直す。権限を出さないものも「権限なし」と書く
 - `anon` と `PUBLIC` には付けない。例外は、[データ API の入口](#データ-api-の入口)の関数と、それを呼ぶための `private` の USAGE を、`anon` に付けることだけ
-- `service_role` にも自動では付かない。サーバー側で使うときだけ GRANT する
+- `service_role` にも付けない。アプリは管理用の鍵を使わない。付けるのは、[データ API の入口](#データ-api-の入口)を通るためのものだけ
 - policy の式や、SECURITY INVOKER の関数・trigger 関数の中で呼ぶ関数は、呼び出し人の権限で動く。`authenticated` にも EXECUTE が要る
 
 ### データ API の入口

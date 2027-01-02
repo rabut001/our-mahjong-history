@@ -9,7 +9,7 @@
 | フロントエンド | Next.js 16 + React 19 | App Router。React Server Components を基本とし、操作のある部分だけ Client Component |
 | 言語 | TypeScript | `strict: true` |
 | スタイリング | Tailwind CSS 4 | モバイルファースト。トークンは `web/src/app/globals.css` の `@theme` |
-| DB / Auth | Supabase | PostgreSQL + Auth + RLS。`pg_cron` で、退会時に消し損ねた Auth を片付ける |
+| DB / Auth | Supabase | PostgreSQL + Auth + RLS。`pg_cron` で、退会した人の Auth が残っていれば片付ける |
 | デプロイ | Vercel | 本番はコンテナ化しない |
 | ローカル開発 | Docker | Node.js の開発コンテナ。ホストに Node は置かない。版の正は [environment.md](environment.md#版の指定) |
 
@@ -22,7 +22,7 @@
 - **更新**: Server Action 内で Supabase クライアントを呼ぶ（薄いラッパー）
 - RLS だけでは循環する更新（麻雀グループの作成・参加、退会など）と、途中で失敗すると中途半端な状態が残る更新（試合とポイントの補正の保存、大会の削除）は、同じ経路で `supabase.rpc`（[Postgres 関数](er.md#関数)）を呼ぶ
 - 認証セッションは `@supabase/ssr`（cookie）
-- 利用者の Auth の削除だけは Supabase Auth Admin（Server Action から、管理用のキー `SUPABASE_SERVICE_ROLE_KEY` で呼ぶ）
+- アプリは、いつもログイン中の本人として Supabase を呼ぶ。管理用のキー（secret / service_role）は使わないので、環境変数にも置かない。退会も [`withdraw_account`](er.md#rpc) で終わる
 
 ## DB の変更
 
@@ -145,11 +145,10 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 
 ローカル: `web/.env.local`（git 管理外）。本番: Vercel の Production。検証用: Vercel の Preview のうち `staging` ブランチだけ。ほかの Preview には入れない。本番の値を Preview に入れない。変えたら、再デプロイするまで効かない。
 
-鍵は、本番も検証用も新しい形式（publishable / secret）を使う。変数の名前は古い形式（anon / service_role）のころのまま。古い形式の鍵は、本番も検証用も 2027-01-01 に無効にしたので、入れても 401 になる。古い形式は Supabase が 2027 年の初めに廃止する予定（[文書](https://supabase.com/docs/guides/api/api-keys)）。使い続けるのは、ローカルの `supabase status` の鍵だけ。
+鍵は、本番も検証用も新しい形式（publishable）を使う。変数の名前は古い形式（anon）のころのまま。古い形式の鍵は、本番も検証用も 2027-01-01 に無効にしたので、入れても 401 になる。古い形式は Supabase が 2027 年の初めに廃止する予定（[文書](https://supabase.com/docs/guides/api/api-keys)）。使い続けるのは、ローカルの `supabase status` の鍵だけ。
 
 | 変数 | 置き場 | 用途 |
 |------|--------|------|
 | `NEXT_PUBLIC_SUPABASE_URL` | `web/.env.local` / Vercel | プロジェクト URL（ローカルは `http://127.0.0.1:25321`） |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | 同上 | 公開してよいキー。Vercel には publishable キー、ローカルは `supabase status` の anon キー |
-| `SUPABASE_SERVICE_ROLE_KEY` | 同上（サーバー専用。クライアントに出さない） | 退会時の Auth Admin。Vercel には secret キー、ローカルは `supabase status` の service_role |
 | Google client secret / LINE シークレット | **Supabase Dashboard**（Vercel には置かない） | OAuth。本番と検証用で別のもの。リポジトリに置かない |
