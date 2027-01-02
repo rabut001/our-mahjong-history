@@ -13,7 +13,7 @@
 | アプリ | 本番で稼働中（[our-mahjong-history.vercel.app](https://our-mahjong-history.vercel.app)）。当初の開発は完了。今ある機能は [overview.md](overview.md#機能の範囲) |
 | 本番 DB | migration の反映は手動。反映の状況は `supabase migration list --remote` で見る（[手順](development.md#本番への-migration-の反映)） |
 | 検証用の環境 | PR を `staging` に写して、DB とログインをマージ前に確かめる（[手順](development.md#検証用の環境で確かめる)） |
-| 作業中 | [030](changes/030-record-rules/): 記録の決まりを DB で守る。[031](changes/031-session-and-withdraw/): データ API の入口で、トークンのセッションと宛先を確かめる。退会を 1 つの関数で終わらせ、アプリから管理用の鍵を無くす。[032](changes/032-input-limits/): 文字の長さ、件数、1 日に残せる記録の数に、上限を決める。[033](changes/033-docs-and-logs/): 画面の戻り先の決まりをそろえる。文書、応答とログ、大会を作る途中の下書きを整える。[034](changes/034-email-code-login/): メールでのログインを、メールに届くコードに変える。[035](changes/035-logout-and-cookies/): ログインの情報を、サーバーだけが扱う形にそろえる。ログアウトの範囲と、画面が読み込んでよい相手を決める |
+| 作業中 | [035](changes/035-logout-and-cookies/): ログインの情報を、サーバーだけが扱う形にそろえる。本番に出ていて、残りは iPhone での確認 |
 | 次のアクション | セキュリティ監査の再開か 024 を[ユーザーが選ぶ](#ユーザーの確認待ち)。届いた更新 PR は[手順](development.md#依存の更新-pr)に沿って見る |
 
 ## 予定
