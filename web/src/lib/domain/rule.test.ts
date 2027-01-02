@@ -65,12 +65,42 @@ describe("parseRuleInput", () => {
     );
   });
 
+  it.each([
+    ["startingScore", "-1", "0〜1,000,000の整数を入力してください。"],
+    ["returnScore", "1000001", "0〜1,000,000の整数を入力してください。"],
+    ["umaPoints1", "-100001", "-100,000〜100,000の整数を入力してください。"],
+    ["umaPoints2", "100001", "-100,000〜100,000の整数を入力してください。"],
+    ["rate", "1000.1", "0〜1,000の数を入力してください。"],
+    ["rate", "Infinity", "0〜1,000の数を入力してください。"],
+  ] as const)("範囲の外の %s（%s）はエラー", (field, value, message) => {
+    const parsed = parseRuleInput({ ...base, [field]: value });
+    expect(parsed).toEqual({ ok: false, fieldErrors: { [field]: message } });
+  });
+
+  it.each([
+    ["0", "0", "0", "0", "0"],
+    ["1000000", "1000000", "100000", "-100000", "1000"],
+  ])(
+    "範囲の端を受け入れる（持ち点 %s）",
+    (startingScore, returnScore, umaPoints1, umaPoints2, rate) => {
+      const parsed = parseRuleInput({
+        ...base,
+        startingScore,
+        returnScore,
+        umaPoints1,
+        umaPoints2,
+        rate,
+      });
+      expect(parsed.ok).toBe(true);
+    },
+  );
+
   it("負のレートはエラー", () => {
     const parsed = parseRuleInput({ ...base, rate: "-1" });
     expect(parsed.ok).toBe(false);
     if (parsed.ok) {
       return;
     }
-    expect(parsed.fieldErrors.rate).toBe("0以上の数を入力してください。");
+    expect(parsed.fieldErrors.rate).toBe("0〜1,000の数を入力してください。");
   });
 });

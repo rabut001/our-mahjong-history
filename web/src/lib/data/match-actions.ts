@@ -2,42 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import {
-  calculateMatchPoints,
-  trimToNull,
-  type Seat,
-  type ScoreRow,
-} from "@/lib/domain";
+import { calculateMatchPoints, trimToNull } from "@/lib/domain";
 import { requireActiveProfile } from "@/lib/data/auth";
 import { isUuid, publicErrorMessage } from "@/lib/data/helpers";
+import { parseManualTitles, parseMatchPlayers } from "@/lib/data/match-input";
 import { toRuleFormDataFromRow } from "@/lib/data/rules";
 import type { FormState } from "@/lib/data/types";
-
-type PlayerPayload = {
-  participantId: string;
-  seat: Seat;
-  score: number;
-  tobiPoints: number;
-  yakitoriPoints: number;
-  otherPoints: number[];
-  manualPoints: number[];
-  baseOverride: number | null;
-  umaOverride: number;
-};
-
-function pad5(values: number[]): [number, number, number, number, number] {
-  return [
-    values[0] ?? 0,
-    values[1] ?? 0,
-    values[2] ?? 0,
-    values[3] ?? 0,
-    values[4] ?? 0,
-  ];
-}
-
-function pad3(values: number[]): [number, number, number] {
-  return [values[0] ?? 0, values[1] ?? 0, values[2] ?? 0];
-}
 
 async function saveMatch(formData: FormData, matchId: string | null) {
   const tournamentId = String(formData.get("tournamentId") ?? "");
@@ -46,22 +16,9 @@ async function saveMatch(formData: FormData, matchId: string | null) {
     return { formError: "試合を保存できませんでした。" } satisfies FormState;
   }
 
-  let players: PlayerPayload[] = [];
-  let titles: [string, string, string] = ["", "", ""];
-  try {
-    players = JSON.parse(
-      String(formData.get("players") ?? "[]"),
-    ) as PlayerPayload[];
-    const parsedTitles = JSON.parse(
-      String(formData.get("manualTitles") ?? "[]"),
-    ) as string[];
-    titles = [
-      parsedTitles[0] ?? "",
-      parsedTitles[1] ?? "",
-      parsedTitles[2] ?? "",
-    ];
-  } catch {
-    return { formError: "入力を読み取れませんでした。" };
+  const titles = parseManualTitles(formData.get("manualTitles"));
+  if (!titles.ok) {
+    return { formError: titles.error };
   }
 
   const { supabase } = await requireActiveProfile();
@@ -80,36 +37,11 @@ async function saveMatch(formData: FormData, matchId: string | null) {
   if (!rule) {
     return { formError: "ルールが見つかりません。" };
   }
-  if (players.length !== rule.playerCount) {
-    return { formError: "人数がルールと一致しません。" };
+  const players = parseMatchPlayers(formData.get("players"), rule.playerCount);
+  if (!players.ok) {
+    return { formError: players.error };
   }
-  if (
-    rule.playerCount === 3 &&
-    players.some((player) => player.seat === "north")
-  ) {
-    return { formError: "三麻では北家を使えません。" };
-  }
-  const seats = players.map((player) => player.seat);
-  if (new Set(seats).size !== seats.length) {
-    return { formError: "家が重複しています。" };
-  }
-  const participantIds = players.map((player) => player.participantId);
-  if (new Set(participantIds).size !== participantIds.length) {
-    return { formError: "参加者が重複しています。" };
-  }
-
-  const scoreRows: ScoreRow[] = players.map((player) => ({
-    participantId: player.participantId,
-    seat: player.seat,
-    score: player.score,
-    tobiPoints: player.tobiPoints,
-    yakitoriPoints: player.yakitoriPoints,
-    otherPoints: pad5(player.otherPoints),
-    manualPoints: pad3(player.manualPoints),
-    baseOverride: player.baseOverride,
-    umaOverride: player.umaOverride,
-  }));
-  const calculated = calculateMatchPoints(scoreRows, rule);
+  const calculated = calculateMatchPoints(players.value, rule);
   const comment = trimToNull(String(formData.get("comment") ?? ""));
 
   // 試合と結果は 1 つのトランザクションで保存する。途中で失敗したら元のまま残る。
@@ -119,32 +51,28 @@ async function saveMatch(formData: FormData, matchId: string | null) {
     tournament_id: tournamentId,
     tournament_rule_id: ruleId,
     comment: comment ?? undefined,
-    manual_points_1_title: trimToNull(titles[0]) ?? undefined,
-    manual_points_2_title: trimToNull(titles[1]) ?? undefined,
-    manual_points_3_title: trimToNull(titles[2]) ?? undefined,
-    results: calculated.map((row) => {
-      const extras = pad5(row.otherPoints);
-      const manuals = pad3(row.manualPoints);
-      return {
-        tournament_participant_id: row.participantId,
-        seat: row.seat,
-        score: row.score,
-        base_points: row.basePoints,
-        uma_points: row.umaPoints,
-        tobi_points: row.tobiPoints,
-        yakitori_points: row.yakitoriPoints,
-        other_points_1: extras[0],
-        other_points_2: extras[1],
-        other_points_3: extras[2],
-        other_points_4: extras[3],
-        other_points_5: extras[4],
-        manual_points_1: manuals[0],
-        manual_points_2: manuals[1],
-        manual_points_3: manuals[2],
-        points: row.points,
-        rank: row.rank,
-      };
-    }),
+    manual_points_1_title: trimToNull(titles.value[0] ?? "") ?? undefined,
+    manual_points_2_title: trimToNull(titles.value[1] ?? "") ?? undefined,
+    manual_points_3_title: trimToNull(titles.value[2] ?? "") ?? undefined,
+    results: calculated.map((row) => ({
+      tournament_participant_id: row.participantId,
+      seat: row.seat,
+      score: row.score,
+      base_points: row.basePoints,
+      uma_points: row.umaPoints,
+      tobi_points: row.tobiPoints,
+      yakitori_points: row.yakitoriPoints,
+      other_points_1: row.otherPoints[0],
+      other_points_2: row.otherPoints[1],
+      other_points_3: row.otherPoints[2],
+      other_points_4: row.otherPoints[3],
+      other_points_5: row.otherPoints[4],
+      manual_points_1: row.manualPoints[0],
+      manual_points_2: row.manualPoints[1],
+      manual_points_3: row.manualPoints[2],
+      points: row.points,
+      rank: row.rank,
+    })),
   });
   if (error) {
     return {

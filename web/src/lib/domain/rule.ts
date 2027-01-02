@@ -1,4 +1,10 @@
 import type { TieHandling } from "@/lib/domain/types";
+import {
+  isInRange,
+  POINT_RANGE,
+  RATE_RANGE,
+  RULE_SCORE_RANGE,
+} from "@/lib/domain/limits";
 import { requiredTrimmed, trimToNull } from "@/lib/domain/text";
 
 export type RuleFieldErrors = {
@@ -96,9 +102,15 @@ type RuleInput = {
   notes: string;
 };
 
+const RULE_SCORE_MESSAGE = "0〜1,000,000の整数を入力してください。";
+const UMA_MESSAGE = "-100,000〜100,000の整数を入力してください。";
+const RATE_MESSAGE = "0〜1,000の数を入力してください。";
+
 function parseInteger(
   raw: string,
   emptyMessage: string,
+  range: { min: number; max: number },
+  rangeMessage: string,
 ): { ok: true; value: number } | { ok: false; error: string } {
   const trimmed = raw.trim();
   if (!trimmed) {
@@ -108,8 +120,8 @@ function parseInteger(
     return { ok: false, error: "整数を入力してください。" };
   }
   const value = Number(trimmed);
-  if (!Number.isSafeInteger(value)) {
-    return { ok: false, error: "整数を入力してください。" };
+  if (!isInRange(value, range)) {
+    return { ok: false, error: rangeMessage };
   }
   return { ok: true, value };
 }
@@ -122,8 +134,8 @@ function parseRate(
     return { ok: false, error: "レートを入力してください。" };
   }
   const value = Number(trimmed);
-  if (!Number.isFinite(value) || value < 0) {
-    return { ok: false, error: "0以上の数を入力してください。" };
+  if (!isInRange(value, RATE_RANGE)) {
+    return { ok: false, error: RATE_MESSAGE };
   }
   return { ok: true, value: Math.round(value * 10) / 10 };
 }
@@ -154,6 +166,8 @@ export function parseRuleInput(
   const startingScore = parseInteger(
     input.startingScore,
     "持ち点を入力してください。",
+    RULE_SCORE_RANGE,
+    RULE_SCORE_MESSAGE,
   );
   if (!startingScore.ok) {
     fieldErrors.startingScore = startingScore.error;
@@ -161,6 +175,8 @@ export function parseRuleInput(
   const returnScore = parseInteger(
     input.returnScore,
     "返し点を入力してください。",
+    RULE_SCORE_RANGE,
+    RULE_SCORE_MESSAGE,
   );
   if (!returnScore.ok) {
     fieldErrors.returnScore = returnScore.error;
@@ -182,6 +198,8 @@ export function parseRuleInput(
     const p1 = parseInteger(
       input.umaPoints1,
       "ウマのポイントを入力してください。",
+      POINT_RANGE,
+      UMA_MESSAGE,
     );
     if (!p1.ok) {
       fieldErrors.umaPoints1 = p1.error;
@@ -192,6 +210,8 @@ export function parseRuleInput(
       const p2 = parseInteger(
         input.umaPoints2,
         "ウマのポイントを入力してください。",
+        POINT_RANGE,
+        UMA_MESSAGE,
       );
       if (!p2.ok) {
         fieldErrors.umaPoints2 = p2.error;

@@ -350,13 +350,13 @@ BEGIN
     '13000000-0000-4000-8000-000000000001', match_1, part_a, 'east', 25000, 1
   );
   PERFORM omh_test.insert_match_result(
-    '13000000-0000-4000-8000-000000000002', match_1, part_c, 'south', 25000, 2
+    '13000000-0000-4000-8000-000000000002', match_1, part_c, 'south', 25000, 1
   );
   PERFORM omh_test.insert_match_result(
-    '13000000-0000-4000-8000-000000000003', match_1, part_l, 'west', 25000, 3
+    '13000000-0000-4000-8000-000000000003', match_1, part_l, 'west', 25000, 1
   );
   PERFORM omh_test.insert_match_result(
-    '13000000-0000-4000-8000-000000000004', match_1, part_t, 'north', 25000, 4
+    '13000000-0000-4000-8000-000000000004', match_1, part_t, 'north', 25000, 1
   );
 
   INSERT INTO public.tournament_point_adjustments (

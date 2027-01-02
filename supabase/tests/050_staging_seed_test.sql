@@ -23,5 +23,7 @@ FROM pg_temp.row_counts() a
 JOIN before_seed b USING (table_name)
 ORDER BY a.table_name;
 
+SELECT lives_ok('SET CONSTRAINTS ALL IMMEDIATE', 'M-14 試合がそろっている');
+
 SELECT * FROM finish();
 ROLLBACK;
