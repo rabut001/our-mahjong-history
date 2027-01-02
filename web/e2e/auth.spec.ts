@@ -38,10 +38,10 @@ test("E-01 未ログインはログインへ", async ({ page }) => {
 
 test("E-02 アカウント作成を表示する", async ({ page }) => {
   await page.goto("/signup");
-  await expectHeading(page, "アカウント作成");
+  await expectHeading(page, "登録");
   await page.getByRole("link", { name: "メールアドレスで登録" }).click();
   await expect(emailField(page)).toBeVisible();
-  await expectHeading(page, "アカウント作成");
+  await expectHeading(page, "登録");
   await expect(
     page.getByRole("button", { name: "コードを送る" }),
   ).toBeVisible();

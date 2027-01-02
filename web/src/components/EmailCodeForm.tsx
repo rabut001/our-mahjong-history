@@ -108,7 +108,7 @@ async function nextState(
         sentTo: base.email.trim(),
         message:
           prev.view === "code"
-            ? "新しいコードを送りました。前のコードは使えません。"
+            ? "新しいコードを送りました。新しく届いたコードを入力してください。"
             : undefined,
       };
     }
@@ -160,7 +160,7 @@ export function EmailCodeForm({ mode, next }: EmailCodeFormProps) {
     { view: "email", email: "", code: "" },
   );
   const login = mode === "login";
-  const title = login ? "ログイン" : "アカウント作成";
+  const title = login ? "ログイン" : "登録";
 
   function goBack() {
     const formData = new FormData();
@@ -209,7 +209,7 @@ export function EmailCodeForm({ mode, next }: EmailCodeFormProps) {
         <main className="px-4 py-4">
           <p className="text-sm leading-6 text-muted">
             {login
-              ? "ログイン用の8桁のコードを、メールで送ります。はじめての方も、ここから登録できます。"
+              ? "ログイン用の8桁のコードを、メールで送ります。"
               : "登録用の8桁のコードを、メールで送ります。登録済みの方は、そのままログインできます。"}
           </p>
           <form

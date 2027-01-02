@@ -3,7 +3,7 @@ import { EmailCodeForm } from "@/components/EmailCodeForm";
 import { HOME_PATH } from "@/lib/supabase/paths";
 
 export const metadata: Metadata = {
-  title: "アカウント作成",
+  title: "登録",
 };
 
 export default function SignupEmailPage() {

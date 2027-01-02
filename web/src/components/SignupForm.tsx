@@ -6,11 +6,7 @@ import { HOME_PATH, LOGIN_PATH, SIGNUP_EMAIL_PATH } from "@/lib/supabase/paths";
 export function SignupForm({ callbackError }: { callbackError?: string }) {
   return (
     <>
-      <AppHeader
-        title="アカウント作成"
-        backHref={LOGIN_PATH}
-        showHome={false}
-      />
+      <AppHeader title="登録" backHref={LOGIN_PATH} showHome={false} />
       <main className="px-4 py-4">
         <OAuthButtons
           mode="signup"

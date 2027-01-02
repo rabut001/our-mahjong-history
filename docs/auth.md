@@ -153,14 +153,15 @@ Cloudflare の[試験用の鍵](https://developers.cloudflare.com/turnstile/trou
 
 | Dashboard の名前 | `config.toml` の名前 | 届くとき | 件名 | 本文 |
 |------------------|----------------------|----------|------|------|
-| Confirm sign up | `confirmation` | コードを申し込んだ人の、メールの確認がまだのとき | 俺たちの雀歴 ログイン用のコード | `login-code.html` |
+| Confirm sign up | `confirmation` | コードを申し込んだ人の、メールの確認がまだのとき | 「俺たちの雀歴」ログイン用のコード | `login-code.html` |
 | Magic link or OTP | `magic_link` | コードを申し込んだ人の、確認が済んでいるとき | 同上 | 同上 |
-| Invite user | `invite` | 使わない | 俺たちの雀歴からのお知らせ | `not-used.html` |
+| Invite user | `invite` | 使わない | 「俺たちの雀歴」からのお知らせ | `not-used.html` |
 | Reset password | `recovery` | 使わない | 同上 | 同上 |
 | Change email address | `email_change` | 使わない | 同上 | 同上 |
 | Reauthentication | `reauthentication` | 使わない | 同上 | 同上 |
 
 - コードのメールは、初めての人にも 2 回目からの人にも、同じ件名と文面で送る
+- アプリの名前は、件名でも本文でも「俺たちの雀歴」とかぎ括弧で囲む。画面にあまり出ないので、アプリの名前だと伝わるようにする
 - 最初の行に「誰にも教えない」と書く。件名にはコードを入れない。通知の一覧に、コードだけが出ないようにする
 - リンクは載せない。ログインは、コードを入れて行う
 - 文面に差し込むのは `{{ .Token }}` だけ。申し込むときに届く情報（`.Data`）は使わない

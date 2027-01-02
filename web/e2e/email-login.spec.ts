@@ -38,7 +38,7 @@ test.describe("メールのコードでのログイン", () => {
     await page.goto("/signup");
     await page.getByRole("link", { name: "メールアドレスで登録" }).click();
     const code = await requestCode(page, email);
-    await expectHeading(page, "アカウント作成");
+    await expectHeading(page, "登録");
     await verify(page, code);
     await expectHeading(page, "表示名の登録");
     await expect(page.getByText("はじめての登録です。")).toBeVisible();
@@ -159,7 +159,7 @@ test.describe("メールのコードでのログイン", () => {
 
     const resend = page.getByRole("button", { name: "コードをもう一度送る" });
     const sentAgain = page.getByText(
-      "新しいコードを送りました。前のコードは使えません。",
+      "新しいコードを送りました。新しく届いたコードを入力してください。",
     );
     const second = await receiveCode(email, async () => {
       await resend.click();

@@ -251,28 +251,28 @@ otp_expiry = 600
 # メールの文面。正は docs/auth.md の「メールの文面」。Cloud の Dashboard には、手で写す。
 # Auth が送るメールは 6 種類。ログイン用のコードを載せるのは、次の 2 つだけ（確認の済んでいない人と、済んだ人）
 [auth.email.template.confirmation]
-subject = "俺たちの雀歴 ログイン用のコード"
+subject = "「俺たちの雀歴」ログイン用のコード"
 content_path = "./supabase/templates/login-code.html"
 
 [auth.email.template.magic_link]
-subject = "俺たちの雀歴 ログイン用のコード"
+subject = "「俺たちの雀歴」ログイン用のコード"
 content_path = "./supabase/templates/login-code.html"
 
 # 使わない手続きのメール
 [auth.email.template.invite]
-subject = "俺たちの雀歴からのお知らせ"
+subject = "「俺たちの雀歴」からのお知らせ"
 content_path = "./supabase/templates/not-used.html"
 
 [auth.email.template.recovery]
-subject = "俺たちの雀歴からのお知らせ"
+subject = "「俺たちの雀歴」からのお知らせ"
 content_path = "./supabase/templates/not-used.html"
 
 [auth.email.template.email_change]
-subject = "俺たちの雀歴からのお知らせ"
+subject = "「俺たちの雀歴」からのお知らせ"
 content_path = "./supabase/templates/not-used.html"
 
 [auth.email.template.reauthentication]
-subject = "俺たちの雀歴からのお知らせ"
+subject = "「俺たちの雀歴」からのお知らせ"
 content_path = "./supabase/templates/not-used.html"
 
 # Uncomment to customize notification email template

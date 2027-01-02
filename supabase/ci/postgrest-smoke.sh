@@ -529,10 +529,10 @@ mail() {
   mailpit -X DELETE -G "${MAILPIT_URL}/api/v1/search" --data-urlencode "query=to:\"$1\"" >/dev/null
 }
 code_mail() {
-  mail "$1" "俺たちの雀歴 ログイン用のコード" login-code.html
+  mail "$1" "「俺たちの雀歴」ログイン用のコード" login-code.html
 }
 not_used_mail() {
-  mail "$1" "俺たちの雀歴からのお知らせ" not-used.html >/dev/null
+  mail "$1" "「俺たちの雀歴」からのお知らせ" not-used.html >/dev/null
 }
 # $1 は状態コード、$2 はメールアドレス、$3 はコード
 verify_code() {
