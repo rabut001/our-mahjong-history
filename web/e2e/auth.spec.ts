@@ -198,6 +198,18 @@ test("E-31 Server Action は、画面ではないパスでもログインが要�
     const response = await request.get(path, { maxRedirects: 0 });
     expect(response.status(), path).toBe(404);
   }
+
+  // 戻り先は、入口が URL から決める。要求に付いた値は使わない
+  for (const path of ["/communities/x", "/communities/x.png"]) {
+    const response = await request.get(path, {
+      headers: { "x-omh-return-path": "/profile" },
+      maxRedirects: 0,
+    });
+    expect(response.status(), path).toBe(307);
+    const location = new URL(response.headers().location, "http://localhost");
+    expect(location.pathname, path).toBe("/login");
+    expect(location.searchParams.get("next"), path).toBe(path);
+  }
 });
 
 test("E-36 守りのヘッダーが付く", async ({

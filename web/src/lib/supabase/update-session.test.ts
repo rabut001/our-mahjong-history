@@ -88,6 +88,19 @@ describe("Server Action", () => {
   });
 });
 
+it("画面の要求に付いた戻り先のヘッダーは、中へ渡さない", async () => {
+  authAnswers(() => Response.json({ id: "user" }));
+  const response = await request({
+    cookie: COOKIE,
+    [RETURN_PATH_HEADER]: "/other",
+  });
+  expect(response.headers.get("x-middleware-next")).toBe("1");
+  // Next.js は、この一覧に無いヘッダーを、中へ渡す前に消す
+  const passed = response.headers.get("x-middleware-override-headers");
+  expect(passed?.split(",")).toContain("cookie");
+  expect(passed?.split(",")).not.toContain(RETURN_PATH_HEADER);
+});
+
 describe("画面は、ログイン中だと確かめられなければログインへ", () => {
   it.each([
     { name: "障害", answer: refuse(503, "unavailable"), keeps: true },
