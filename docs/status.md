@@ -2,7 +2,7 @@
 
 現在の状態と次のアクションの正。セッション開始時に確認し、作業が進んだら更新する。変更の一覧と状態は [changes/README.md](changes/README.md)。
 
-**最終更新**: 2027-01-02
+**最終更新**: 2027-01-03
 
 ---
 
@@ -13,7 +13,7 @@
 | アプリ | 本番で稼働中（[our-mahjong-history.vercel.app](https://our-mahjong-history.vercel.app)）。当初の開発は完了。今ある機能は [overview.md](overview.md#機能の範囲) |
 | 本番 DB | migration の反映は手動。反映の状況は `supabase migration list --remote` で見る（[手順](development.md#本番への-migration-の反映)） |
 | 検証用の環境 | PR を `staging` に写して、DB とログインをマージ前に確かめる（[手順](development.md#検証用の環境で確かめる)） |
-| 作業中 | [035](changes/035-logout-and-cookies/): ログインの情報を、サーバーだけが扱う形にそろえる。本番に出ていて、残りは iPhone での確認。[038](changes/038-form-inputs/): 入力の不具合（タイトルの無いポイント、隠れたトビの値、開催日の欄）を直す |
+| 作業中 | [035](changes/035-logout-and-cookies/): ログインの情報を、サーバーだけが扱う形にそろえる。本番に出ていて、残りは iPhone での確認 |
 | 次のアクション | セキュリティ監査の再開か 024 を[ユーザーが選ぶ](#ユーザーの確認待ち)。届いた更新 PR は[手順](development.md#依存の更新-pr)に沿って見る |
 
 ## 予定
