@@ -21,6 +21,8 @@
 
 ## 検証用の環境での確認
 
+チェックは、出すときに確かめた記録があるものに付けた。付いていないものは、全部か一部を、まだ確かめ終えていない。
+
 030 の確認の後に行う。
 
 - [ ] migration を反映する前に、次の 4 つがすべて `true` になる。`postgres` が、入口の関数で `auth.sessions` と `auth.users` を読め、退会で `auth.users` を消せることの確認。読むだけなので、本番でも 1 回目の反映の前に見る
@@ -32,24 +34,24 @@
          (select rolbypassrls from pg_roles where rolname = 'postgres') as bypass_rls;
   ```
 
-- [ ] `bash scripts/staging-db.sh rebuild` が最後まで通る
-- [ ] migration を反映する前にログインしたブラウザで、反映の後も、画面を開いて試合を保存できる
-- [ ] メール、Google、LINE のそれぞれでログインし、画面を開いて保存できる
-- [ ] ログアウトし、ログインし直せる
-- [ ] `select setconfig from pg_db_role_setting where setrole = 'authenticator'::regrole;` に `pgrst.db_pre_request` がある
-- [ ] [止め方](../../development.md#データ-api-の入口の関数を止める)の 1 と 2 が SQL Editor で動く。試した後は、`rebuild` と `push` で元に戻す
-- [ ] メール、Google、LINE のそれぞれで登録した人が、画面から退会できる。Dashboard の Authentication から消え、同じ方法で登録し直すと別の人になる
-- [ ] 前のアプリ（`main`）と、反映した後の DB の組み合わせでも、退会できる
+- [x] `bash scripts/staging-db.sh rebuild` が最後まで通る
+- [x] migration を反映する前にログインしたブラウザで、反映の後も、画面を開いて試合を保存できる
+- [x] メール、Google、LINE のそれぞれでログインし、画面を開いて保存できる
+- [x] ログアウトし、ログインし直せる
+- [x] `select setconfig from pg_db_role_setting where setrole = 'authenticator'::regrole;` に `pgrst.db_pre_request` がある
+- [x] [止め方](../../development.md#データ-api-の入口の関数を止める)の 1 と 2 が SQL Editor で動く。試した後は、`rebuild` と `push` で元に戻す
+- [x] メール、Google、LINE のそれぞれで登録した人が、画面から退会できる。Dashboard の Authentication から消え、同じ方法で登録し直すと別の人になる
+- [x] 前のアプリ（`main`）と、反映した後の DB の組み合わせでも、退会できる
 
 ## 管理用の鍵を消す
 
 [出し方](README.md#本番への出し方)の 3 まで終わり、本番で退会を 1 回確かめた後に、ユーザーが行う。検証用、本番の順。
 
-- [ ] Vercel の Settings → Environment Variables で、`SUPABASE_SERVICE_ROLE_KEY` を消す。Production と、Preview の `staging` の両方。その後に再デプロイする
-- [ ] 画面を開き、試合の保存と退会ができることを見る
-- [ ] Supabase の Dashboard の Settings → API Keys で、secret キーを消す。使っているものはほかに無い。publishable キーは消さない
-- [ ] 手元の `web/.env.local` から、`SUPABASE_SERVICE_ROLE_KEY` の行を消す
+- [x] Vercel の Settings → Environment Variables で、`SUPABASE_SERVICE_ROLE_KEY` を消す。Production と、Preview の `staging` の両方。その後に再デプロイする
+- [x] 画面を開き、試合の保存と退会ができることを見る
+- [x] Supabase の Dashboard の Settings → API Keys で、secret キーを消す。使っているものはほかに無い。publishable キーは消さない
+- [x] 手元の `web/.env.local` から、`SUPABASE_SERVICE_ROLE_KEY` の行を消す
 
 ## 完了
 
-- [ ] この変更の状態を「完了」にする
+- [x] この変更の状態を「完了」にする

@@ -66,11 +66,11 @@ LINE の Custom OAuth2（Manual endpoints。本番 Dashboard。Auto-discovery �
 | Identifier | `custom:line` |
 | 種別 | **Manual configuration**（Auto-discovery (OIDC) ではない） |
 | Scopes | `openid profile`（必須。空にしない。メールが要るときだけ `email` を足す） |
-| Issuer | `https://access.line.me`（Dashboard では必須。Manual なら OIDC 検証には使われない） |
+| Issuer | `https://access.line.me`。保存すると、表示が消える。この種別では使われない |
 | Authorization | `https://access.line.me/oauth2/v2.1/authorize` |
 | Token | `https://api.line.me/oauth2/v2.1/token` |
 | Userinfo | `https://api.line.me/oauth2/v2.1/userinfo` |
-| JWKS URI | 空（Issuer で自動入力されたら消す） |
+| JWKS URI | `https://api.line.me/oauth2/v2.1/certs`。この種別では使われない |
 
 ## メールのコード
 
@@ -198,8 +198,8 @@ Cloudflare の[試験用の鍵](https://developers.cloudflare.com/turnstile/trou
 
 1. Authentication → Emails → Templates で、6 つのそれぞれに、上の表の件名と、ファイルの中身をそのまま貼って保存する。画面の名前は変わることがある
 2. Authentication → Sign In / Providers → Email で、コードの期限を 600 秒、桁数を 8 にして保存する
-3. `supabase config diff --remote=<ref>`（[読み取りだけ](#本番と検証用の設定を揃える)）で、`auth.email` の期限、桁数、件名、文面が `config.toml` と同じことを見る
-4. 自分のアドレスで申し込み、届いたメールの件名と本文を見る
+3. `supabase config diff --remote=<ref>`（[読み取りだけ](#本番と検証用の設定を揃える)）で、`auth.email` の期限、桁数、件名が `config.toml` と同じことを見る。本文は比べられない
+4. 本文を目で見る。6 つとも、Dashboard の表示をファイルと見比べる。コードのメールは、自分のアドレスで申し込み、届いたメールの件名と本文も見る
 
 ## Cookie
 
@@ -306,4 +306,4 @@ Google / LINE から戻る先。メールのコードでは使わない。ロー
 | [ロボット対策の確認](#ロボット対策の確認)（CAPTCHA） | 有効。Turnstile（手元は無効） |
 | Google | 有効。メールアドレスなしは不可 |
 
-Custom Providers（LINE）と、Google の「メールアドレスなし」などの一部の項目は、このコマンドでは比べられない。Dashboard を見比べる。LINE の値は[上の表](#oauth)。
+Custom Providers（LINE）、メールの本文と、Google の「メールアドレスなし」などの一部の項目は、このコマンドでは比べられない。Dashboard を見比べる。LINE の値は[上の表](#oauth)。

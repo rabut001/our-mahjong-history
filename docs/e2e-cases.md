@@ -164,6 +164,8 @@ E-22 は、[応答の種類](tech-stack.md#応答の種類)のうち、アプリ
 
 E-36 は、知らせるだけのモードでも、止めるモードでも通る。モードごとのヘッダーの中身は Vitest（`web/src/lib/security-headers.test.ts`）。
 
+E-37 は、リンク先の先読みを止めて行う。開いたままの画面の先読みも、終わったログインの Cookie を消すので、押す前に「もう無いとき」に変わることがある。押したときの要求に、Cookie が付いているかいないかも、場合ごとに見る。
+
 E-28 の、送信の回数が多すぎて断られたときなど、手元で起こせないものは Vitest（`web/src/lib/supabase/auth-errors.test.ts`）。退会が終わっていない人が `/display-name` を開いたときも Vitest（`web/src/lib/data/auth.test.ts`）。
 
 E2E では、[ロボット対策の確認](auth.md#ロボット対策の確認)の鍵を入れない。手元と CI の Auth でも無効なので、E-28 は、鍵が無いときに今の画面のまま動くことを見る。確認の結果ごとの動きは Vitest（`web/src/lib/turnstile.test.ts`）、通しは[試験用の鍵](auth.md#手元で試す)で見る。

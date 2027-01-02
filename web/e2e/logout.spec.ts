@@ -121,6 +121,13 @@ test.describe("ログアウトの範囲", () => {
       },
     ];
 
+    // 先読みの返事が、押す前に Cookie を消すことがある（docs/e2e-cases.md の E-37）
+    await context.route(/[?&]_rsc=/, (route) =>
+      route.request().headers()["next-router-prefetch"]
+        ? route.abort()
+        : route.fallback(),
+    );
+
     await loginAsE2eUser(page);
     const { session } = await readSession(context);
     const cookies = await context.cookies();
@@ -152,7 +159,12 @@ test.describe("ログアウトの範囲", () => {
       if (withCookie) {
         await context.addCookies(cookies);
       }
-      await press(tab);
+      const [request] = await Promise.all([
+        tab.waitForRequest((sent) => sent.method() === "POST"),
+        press(tab),
+      ]);
+      const { cookie = "" } = await request.allHeaders();
+      expect(cookie.includes("omh-auth")).toBe(withCookie);
       await expectHeading(tab, "ログイン");
       expect(new URL(tab.url()).pathname).toBe("/login");
       expect(new URL(tab.url()).searchParams.get("next")).toBe(next);
