@@ -38,3 +38,7 @@ Cursor / VS Code なら **Reopen in Container** でも使えます。変更の�
 - [docs/overview.md](docs/overview.md) — ドメイン
 - [docs/status.md](docs/status.md) — 進捗
 - [AGENTS.md](AGENTS.md) — 開発時の入口（AI エージェント向けルールの正）
+
+## ライセンス
+
+[MIT License](LICENSE)
