@@ -56,4 +56,4 @@
 | 038 | [038-form-inputs](038-form-inputs/) | 完了 | 入力の不具合を直す（タイトルの無いポイント、隠れたトビの値、PC で開かない開催日の欄） |
 | 039 | [039-keep-login-when-busy](039-keep-login-when-busy/) | 完了 | 混雑でログインの更新を断られたときも、ログインを残す |
 | 040 | [040-docs-match-production](040-docs-match-production/) | 完了 | 文書に足りない決まりを書き、応答の種類の説明を本番の実際に合わせる |
-| 041 | [041-return-path-header](041-return-path-header/) | 作業中 | ログインの後の戻り先を、ブラウザが付けた値によらず、要求の入口でいつも決める |
+| 041 | [041-return-path-header](041-return-path-header/) | 完了 | ログインの後の戻り先を、ブラウザが付けた値によらず、要求の入口でいつも決める |
