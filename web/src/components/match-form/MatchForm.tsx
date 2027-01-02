@@ -20,10 +20,19 @@ import {
   calculateMatchPoints,
   formatPoints,
   isScoreTotalMismatched,
+  isTobiUsed,
+  MANUAL_TITLE_MESSAGE,
   okaPool,
+  parseTitledSlots,
 } from "@/lib/domain";
 import type { FormState } from "@/lib/data/types";
-import { emptyPlayer, SEATS_3, SEATS_4, seatsFromPlayers } from "./helpers";
+import {
+  emptyPlayer,
+  packManualPoints,
+  SEATS_3,
+  SEATS_4,
+  seatsFromPlayers,
+} from "./helpers";
 import { ResultRows } from "./ResultRows";
 import { RuleLinkedRows } from "./RuleLinkedRows";
 import { RulePicker } from "./RulePicker";
@@ -52,18 +61,21 @@ export function MatchForm({
   const [ruleId, setRuleId] = useState(data.selectedRuleId);
   const initialRule =
     data.rules.find((item) => item.id === data.selectedRuleId) ?? data.rules[0];
+  const [initialManual] = useState(() =>
+    packManualPoints(data.manualTitles, data.players),
+  );
   const [seats, setSeats] = useState<(MatchFormPlayer | null)[]>(() =>
-    seatsFromPlayers(data.players, initialRule?.playerCount ?? 4),
+    seatsFromPlayers(initialManual.players, initialRule?.playerCount ?? 4),
   );
-  const [manualTitles, setManualTitles] = useState(data.manualTitles);
-  const [manualCount, setManualCount] = useState(
-    data.manualTitles.filter((title) => title.trim() !== "").length,
-  );
+  const [manualTitles, setManualTitles] = useState(initialManual.titles);
+  const [manualCount, setManualCount] = useState(initialManual.count);
+  const [titleError, setTitleError] = useState<string>();
   const [comment, setComment] = useState(data.comment);
   const [confirmMismatch, setConfirmMismatch] = useState(false);
   const submitRef = useRef<HTMLButtonElement>(null);
   const closeMismatch = useCallback(() => setConfirmMismatch(false), []);
 
+  const formError = titleError ?? state.formError;
   const rule = data.rules.find((item) => item.id === ruleId) ?? data.rules[0];
   const winds = rule?.playerCount === 3 ? SEATS_3 : SEATS_4;
   const otherNames = (
@@ -143,8 +155,7 @@ export function MatchForm({
     return ids;
   })();
 
-  const showTobi =
-    Boolean(rule?.tobiEnabled) && filled.some((player) => scoreOf(player) <= 0);
+  const showTobi = rule ? isTobiUsed(filled.map(scoreOf), rule) : false;
   const editBasePt = rule?.okaTieHandling === "manual" && firstPlaceTied;
   const showUmaManual =
     Boolean(rule?.umaEnabled) &&
@@ -255,6 +266,17 @@ export function MatchForm({
     if (!action || !allSeated || !rule) {
       return;
     }
+    const manual = parseTitledSlots(
+      {
+        titles: manualTitles,
+        values: filled.map((player) => player.manualPoints),
+      },
+      MANUAL_TITLE_MESSAGE,
+    );
+    setTitleError(manual.ok ? undefined : manual.error);
+    if (!manual.ok) {
+      return;
+    }
     if (scoreWarning) {
       setConfirmMismatch(true);
       return;
@@ -347,9 +369,7 @@ export function MatchForm({
         />
       </Field>
 
-      {state.formError ? (
-        <p className="text-sm text-muted">{state.formError}</p>
-      ) : null}
+      {formError ? <p className="text-sm text-muted">{formError}</p> : null}
 
       <button
         ref={submitRef}

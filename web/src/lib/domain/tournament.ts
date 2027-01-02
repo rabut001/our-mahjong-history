@@ -1,4 +1,5 @@
 import { ranksFromValues } from "./ranks";
+import { hasVisibleText } from "./text";
 import type {
   RankedStanding,
   TournamentStandingInput,
@@ -7,6 +8,14 @@ import type {
 
 function sum(values: number[]): number {
   return values.reduce((total, value) => total + value, 0);
+}
+
+/** 修正ポイントのうち、同じ番号のタイトルがある枠だけ。途中の枠が空のことがある */
+export function titledAdjustments(
+  titles: (string | null)[],
+  amounts: number[],
+): number[] {
+  return amounts.filter((_, index) => hasVisibleText(titles[index] ?? ""));
 }
 
 export function summarizeTournament(participants: TournamentStandingInput[]): {

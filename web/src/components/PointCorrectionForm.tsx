@@ -6,7 +6,11 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { formatPoints } from "@/lib/domain";
+import {
+  ADJUSTMENT_TITLE_MESSAGE,
+  formatPoints,
+  parseTitledSlots,
+} from "@/lib/domain";
 import { blockButtonClass, pressableClass } from "@/components/ui";
 import type { FormState } from "@/lib/data/types";
 
@@ -88,6 +92,8 @@ export function PointCorrectionForm({
   const [draft, setDraft] = useState(() =>
     initialDraft(initialRows, participants.length),
   );
+  const [titleError, setTitleError] = useState<string>();
+  const formError = titleError ?? state.formError;
 
   function updateTitle(rowIndex: number, title: string) {
     setDraft((current) =>
@@ -137,6 +143,14 @@ export function PointCorrectionForm({
         (_, index) =>
           parseAmountText(draft[index]?.amounts[participantIndex] ?? ""),
       );
+    }
+    const slots = parseTitledSlots(
+      { titles, values: Object.values(amounts) },
+      ADJUSTMENT_TITLE_MESSAGE,
+    );
+    setTitleError(slots.ok ? undefined : slots.error);
+    if (!slots.ok) {
+      return;
     }
     const formData = new FormData();
     formData.set("tournamentId", tournamentId);
@@ -237,9 +251,7 @@ export function PointCorrectionForm({
           </tbody>
         </table>
       </div>
-      {state.formError ? (
-        <p className="text-sm text-muted">{state.formError}</p>
-      ) : null}
+      {formError ? <p className="text-sm text-muted">{formError}</p> : null}
       <button
         type="submit"
         disabled={pending}

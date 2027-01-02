@@ -2,7 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { calculateMatchPoints, parseOptionalText } from "@/lib/domain";
+import {
+  calculateMatchPoints,
+  MANUAL_TITLE_MESSAGE,
+  parseOptionalText,
+  parseTitledSlots,
+} from "@/lib/domain";
 import { requireActiveProfile } from "@/lib/data/auth";
 import { isUuid, publicErrorMessage } from "@/lib/data/helpers";
 import { parseManualTitles, parseMatchPlayers } from "@/lib/data/match-input";
@@ -48,7 +53,23 @@ async function saveMatch(formData: FormData, matchId: string | null) {
   if (!players.ok) {
     return { formError: players.error };
   }
-  const calculated = calculateMatchPoints(players.value, rule);
+  const manual = parseTitledSlots(
+    {
+      titles: titles.value,
+      values: players.value.map((player) => player.manualPoints),
+    },
+    MANUAL_TITLE_MESSAGE,
+  );
+  if (!manual.ok) {
+    return { formError: manual.error };
+  }
+  const calculated = calculateMatchPoints(
+    players.value.map((player, index) => ({
+      ...player,
+      manualPoints: manual.value.values[index] ?? [],
+    })),
+    rule,
+  );
 
   // 試合と結果は 1 つのトランザクションで保存する。途中で失敗したら元のまま残る。
   // 省略した引数は NULL で保存される
@@ -57,9 +78,9 @@ async function saveMatch(formData: FormData, matchId: string | null) {
     tournament_id: tournamentId,
     tournament_rule_id: ruleId,
     comment: comment.value ?? undefined,
-    manual_points_1_title: titles.value[0] ?? undefined,
-    manual_points_2_title: titles.value[1] ?? undefined,
-    manual_points_3_title: titles.value[2] ?? undefined,
+    manual_points_1_title: manual.value.titles[0] ?? undefined,
+    manual_points_2_title: manual.value.titles[1] ?? undefined,
+    manual_points_3_title: manual.value.titles[2] ?? undefined,
     results: calculated.map((row) => ({
       tournament_participant_id: row.participantId,
       seat: row.seat,

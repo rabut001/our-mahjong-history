@@ -41,8 +41,20 @@ function umaForPlace(place: number, rule: MatchRule): number {
   return 0;
 }
 
-/** ルールで使わない枠の値は 0 にする。ルールを選び直すと、前のルールで入れた値が残るため */
-function withoutUnusedSlots(row: ScoreRow, rule: MatchRule): ScoreRow {
+/** トビを使うか。画面が行を出す条件と、値を計算に入れる条件を、これにそろえる */
+export function isTobiUsed(
+  scores: number[],
+  rule: Pick<MatchRule, "tobiEnabled">,
+): boolean {
+  return rule.tobiEnabled && scores.some((score) => score <= 0);
+}
+
+/** 使わない枠の値は 0 にする。ルールや素点を変えると、前に入れた値が残るため */
+function withoutUnusedSlots(
+  row: ScoreRow,
+  rule: MatchRule,
+  tobiUsed: boolean,
+): ScoreRow {
   const otherNames = [
     rule.otherPoints1Name,
     rule.otherPoints2Name,
@@ -52,7 +64,7 @@ function withoutUnusedSlots(row: ScoreRow, rule: MatchRule): ScoreRow {
   ];
   return {
     ...row,
-    tobiPoints: rule.tobiEnabled ? row.tobiPoints : 0,
+    tobiPoints: tobiUsed ? row.tobiPoints : 0,
     yakitoriPoints: rule.yakitoriEnabled ? row.yakitoriPoints : 0,
     otherPoints: row.otherPoints.map((value, index) =>
       otherNames[index]?.trim() ? value : 0,
@@ -167,7 +179,11 @@ export function calculateMatchPoints(
   input: ScoreRow[],
   rule: MatchRule,
 ): CalculatedRow[] {
-  const rows = input.map((row) => withoutUnusedSlots(row, rule));
+  const tobiUsed = isTobiUsed(
+    input.map((row) => row.score),
+    rule,
+  );
+  const rows = input.map((row) => withoutUnusedSlots(row, rule, tobiUsed));
   const ranks = ranksFromValues(rows.map((row) => row.score));
   const firstTied = ranks.filter((rank) => rank === 1).length > 1;
   const useManualBase = rule.okaTieHandling === "manual" && firstTied;

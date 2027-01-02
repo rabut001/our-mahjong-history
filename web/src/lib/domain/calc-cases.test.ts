@@ -5,6 +5,7 @@ import {
   formatPoints,
   isScoreTotalMismatched,
   summarizeTournament,
+  titledAdjustments,
 } from "@/lib/domain";
 import type { MatchRule, ScoreRow, Seat } from "@/lib/domain";
 
@@ -368,7 +369,7 @@ const SLOT_VALUES: Partial<ScoreRow>[] = [
 describe("P-sum-04", () => {
   it("手入力内訳を加算してからレート", () => {
     const rows = calc(
-      [40000, 30000, 20000, 10000],
+      [50000, 30000, 25000, -5000],
       {
         ...R4,
         tobiEnabled: true,
@@ -378,7 +379,7 @@ describe("P-sum-04", () => {
       SLOT_VALUES,
     );
     expect(tenths(rows.map((row) => row.totalPoints))).toEqual([
-      65, 8, -19, -47,
+      75, 8, -14, -62,
     ]);
   });
 });
@@ -395,9 +396,9 @@ describe("P-sum-05", () => {
 
 describe("P-sum-06", () => {
   it("ルールで使わない枠の値は 0 として計算する", () => {
-    const rows = calc([40000, 30000, 20000, 10000], R4, SLOT_VALUES);
+    const rows = calc([50000, 30000, 25000, -5000], R4, SLOT_VALUES);
     expect(tenths(rows.map((row) => row.totalPoints))).toEqual([
-      60, 10, -20, -47,
+      70, 10, -15, -62,
     ]);
     for (const row of rows) {
       expect(row.tobiPoints).toBe(0);
@@ -405,6 +406,41 @@ describe("P-sum-06", () => {
       expect(row.otherPoints).toEqual([0, 0, 0, 0, 0]);
     }
     expect(rows[3]?.manualPoints).toEqual([3, 0, 0]);
+  });
+});
+
+const TOBI_VALUES: Partial<ScoreRow>[] = [
+  { tobiPoints: 5 },
+  {},
+  {},
+  { tobiPoints: -5 },
+];
+
+describe("P-sum-07", () => {
+  it("0 点以下の席が無ければ、トビの値は 0 として計算する", () => {
+    const rows = calc(
+      [40000, 30000, 20000, 10000],
+      { ...R4, tobiEnabled: true },
+      TOBI_VALUES,
+    );
+    expect(tenths(rows.map((row) => row.totalPoints))).toEqual([
+      60, 10, -20, -50,
+    ]);
+    expect(rows.map((row) => row.tobiPoints)).toEqual([0, 0, 0, 0]);
+  });
+});
+
+describe("P-sum-08", () => {
+  it("ちょうど 0 点の席があれば、トビの値を使う", () => {
+    const rows = calc(
+      [45000, 30000, 25000, 0],
+      { ...R4, tobiEnabled: true },
+      TOBI_VALUES,
+    );
+    expect(tenths(rows.map((row) => row.totalPoints))).toEqual([
+      70, 10, -15, -65,
+    ]);
+    expect(rows.map((row) => row.tobiPoints)).toEqual([5, 0, 0, -5]);
   });
 });
 
@@ -562,5 +598,21 @@ describe("P-tny-06", () => {
       { id: "A", matchPoints: [30, 4.5], adjustments: [] },
     ]);
     expect(ranked[0]?.matchPointTotal).toBe(34.5);
+  });
+});
+
+describe("P-tny-07", () => {
+  it("同じ番号のタイトルがある修正だけを足す", () => {
+    const { ranked } = summarizeTournament([
+      {
+        id: "A",
+        matchPoints: [10],
+        adjustments: titledAdjustments(
+          [null, "チップ", "", " ", "会場優遇"],
+          [7, 3, 0, 9, -1],
+        ),
+      },
+    ]);
+    expect(ranked).toMatchObject([{ adjustmentTotal: 2, finalPoints: 12 }]);
   });
 });

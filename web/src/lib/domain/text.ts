@@ -36,6 +36,10 @@ function withinLength(
   return { ok: true, value };
 }
 
+export function hasVisibleText(value: string): boolean {
+  return VISIBLE.test(value);
+}
+
 /** 必須の名前 */
 export function parseName(
   value: string,
@@ -43,7 +47,7 @@ export function parseName(
   emptyMessage = `${label}を入力してください。`,
 ): Parsed<string> {
   const name = normalize(value);
-  if (!VISIBLE.test(name)) {
+  if (!hasVisibleText(name)) {
     return { ok: false, error: emptyMessage };
   }
   return withinLength(name, label, NAME_MAX_LENGTH);
