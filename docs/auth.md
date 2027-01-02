@@ -98,7 +98,7 @@ Vercel の Firewall の、回数を制限するルール（[文書](https://verc
 |------|-----|
 | 条件（すべて満たす） | Method が `POST`、Request Path が正規表現 `^/(login\|signup)(/\|$)` に合う |
 | 動作 | Rate Limit。Fixed Window、600 秒で 20 回、数える単位は IP Address |
-| 超えたとき | Too Many Requests (429)。Challenge は、確認の画面を開く動作なので、画面の中からの送信には合わない |
+| 超えたとき | Deny (403)。Too Many Requests (429) は、選ぼうとすると有料のプランの案内が出る（2027-01-02）。画面に出る文は同じ。Challenge は、確認の画面を開く動作なので、画面の中からの送信には合わない |
 
 - 1 回のログインは、コードを送るのと確かめるので 2 回。入れ直しや、同じ回線の何人かが続けて入ることを見込んで 20 回にする
 - 無料のプランでは、回数を制限するルールは 1 つだけ。ほかに使うときは、どちらを残すかを決める
@@ -107,7 +107,7 @@ Vercel の Firewall の、回数を制限するルール（[文書](https://verc
 
 1. Vercel のプロジェクトの Firewall → Configure → New Rule で、上の条件に「Environment が Preview」を足し、超えたときを Log にして作る。Review Changes → Publish で反映する
 2. 検証用で、ふだんどおりにログインできること、ちがうコードを 20 回を超えて入れると Firewall の画面に記録が出ることを見る
-3. 超えたときを 429 に変え、検証用で、止まることと、10 分たつと戻ることを見る
+3. 超えたときを Deny に変え、検証用で、止まることと、10 分たつと戻ることを見る
 4. Environment の条件を外し、本番に効かせる。ログインできることを見る
 
 ふつうの人が止められたときは、ルールを Log に戻す。アプリの再デプロイは要らない。
@@ -142,6 +142,8 @@ Cloudflare の[試験用の鍵](https://developers.cloudflare.com/turnstile/trou
 2. `supabase/config.toml` の `[auth.captcha]` を `enabled = true` にし、試験用のシークレットキーを渡して起動し直す: `supabase stop && SUPABASE_AUTH_CAPTCHA_SECRET=<鍵> supabase start`
 
 確かめるのは、成功、ブラウザでの失敗、チェックの欄、Auth での失敗、使用済み。この設定のままでは、E2E は通らない。
+
+開発者ツールのスマホ表示では、チェックの欄が小さく見切れる（画素の比の分だけ縮む）。アプリの不具合ではないので、窓の幅を狭めるか、実機で見る。
 
 ## Google と LINE
 
