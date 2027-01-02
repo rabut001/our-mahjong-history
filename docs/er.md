@@ -71,10 +71,10 @@ erDiagram
 | 更新日時 | `updated_at` | timestamptz | ✓ | 表示名・コメントの変更など |
 
 - 利用中: `auth_user_id` ありかつ `withdrawn_at` は空。表示名は「退会済みユーザ」以外
-- 退会（墓石）: 行は残す。`auth_user_id` を NULL、`withdrawn_at` を入れる、表示名を「退会済みユーザ」にする、コメントと `avatar_url` は空にする。`auth.users` は消す（Auth 削除で profiles を CASCADE しない）。この形への変更は `withdraw_account` のみ（直接 UPDATE は不可）。CHECK で利用中と墓石の形を分ける
+- 退会（墓石）: 行は残す。`auth_user_id` を NULL、`withdrawn_at` を入れる、表示名を「退会済みユーザ」にする、コメントと `avatar_url` は空にする。`auth.users` は消す（Auth 削除で profiles を CASCADE しない）。この形への変更と `auth.users` の削除は `withdraw_account` がまとめて行う（直接 UPDATE は不可）。CHECK で利用中と墓石の形を分ける
 - 再登録は新しい `profiles`（別人）。墓石とはつなげない
 - 登録: `auth.users` INSERT の trigger `private.handle_new_user` が利用中 `profiles` を 1 行付ける。`profiles.id` は新規 UUID（Auth ID と同一視しない）
-- `auth_user_id` → `auth.users` の ON DELETE SET NULL。`id` には張らない。退会は先に墓石にしてから Auth を消す（利用中のまま Auth を消そうとすると trigger が拒否する）。消し損ねた Auth は、1 時間ごとの定期実行 `private.delete_withdrawn_auth_users` が消す
+- `auth_user_id` → `auth.users` の ON DELETE SET NULL。`id` には張らない。退会は先に墓石にしてから Auth を消す（利用中のまま Auth を消そうとすると trigger が拒否する）。`auth.users` だけが残ることがあれば、1 時間ごとの定期実行 `private.delete_withdrawn_auth_users` が消す
 
 ## 麻雀グループ `communities`
 
@@ -381,9 +381,24 @@ RLS とは別に、ロールごとの権限（GRANT）が要る。どのロー�
 
 - 既定の権限は無い。表・シーケンス・関数は、作っただけでは `postgres` しか使えない。どの環境でも同じ
 - 作る migration の中で、使うロールにだけ GRANT する。`authenticated` の INSERT と UPDATE は、列を並べて付ける。一覧も同じ変更の中で直す。権限を出さないものも「権限なし」と書く
-- `anon` と `PUBLIC` には付けない
+- `anon` と `PUBLIC` には付けない。例外は、[データ API の入口](#データ-api-の入口)の関数と、それを呼ぶための `private` の USAGE を、`anon` に付けることだけ
 - `service_role` にも自動では付かない。サーバー側で使うときだけ GRANT する
 - policy の式や、SECURITY INVOKER の関数・trigger 関数の中で呼ぶ関数は、呼び出し人の権限で動く。`authenticated` にも EXECUTE が要る
+
+### データ API の入口
+
+データ API（PostgREST）は、どの要求でも、本体の前に `private.check_api_request` を呼ぶ。ここで断った要求は、表にも RPC にも届かない。
+
+| 要求 | 決まり |
+|------|--------|
+| 利用者のトークン | 次のすべてを満たすものだけを通す。宛先（`aud`）が `authenticated`。トークンの `session_id` のセッションが、本人のもので、続いている（`auth.sessions` に行があり、期限を過ぎていない）。利用者が停止中でない |
+| 未ログイン（`anon`）、管理用の鍵（`service_role`） | セッションが無いので、そのまま通す。何ができるかは[権限](#権限の付け方)で決まる |
+
+- ログアウトするとセッションの行が消えるので、その端末のトークンは、期限が残っていても使えない。全端末のログアウトと、`auth.users` の削除でも同じ。トークンを更新してもセッションは変わらない
+- 断るときは、状態コード 401、`code` は `session_invalid`。トークンそのものの期限切れと署名の誤りは、この関数より前に PostgREST が 401 で断る
+- `session_id` の無いトークンは通さない。テストで作るトークンにも、`auth.sessions` の行を用意する
+- 呼ぶ設定は、`authenticator` ロールの `pgrst.db_pre_request`。migration で付ける。関数だけを消すと、データ API のすべての要求が失敗する（[止め方と戻し方](development.md#データ-api-の入口の関数を止める)）
+- RLS とは役割が違う。入口はトークンが使えるかだけを見て、どの行を読み書きできるかは RLS が決める
 
 ---
 
@@ -404,7 +419,7 @@ Server Action から `supabase.rpc` で呼ぶ。`authenticated` だけが実行�
 | `issue_invite_code(community_id uuid)` | なし | 所属メンバーとして、招待コードを発行する。今のコードがあれば差し替える。コード（暗号用の乱数で 10 文字）、期限（日本時間の 7 日後の正午）、発行者は関数が決める。除名と重なったときは、除名の確定を待ち、その後の所属で判定する |
 | `get_own_profile()` | 0 か 1 行 | 自分の利用中プロフィールの `id`、`display_name`、`comment`、`avatar_url`。無ければ 0 行 |
 | `leave_community(community_id uuid)` | なし | 自分のメンバーシップを DELETE。最後の 1 人なら麻雀グループごと消える |
-| `withdraw_account()` | なし | すべての麻雀グループから離脱し（最後の 1 人なら麻雀グループごと消える）、[墓石](#プロフィール-profiles)にする。操作ログに本人が残るよう、この順にする。`auth.users` は消さない |
+| `withdraw_account()` | なし | すべての麻雀グループから離脱し（最後の 1 人なら麻雀グループごと消える）、[墓石](#プロフィール-profiles)にする。操作ログに本人が残るよう、この順にする。最後に、自分の `auth.users` を消す。プロフィールがもう墓石なら、`auth.users` を消すだけ |
 
 - 作成と参加を関数にするのは、所属で判定する RLS では、まだ所属していない人がメンバーシップを書けないため。`community_id` が分かれば INSERT できる policy も採らない。麻雀グループ ID を推測して、コードなしで参加できてしまう
 - 除名は関数にしない。所属メンバーが `community_memberships` を直接 DELETE する。招待コードを無効にするのは trigger。同じ trigger が、麻雀グループの行をロックした後の状態で、除名する人の所属を見直す。重なった除名・離脱・退会で、もう所属していなければ断る。1 つの文で自分と相手の行を一緒に消すことも断る
@@ -413,12 +428,11 @@ Server Action から `supabase.rpc` で呼ぶ。`authenticated` だけが実行�
 
 **退会の流れ**
 
-1. Server Action が、ログイン中の本人として `withdraw_account` を呼ぶ。管理用のキー（service role）が無いときは、呼ばずに退会を始めない
-2. 続けて Auth Admin（service role）で `auth.users` を消す
+Server Action が、ログイン中の本人として `withdraw_account` を呼ぶ。離脱、墓石、`auth.users` の削除は 1 つのトランザクションなので、途中で失敗したら、退会していない元の状態のまま残る。
 
-墓石にする処理は 1 の関数にまとめる。クライアントから複数の表を順に更新しない。
-
-2 に失敗しても、退会は完了として進める（墓石は元に戻せず、本人にできることも無い）。残った `auth.users` は、下の `private.delete_withdrawn_auth_users` か、本人が次にログインしたときの[案内](ui/community.md#トップcommunities)で消える。
+- 消す相手は `auth.uid()` だけ。引数では受け取らない
+- `auth.users` を消すとセッションも消え、その人のトークンは[データ API の入口](#データ-api-の入口)で断られる。アプリは、この関数をデータ API の最後の呼び出しにする
+- 墓石なのに `auth.users` が残っている人は、下の `private.delete_withdrawn_auth_users` か、本人が次にログインしたときの[案内](ui/community.md#トップcommunities)で片付く
 
 **試合と大会**: SECURITY INVOKER。表の RLS と制約が、直接操作するときと同じように効く。関数にするのは、複数の表を 1 つのトランザクションで変えるため。途中で失敗したら、呼ぶ前の状態がそのまま残る。
 
@@ -453,6 +467,7 @@ Server Action から `supabase.rpc` で呼ぶ。`authenticated` だけが実行�
 | 関数 | 呼ばれ方 | 内容 |
 |------|----------|------|
 | `private.is_community_member(community_id uuid)` | RLS の policy | 呼び出し人の利用中プロフィールが、その麻雀グループに所属しているか。各表の policy はこれに寄せる。policy の式は呼び出し人の権限で評価されるため、`authenticated` には `EXECUTE` を出す。`anon` には出さない |
+| `private.check_api_request()` | データ API の、すべての要求の前 | [トークンが使えるか](#データ-api-の入口)を確かめる。要求のロールで呼ばれるため、`anon`、`authenticated`、`service_role` に `EXECUTE` を出す |
 | `private.handle_new_user` | `auth.users` の INSERT の trigger | 利用中の `profiles` を 1 行作る |
 | `private.trg_check_match_on_commit` | `matches` の INSERT と使用ルールの UPDATE、`match_results` の INSERT / UPDATE / DELETE の、確定のときの trigger | [試合がそろっていること](#試合がそろっていることの決まり)を確かめる。`anon` / `authenticated` に `EXECUTE` を出さない |
 | `private.trg_append_activity_log` | 業務表の AFTER INSERT / UPDATE / DELETE の trigger | [操作ログ](#操作ログ-activity_logs)を 1 行足す。`anon` / `authenticated` に `EXECUTE` を出さない |

@@ -7,7 +7,9 @@ SELECT ok(
   (SELECT bool_and(prosecdef AND array_to_string(proconfig, ',') LIKE '%search_path=%')
    FROM pg_proc p
    JOIN pg_namespace n ON n.oid = p.pronamespace
-   WHERE (n.nspname = 'private' AND p.proname IN ('is_community_member', 'trg_append_activity_log'))
+   WHERE (n.nspname = 'private' AND p.proname IN (
+     'is_community_member', 'check_api_request', 'trg_append_activity_log'
+   ))
       OR (n.nspname = 'public' AND p.proname IN (
         'create_community', 'join_community', 'leave_community', 'withdraw_account',
         'issue_invite_code', 'get_own_profile'
@@ -23,14 +25,15 @@ SELECT ok(
     WHERE n.nspname IN ('public', 'private')
       AND p.proname IN (
         'create_community', 'join_community', 'leave_community', 'withdraw_account',
-        'issue_invite_code', 'get_own_profile', 'is_community_member'
+        'issue_invite_code', 'get_own_profile', 'is_community_member', 'check_api_request'
       )
       AND lower(a) IN ('user_id', 'auth_user_id', 'uid', 'p_user_id', 'p_auth_user_id', 'p_uid')
   )
-  AND EXISTS (
-    SELECT 1 FROM pg_proc p
+  AND (
+    SELECT count(*) = 2 AND bool_and(p.prosrc ~* 'auth\.uid\s*\(')
+    FROM pg_proc p
     JOIN pg_namespace n ON n.oid = p.pronamespace
-    WHERE n.nspname = 'private' AND p.proname = 'is_community_member' AND p.prosrc ~* 'auth\.uid\s*\('
+    WHERE n.nspname = 'private' AND p.proname IN ('is_community_member', 'check_api_request')
   )
   AND (
     SELECT bool_and(p.prosrc ~* 'auth\.uid\s*\(')
@@ -866,7 +869,30 @@ UPDATE public.profiles
 SET comment = '残すな', avatar_url = 'https://example.com/a.png'
 WHERE id = omh_test.profile_a();
 
+-- F-withdraw-08: Auth を消せなければ、退会の全体が取り消される
+CREATE FUNCTION omh_test.fail_auth_delete() RETURNS trigger LANGUAGE plpgsql
+  AS $$ BEGIN RAISE EXCEPTION 'テスト用の失敗' USING ERRCODE = 'P0001'; END $$;
+CREATE TRIGGER omh_test_fail_auth_delete BEFORE DELETE ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION omh_test.fail_auth_delete();
 SELECT omh_test.set_auth(omh_test.auth_a());
+SET LOCAL ROLE authenticated;
+SELECT throws_ok($q$SELECT public.withdraw_account()$q$, 'P0001', 'テスト用の失敗', 'F-withdraw-08');
+RESET ROLE;
+SELECT is(
+  (SELECT (auth_user_id, display_name, comment, withdrawn_at)::text FROM public.profiles WHERE id = omh_test.profile_a()),
+  (omh_test.auth_a(), 'A', '残すな', NULL::timestamptz)::text,
+  'F-withdraw-08 still active'
+);
+SELECT is(
+  (SELECT count(*)::int FROM public.community_memberships
+   WHERE user_id = omh_test.profile_a() AND community_id = 'c0000000-0000-4000-8000-0000000000d1'),
+  1,
+  'F-withdraw-08 membership remains'
+);
+DROP TRIGGER omh_test_fail_auth_delete ON auth.users;
+
+INSERT INTO auth.sessions (id, user_id, created_at, updated_at, aal)
+VALUES ('5e000000-0000-4000-8000-0000000000d1', omh_test.auth_a(), now(), now(), 'aal1');
 SET LOCAL ROLE authenticated;
 SELECT lives_ok($q$SELECT public.withdraw_account()$q$, 'F-withdraw-01');
 RESET ROLE;
@@ -894,7 +920,13 @@ SELECT is(
   'F-withdraw-01 C can read tombstone'
 );
 RESET ROLE;
-SELECT is((SELECT count(*)::int FROM auth.users WHERE id = omh_test.auth_a()), 1, 'F-withdraw-06 auth remains');
+SELECT is((SELECT count(*)::int FROM auth.users WHERE id = omh_test.auth_a()), 0, 'F-withdraw-06 auth gone');
+SELECT is((SELECT count(*)::int FROM auth.sessions WHERE user_id = omh_test.auth_a()), 0, 'F-withdraw-06 session gone');
+SELECT is(
+  (SELECT count(*)::int FROM auth.users WHERE id IN (omh_test.auth_b(), omh_test.auth_c(), omh_test.auth_l())),
+  3,
+  'F-withdraw-06 others remain'
+);
 
 INSERT INTO public.communities (id, name) VALUES ('c0000000-0000-4000-8000-0000000000d2', '最後退会');
 INSERT INTO public.community_memberships (community_id, user_id)
@@ -923,6 +955,41 @@ SELECT is((SELECT count(*)::int FROM public.communities WHERE id = 'c0000000-000
 SET LOCAL ROLE anon;
 SELECT throws_ok($q$SELECT public.withdraw_account()$q$, '42501', NULL, 'F-withdraw-04');
 RESET ROLE;
+SELECT omh_test.set_auth(NULL);
+SET LOCAL ROLE authenticated;
+SELECT throws_ok($q$SELECT public.withdraw_account()$q$, '42501', 'ログインが必要です', 'F-withdraw-04 no sub');
+RESET ROLE;
+
+-- F-withdraw-07: 墓石になったのに Auth が残っている 2 人のうち、呼んだ人の分だけ消える
+CREATE FUNCTION omh_test.insert_leftover_auth(id uuid, email text) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM omh_test.insert_auth_user(id, email, true);
+  PERFORM set_config('omh.withdrawing', 'on', true);
+  UPDATE public.profiles p
+  SET display_name = '退会済みユーザ', comment = NULL, avatar_url = NULL, withdrawn_at = now(), auth_user_id = NULL
+  WHERE p.auth_user_id = insert_leftover_auth.id;
+  PERFORM set_config('omh.withdrawing', '', true);
+END;
+$$;
+SELECT omh_test.insert_leftover_auth('a0000000-0000-4000-8000-0000000000d1', 'left-1@example.com');
+SELECT omh_test.insert_leftover_auth('a0000000-0000-4000-8000-0000000000d2', 'left-2@example.com');
+CREATE TEMP TABLE tombstones_before AS SELECT * FROM public.profiles WHERE withdrawn_at IS NOT NULL;
+SELECT omh_test.set_auth('a0000000-0000-4000-8000-0000000000d1');
+SET LOCAL ROLE authenticated;
+SELECT lives_ok($q$SELECT public.withdraw_account()$q$, 'F-withdraw-07');
+RESET ROLE;
+SELECT results_eq(
+  $q$SELECT id FROM auth.users
+     WHERE id IN ('a0000000-0000-4000-8000-0000000000d1', 'a0000000-0000-4000-8000-0000000000d2', omh_test.auth_l())
+     ORDER BY id$q$,
+  $q$VALUES (omh_test.auth_l()), ('a0000000-0000-4000-8000-0000000000d2'::uuid)$q$,
+  'F-withdraw-07 only own auth gone'
+);
+SELECT set_eq(
+  'SELECT * FROM public.profiles WHERE withdrawn_at IS NOT NULL',
+  'SELECT * FROM tombstones_before',
+  'F-withdraw-07 tombstones unchanged'
+);
 
 -- F-withdraw-05 直接 UPDATE（利用中の L）
 SELECT omh_test.set_auth(omh_test.auth_l());
@@ -935,23 +1002,16 @@ SELECT throws_ok(
 );
 RESET ROLE;
 
--- F-authclean: ここまでに A・B・C は退会済みで auth.users が残っている。L は利用中
-SELECT is(
-  (SELECT count(*)::int FROM auth.users WHERE id IN (omh_test.auth_a(), omh_test.auth_b(), omh_test.auth_c())),
-  3,
-  'F-authclean-01 auth remains before cleanup'
-);
+-- F-authclean: d2 は墓石で、auth.users が残っている。L は利用中
 SELECT lives_ok($q$SELECT private.delete_withdrawn_auth_users()$q$, 'F-authclean-01');
 SELECT is(
-  (SELECT count(*)::int FROM auth.users WHERE id IN (omh_test.auth_a(), omh_test.auth_b(), omh_test.auth_c())),
+  (SELECT count(*)::int FROM auth.users WHERE id = 'a0000000-0000-4000-8000-0000000000d2'),
   0,
   'F-authclean-01 auth gone'
 );
-SELECT is(
-  (SELECT count(*)::int FROM public.profiles
-   WHERE id IN (omh_test.profile_a(), omh_test.profile_b(), omh_test.profile_c())
-     AND withdrawn_at IS NOT NULL),
-  3,
+SELECT set_eq(
+  'SELECT * FROM public.profiles WHERE withdrawn_at IS NOT NULL',
+  'SELECT * FROM tombstones_before',
   'F-authclean-01 tombstones remain'
 );
 SELECT is(
@@ -960,8 +1020,6 @@ SELECT is(
   omh_test.auth_l(),
   'F-authclean-02 active user remains'
 );
--- withdraw_account の設定はトランザクションの終わりまで残るので戻す
-SELECT set_config('omh.withdrawing', 'off', true);
 SELECT throws_ok(
   format($q$DELETE FROM auth.users WHERE id = %L$q$, omh_test.auth_l()),
   '42501',

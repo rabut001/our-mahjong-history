@@ -14,7 +14,9 @@
 --   function  関数。SECURITY DEFINER は後ろに (DEFINER) を付ける
 --   default   postgres がこれから作るものの既定の権限。1 行も書かない
 --   member    ほかのロールの権限を引き継ぐ設定。1 行も書かない
--- PUBLIC と anon に書いてよいのは、public スキーマの USAGE だけ。
+-- PUBLIC と anon に書いてよいのは、public スキーマの USAGE と、次の例外だけ。
+--   private.check_api_request と、それを呼ぶための private の USAGE。データ API が、
+--   要求のロールに切り替わった後、本体の前に必ず呼ぶ。anon で呼べないと、未ログインの要求が別のエラーになる
 
 with expected_list (kind, object, grantee, privileges) as (
   values
@@ -22,6 +24,7 @@ with expected_list (kind, object, grantee, privileges) as (
     ('schema', 'public', 'anon', 'USAGE'),
     ('schema', 'public', 'authenticated', 'USAGE'),
     ('schema', 'public', 'service_role', 'USAGE'),
+    ('schema', 'private', 'anon', 'USAGE'),
     ('schema', 'private', 'authenticated', 'USAGE'),
     ('schema', 'private', 'service_role', 'USAGE'),
 
@@ -59,6 +62,9 @@ with expected_list (kind, object, grantee, privileges) as (
     ('function', 'public.save_point_adjustments(uuid, jsonb, text, text, text, text, text)', 'authenticated', 'EXECUTE'),
     ('function', 'public.delete_tournament(uuid)', 'authenticated', 'EXECUTE'),
 
+    ('function', 'private.check_api_request()', 'anon', 'EXECUTE (DEFINER)'),
+    ('function', 'private.check_api_request()', 'authenticated', 'EXECUTE (DEFINER)'),
+    ('function', 'private.check_api_request()', 'service_role', 'EXECUTE (DEFINER)'),
     ('function', 'private.is_community_member(uuid)', 'authenticated', 'EXECUTE (DEFINER)'),
     ('function', 'private.is_community_member(uuid)', 'service_role', 'EXECUTE (DEFINER)'),
     ('function', 'private.current_active_profile_id()', 'service_role', 'EXECUTE (DEFINER)'),

@@ -41,6 +41,10 @@ LINE の Custom OAuth2（Manual endpoints。本番 Dashboard。Auto-discovery �
 
 メール確認: ローカルは `config.toml` の `enable_confirmations = false`。本番と検証用は確認あり。メールは自前の SMTP で送る（Supabase の標準のメールは、チームのアドレスにしか届かず、1 時間に 2 通まで）。検証用も本番と同じサーバーとアカウントで、差出人の名前だけ変える。
 
+## ログアウトとトークン
+
+ログアウトすると、Auth がそのセッションを消す。発行済みのトークンは、期限が残っていても、画面でもデータ API でも使えなくなる。画面は `getUser` が、データ API は[入口の関数](er.md#データ-api-の入口)が、セッションが続いているかを確かめる。
+
 ## リダイレクト
 
 ローカルの許可リストは `config.toml` の `additional_redirect_urls`:
