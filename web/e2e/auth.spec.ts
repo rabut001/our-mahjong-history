@@ -325,7 +325,7 @@ test("E-32 Google と LINE のログインを始める", async ({ page, baseURL 
   await page.getByRole("button", { name: "Googleで登録" }).click();
   await page.waitForURL("**/auth/v1/authorize?*");
   await page.goto("/auth/callback?error=access_denied");
-  await expectHeading(page, "アカウント作成");
+  await expectHeading(page, "登録");
   await expect(page.getByText("登録がキャンセルされました。")).toBeVisible();
   const cookies = await page.context().cookies();
   expect(cookies.map(({ name }) => name)).toEqual([

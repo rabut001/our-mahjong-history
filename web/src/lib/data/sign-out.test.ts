@@ -24,8 +24,8 @@ vi.mock("next/headers", () => ({
 
 import { GET } from "@/app/auth/callback/route";
 import {
+  signOutAllDevicesAction,
   signOutEverywhereAction,
-  signOutOtherDevicesAction,
   signOutToLoginAction,
   verifyLoginCodeAction,
 } from "@/lib/data/auth-actions";
@@ -203,13 +203,13 @@ describe("Auth への要求が失敗したとき", () => {
   );
 });
 
-describe("ほかの端末もログアウト", () => {
+describe("すべての端末からログアウト", () => {
   beforeEach(() => logIn("this"));
 
-  it("この端末は、ログインしたまま", async () => {
-    await expect(signOutOtherDevicesAction()).resolves.toBe("");
-    expect(logouts).toEqual(["others Bearer this"]);
-    expect([...mocks.jar.keys()]).toContain(`${SESSION}.0`);
+  it("この端末も含めて終え、ログインへ進む", async () => {
+    await expect(signOutAllDevicesAction()).rejects.toThrow("redirect:/login");
+    expect(logouts).toEqual(["global Bearer this"]);
+    expect([...mocks.jar.keys()]).toEqual(["other"]);
   });
 
   it.each([
@@ -217,7 +217,7 @@ describe("ほかの端末もログアウト", () => {
     { name: "断られた", answer: refuse(403, "session_not_found") },
   ])("できなければ知らせ、Cookie は残す: $name", async ({ answer }) => {
     answers["/auth/v1/logout"] = answer;
-    await expect(signOutOtherDevicesAction()).resolves.toBe(
+    await expect(signOutAllDevicesAction()).resolves.toBe(
       "ログアウトできませんでした。時間をおいて、もう一度試してください。",
     );
     expect([...mocks.jar.keys()]).toContain(`${SESSION}.0`);

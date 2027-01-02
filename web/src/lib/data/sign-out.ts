@@ -9,18 +9,25 @@ export async function signOut(supabase: AppClient, scope: "local" | "global") {
   try {
     await supabase.auth.signOut({ scope });
   } finally {
-    const cookieStore = await cookies();
-    const { options } = cookieSettings();
-    for (const { name } of cookieStore.getAll()) {
-      if (isSessionCookie(name)) {
-        cookieStore.delete({ name, ...options });
-      }
+    await clearSessionCookies();
+  }
+}
+
+async function clearSessionCookies() {
+  const cookieStore = await cookies();
+  const { options } = cookieSettings();
+  for (const { name } of cookieStore.getAll()) {
+    if (isSessionCookie(name)) {
+      cookieStore.delete({ name, ...options });
     }
   }
 }
 
-/** この端末のほかを、すべてログアウトする。できたかを返す */
-export async function signOutOtherDevices(supabase: AppClient) {
+/**
+ * この端末も含めて、すべてログアウトする。できたかを返す。
+ * できなければ、やり直せるように、この端末の Cookie は残す
+ */
+export async function signOutAllDevices(supabase: AppClient) {
   const { data } = await supabase.auth.getSession();
   if (!data.session) {
     return false;
@@ -28,9 +35,13 @@ export async function signOutOtherDevices(supabase: AppClient) {
   // auth.signOut は、Auth が 401、403、404 で断っても、できたものとして返す
   const { error } = await supabase.auth.admin.signOut(
     data.session.access_token,
-    "others",
+    "global",
   );
-  return !error;
+  if (error) {
+    return false;
+  }
+  await clearSessionCookies();
+  return true;
 }
 
 /**

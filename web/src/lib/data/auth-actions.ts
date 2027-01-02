@@ -7,11 +7,7 @@ import {
   requireActiveProfile,
   type AppClient,
 } from "@/lib/data/auth";
-import {
-  replaceLogin,
-  signOut,
-  signOutOtherDevices,
-} from "@/lib/data/sign-out";
+import { replaceLogin, signOut, signOutAllDevices } from "@/lib/data/sign-out";
 import { parseEmail, parseLoginCode } from "@/lib/domain";
 import { cookieSettings, LOGIN_ATTEMPT_MAX_AGE } from "@/lib/supabase/cookies";
 import { createClient } from "@/lib/supabase/server";
@@ -139,15 +135,16 @@ export async function signOutToLoginAction() {
   redirect(LOGIN_PATH);
 }
 
-/** ほかの端末だけログアウトする。返すのは、できなかったときの文だけ */
-export async function signOutOtherDevicesAction(): Promise<string> {
+/** この端末も含めて、すべてログアウトする。返すのは、できなかったときの文だけ */
+export async function signOutAllDevicesAction(): Promise<string> {
   const { supabase } = await requireActiveProfile();
-  return (await signOutOtherDevices(supabase))
-    ? ""
-    : "ログアウトできませんでした。時間をおいて、もう一度試してください。";
+  if (!(await signOutAllDevices(supabase))) {
+    return "ログアウトできませんでした。時間をおいて、もう一度試してください。";
+  }
+  redirect(LOGIN_PATH);
 }
 
-/** すべての端末でログアウトする */
+/** 退会が終わっていない人を、すべての端末でログアウトする。できなくても、この端末は終える */
 export async function signOutEverywhereAction() {
   await signOut(await createClient(), "global");
   redirect(LOGIN_PATH);

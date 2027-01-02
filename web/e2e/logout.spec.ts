@@ -35,7 +35,7 @@ test.describe("ログアウトの範囲", () => {
     await pc.close();
   });
 
-  test("E-35 ほかの端末もログアウトは、押した端末のほか", async ({
+  test("E-35 すべての端末からログアウトは、押した端末も", async ({
     page,
     browser,
   }) => {
@@ -52,7 +52,9 @@ test.describe("ログアウトの範囲", () => {
     await pc.goto("/profile");
 
     await page.goto("/profile");
-    const open = page.getByRole("button", { name: "ほかの端末もログアウト" });
+    const open = page.getByRole("button", {
+      name: "すべての端末からログアウト",
+    });
     const dialog = page.getByRole("dialog");
     const submit = dialog.getByRole("button", { name: "ログアウトする" });
     await open.click();
@@ -68,20 +70,18 @@ test.describe("ログアウトの範囲", () => {
       dialog.getByText("通信できませんでした。電波の状態を確かめて"),
     ).toBeVisible();
     await page.unrouteAll({ behavior: "wait" });
+    await expectPhone("使える");
     await expectPc("使える");
 
     await submit.click();
-    await expect(
-      page.getByText("ほかの端末をログアウトしました。"),
-    ).toBeVisible();
-    await expect(dialog).toBeHidden();
+    await expectHeading(page, "ログイン");
+    await expectPhone("使えない");
     await expectPc("使えない");
+    await page.goto("/communities");
+    await expectHeading(page, "ログイン");
     await pc.reload();
     await expectHeading(pc, "ログイン");
 
-    await expectPhone("使える");
-    await page.goto("/communities");
-    await expectHeading(page, "俺たちの雀歴");
     await expectFriend("使える");
     await friend.reload();
     await expectHeading(friend, "表示名の登録");
@@ -108,7 +108,7 @@ test.describe("ログアウトの範囲", () => {
       {
         path: "/profile",
         press: async (on: Page) => {
-          await button(on, "ほかの端末もログアウト").click();
+          await button(on, "すべての端末からログアウト").click();
           await button(on, "ログアウトする").click();
         },
       },
