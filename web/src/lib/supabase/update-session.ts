@@ -18,6 +18,9 @@ import {
 export async function updateSession(request: NextRequest) {
   const cookiesToSet: Parameters<NextResponse["cookies"]["set"]>[] = [];
 
+  // 戻り先は、ここで URL から決める。ブラウザが付けた値は、中へ渡さない
+  request.headers.delete(RETURN_PATH_HEADER);
+
   const { options } = cookieSettings();
   for (const { name } of request.cookies.getAll()) {
     if (isOldCookie(name)) {

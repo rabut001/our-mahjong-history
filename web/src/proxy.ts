@@ -12,5 +12,7 @@ export const config = {
     "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
     { source: "/(.*)", has: [{ type: "header", key: "next-action" }] },
     { source: "/(.*)", has: [{ type: "header", key: "content-type" }] },
+    // 入口が中へ渡すヘッダー（RETURN_PATH_HEADER）。付いていたら、どのパスでも入口で消す
+    { source: "/(.*)", has: [{ type: "header", key: "x-omh-return-path" }] },
   ],
 };
