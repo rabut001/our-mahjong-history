@@ -74,6 +74,26 @@ describe("finishWithdrawalAction", () => {
     expectWithdrawnThenSignedOut();
   });
 
+  // 定期実行が Auth を消すとセッションも消え、データ API はこの応答を返す
+  const sessionInvalid = { error: { code: "session_invalid", message: "x" } };
+
+  it("確かめる前に定期実行が先に消していても完了する", async () => {
+    mocks.profile.mockResolvedValue({ data: null, ...sessionInvalid });
+    await expect(run(finishWithdrawalAction)).rejects.toThrow(
+      "redirect:/signup",
+    );
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("確かめた後に定期実行が先に消していても完了する", async () => {
+    mocks.rpc.mockResolvedValue(sessionInvalid);
+    await expect(run(finishWithdrawalAction)).rejects.toThrow(
+      "redirect:/signup",
+    );
+    expectWithdrawnThenSignedOut();
+  });
+
   it("利用中の人は退会させない", async () => {
     mocks.profile.mockResolvedValue({ data: { id: "p" }, error: null });
     await expect(run(finishWithdrawalAction)).rejects.toThrow(

@@ -29,6 +29,11 @@ export function isForeignKeyViolation(error: { code?: string }): boolean {
   return error.code === "23503" || error.code === "23001";
 }
 
+/** ログインのセッションがもう無く、データ API の入口で断られた */
+export function isSessionInvalid(error: { code?: string }): boolean {
+  return error.code === "session_invalid";
+}
+
 export function publicErrorMessage(
   error: { message?: string; code?: string } | null,
   fallback: string,

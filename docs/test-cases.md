@@ -470,6 +470,7 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 | F-withdraw-06 | RPC | A（ログインのセッションがある） | A の `auth.users` とセッションも消える。ほかの人の `auth.users` は残る | 消す相手は `auth.uid()` だけ |
 | F-withdraw-07 | RPC | 墓石になったのに `auth.users` が残っている人 | 成功し、その人の `auth.users` だけが消える。墓石の `profiles` は変わらない | 途中で止まった退会の続き |
 | F-withdraw-08 | `auth.users` の DELETE が失敗する（テスト用の trigger） | グループ 1 のメンバー | 失敗。プロフィールは利用中で、所属も残る | 途中で失敗したら元のまま |
+| F-withdraw-09 | F-withdraw-07 の後にもう一度 RPC。その人の `auth.users` はもう無い | 墓石で、`auth.users` も無い人 | 成功し、ほかの人の `auth.users` も墓石の `profiles` も変わらない | 定期実行と重なっても終えられる |
 
 ### `save_match`
 

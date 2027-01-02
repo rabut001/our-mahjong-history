@@ -8,7 +8,7 @@ import {
   requireActiveProfile,
   requireSession,
 } from "@/lib/data/auth";
-import { publicErrorMessage } from "@/lib/data/helpers";
+import { isSessionInvalid, publicErrorMessage } from "@/lib/data/helpers";
 import type { FormState } from "@/lib/data/types";
 import { HOME_PATH, LOGIN_PATH, SIGNUP_PATH } from "@/lib/supabase/paths";
 
@@ -78,7 +78,7 @@ export async function finishWithdrawalAction(
   };
 
   const { data: profile, error } = await getOwnProfile(supabase);
-  if (error) {
+  if (error && !isSessionInvalid(error)) {
     return failed;
   }
   // 利用中の人に withdraw_account を呼ぶと、退会になる
@@ -86,9 +86,12 @@ export async function finishWithdrawalAction(
     redirect(HOME_PATH);
   }
 
-  const { error: withdrawError } = await supabase.rpc("withdraw_account");
-  if (withdrawError) {
-    return failed;
+  // 定期実行が先に Auth を消すと、セッションも消えて断られる。残りは無いので、完了として進む
+  if (!error) {
+    const { error: withdrawError } = await supabase.rpc("withdraw_account");
+    if (withdrawError && !isSessionInvalid(withdrawError)) {
+      return failed;
+    }
   }
   await supabase.auth.signOut();
 

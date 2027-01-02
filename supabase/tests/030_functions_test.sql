@@ -991,6 +991,18 @@ SELECT set_eq(
   'F-withdraw-07 tombstones unchanged'
 );
 
+-- F-withdraw-09: 定期実行などで、自分の Auth がもう消えている
+CREATE TEMP TABLE auth_users_before AS SELECT id FROM auth.users;
+SET LOCAL ROLE authenticated;
+SELECT lives_ok($q$SELECT public.withdraw_account()$q$, 'F-withdraw-09');
+RESET ROLE;
+SELECT set_eq('SELECT id FROM auth.users', 'SELECT id FROM auth_users_before', 'F-withdraw-09 auth unchanged');
+SELECT set_eq(
+  'SELECT * FROM public.profiles WHERE withdrawn_at IS NOT NULL',
+  'SELECT * FROM tombstones_before',
+  'F-withdraw-09 tombstones unchanged'
+);
+
 -- F-withdraw-05 直接 UPDATE（利用中の L）
 SELECT omh_test.set_auth(omh_test.auth_l());
 SET LOCAL ROLE authenticated;
