@@ -4,11 +4,6 @@ import { AppHeader } from "@/components/AppHeader";
 import { NavButton } from "@/components/NavButton";
 import { getCommunityDetail } from "@/lib/data";
 import { listCommunityRuleTemplates } from "@/lib/data/rules";
-import {
-  parseTournamentCreateDraft,
-  tournamentCreateDraftQuery,
-  type TournamentCreateDraftParams,
-} from "@/lib/tournament-create-query";
 
 export const metadata: Metadata = {
   title: "ルールを追加",
@@ -16,25 +11,12 @@ export const metadata: Metadata = {
 
 type PageProps = {
   params: Promise<{ communityId: string }>;
-  searchParams: Promise<TournamentCreateDraftParams>;
 };
 
 export const dynamic = "force-dynamic";
 
-function withFrom(query: string, from: string) {
-  const params = new URLSearchParams(
-    query.startsWith("?") ? query.slice(1) : query,
-  );
-  params.set("from", from);
-  return `?${params.toString()}`;
-}
-
-export default async function NewTournamentRulesPage({
-  params,
-  searchParams,
-}: PageProps) {
+export default async function NewTournamentRulesPage({ params }: PageProps) {
   const { communityId } = await params;
-  const draft = parseTournamentCreateDraft(await searchParams);
   const community = await getCommunityDetail(communityId);
   if (!community) {
     notFound();
@@ -42,12 +24,11 @@ export default async function NewTournamentRulesPage({
 
   const templates = await listCommunityRuleTemplates(community.id);
   const returnPath = `/communities/${community.id}/tournaments/new`;
-  const draftQuery = tournamentCreateDraftQuery(draft);
-  const formHref = `${returnPath}/rules/form${draftQuery}`;
+  const formHref = `${returnPath}/rules/form`;
 
   return (
     <>
-      <AppHeader title="ルールを追加" backHref={`${returnPath}${draftQuery}`} />
+      <AppHeader title="ルールを追加" backHref={returnPath} />
       <main className="px-4 py-4">
         {templates.length > 0 ? (
           <>
@@ -66,9 +47,7 @@ export default async function NewTournamentRulesPage({
                       {rule.player_count === 4 ? "四麻" : "三麻"}
                     </span>
                   </span>
-                  <NavButton
-                    href={`${returnPath}/rules/form${withFrom(draftQuery, rule.id)}`}
-                  >
+                  <NavButton href={`${formHref}?from=${rule.id}`}>
                     コピー
                   </NavButton>
                 </li>

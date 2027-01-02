@@ -10,7 +10,7 @@ import {
   HOME_PATH,
   LOGIN_PATH,
   recoveryCallbackUrl,
-  safeNextPath,
+  safeReturnPath,
 } from "@/lib/supabase/paths";
 import type { FormState } from "@/lib/data/types";
 
@@ -35,7 +35,7 @@ export async function signInWithEmailAction(
 ): Promise<FormState> {
   const email = String(formData.get("email") ?? "").trim();
   const password = String(formData.get("password") ?? "");
-  const next = safeNextPath(String(formData.get("next") ?? ""));
+  const next = safeReturnPath(formData.get("next"));
   if (!email || !password) {
     return { formError: authErrorMessage(null, "login") };
   }

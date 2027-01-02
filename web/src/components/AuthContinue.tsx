@@ -8,7 +8,7 @@ import {
   LOGIN_PATH,
   OAUTH_FROM_COOKIE,
   authErrorUrl,
-  safeNextPath,
+  safeReturnPath,
 } from "@/lib/supabase/paths";
 
 function cookieValue(name: string) {
@@ -28,7 +28,7 @@ export function AuthContinue() {
   useEffect(() => {
     const search = new URLSearchParams(window.location.search);
     const hash = new URLSearchParams(window.location.hash.slice(1));
-    const next = safeNextPath(search.get("next"));
+    const next = safeReturnPath(search.get("next"));
     const error = search.get("error") ?? hash.get("error");
     const errorCode = search.get("error_code") ?? hash.get("error_code");
     const errorDescription =

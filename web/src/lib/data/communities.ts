@@ -136,6 +136,7 @@ export async function getCommunityDetail(
 
   return {
     id: community.id,
+    viewerId: profile.id,
     name: community.name,
     comment: community.comment ?? "",
     memberCount: members.length,

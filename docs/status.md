@@ -13,7 +13,7 @@
 | アプリ | 本番で稼働中（[our-mahjong-history.vercel.app](https://our-mahjong-history.vercel.app)）。当初の開発は完了。今ある機能は [overview.md](overview.md#機能の範囲) |
 | 本番 DB | migration の反映は手動。反映の状況は `supabase migration list --remote` で見る（[手順](development.md#本番への-migration-の反映)） |
 | 検証用の環境 | PR を `staging` に写して、DB とログインをマージ前に確かめる（[手順](development.md#検証用の環境で確かめる)） |
-| 作業中 | [030](changes/030-record-rules/): 記録の決まりを DB で守る。[031](changes/031-session-and-withdraw/): データ API の入口で、トークンのセッションと宛先を確かめる。退会を 1 つの関数で終わらせ、アプリから管理用の鍵を無くす。[032](changes/032-input-limits/): 文字の長さ、件数、1 日に残せる記録の数に、上限を決める |
+| 作業中 | [030](changes/030-record-rules/): 記録の決まりを DB で守る。[031](changes/031-session-and-withdraw/): データ API の入口で、トークンのセッションと宛先を確かめる。退会を 1 つの関数で終わらせ、アプリから管理用の鍵を無くす。[032](changes/032-input-limits/): 文字の長さ、件数、1 日に残せる記録の数に、上限を決める。[033](changes/033-docs-and-logs/): 画面の戻り先の決まりをそろえる。文書、応答とログ、大会を作る途中の下書きを整える |
 | 次のアクション | セキュリティ監査の再開か 024 を[ユーザーが選ぶ](#ユーザーの確認待ち)。届いた更新 PR は[手順](development.md#依存の更新-pr)に沿って見る |
 
 ## 予定
@@ -22,6 +22,7 @@
 
 - [セキュリティ監査の再開](#セキュリティ監査の再開)と [024](changes/024-auto-merge-and-claude-fix/)（自動マージと Claude Code による修正）。どちらを先にするかは、[ユーザーが決める](#ユーザーの確認待ち)。024 は、[010](changes/010-dependency-automation/) の様子を見て、始めるかを決める
 - [028](changes/028-node-26/): Node.js を 26 に上げる。急がない
+- [036](changes/036-atomic-tournament-create/): 大会の作成を、1 つの処理にまとめる。急がない
 
 ### 据え置き中の版
 

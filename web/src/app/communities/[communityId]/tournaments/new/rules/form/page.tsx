@@ -6,11 +6,6 @@ import { emptyRuleFormData } from "@/components/rule-form-data";
 import { getCommunityDetail } from "@/lib/data";
 import { getCommunityRule } from "@/lib/data/rules";
 import { createCommunityRuleAction } from "@/lib/data/rule-actions";
-import {
-  parseTournamentCreateDraft,
-  tournamentCreateDraftQuery,
-  type TournamentCreateDraftParams,
-} from "@/lib/tournament-create-query";
 
 export const metadata: Metadata = {
   title: "ルールを追加",
@@ -18,7 +13,7 @@ export const metadata: Metadata = {
 
 type PageProps = {
   params: Promise<{ communityId: string }>;
-  searchParams: Promise<TournamentCreateDraftParams>;
+  searchParams: Promise<{ from?: string | string[] }>;
 };
 
 export const dynamic = "force-dynamic";
@@ -29,7 +24,6 @@ export default async function NewTournamentRuleFormPage({
 }: PageProps) {
   const { communityId } = await params;
   const raw = await searchParams;
-  const draft = parseTournamentCreateDraft(raw);
   const from = Array.isArray(raw.from) ? raw.from[0] : raw.from;
   const community = await getCommunityDetail(communityId);
   if (!community) {
@@ -46,21 +40,16 @@ export default async function NewTournamentRuleFormPage({
   }
 
   const returnPath = `/communities/${community.id}/tournaments/new`;
-  const draftQuery = tournamentCreateDraftQuery(draft);
-  const next = `${returnPath}${draftQuery}`;
 
   return (
     <>
-      <AppHeader
-        title="ルールを追加"
-        backHref={`${returnPath}/rules${draftQuery}`}
-      />
+      <AppHeader title="ルールを追加" backHref={`${returnPath}/rules`} />
       <main className="px-4 py-4">
         <RuleForm
           mode="create"
           data={data}
           action={createCommunityRuleAction}
-          hiddenFields={{ communityId: community.id, next }}
+          hiddenFields={{ communityId: community.id, next: returnPath }}
           existingRuleNames={community.rules.map((rule) => rule.name)}
         />
       </main>

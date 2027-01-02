@@ -1,10 +1,8 @@
 "use client";
 
 import { useActionState, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { blockButtonClass, searchFieldClass } from "@/components/ui";
 import type { FormState } from "@/lib/data/types";
-import { tournamentCreateDraftQuery } from "@/lib/tournament-create-query";
 
 const SEARCH_THRESHOLD = 8;
 
@@ -16,28 +14,18 @@ type Member = {
 type AddParticipantsFormProps = {
   members: Member[];
   tournamentId?: string;
-  action?: (prev: FormState, formData: FormData) => Promise<FormState>;
-  draft?: {
-    returnPath: string;
-    heldOn: string;
-    name: string;
-    memo: string;
-    userIds: string[];
-    guestNames: string[];
-  };
+  action: (prev: FormState, formData: FormData) => Promise<FormState>;
 };
 
 export function AddParticipantsForm({
   members,
   tournamentId,
   action,
-  draft,
 }: AddParticipantsFormProps) {
-  const router = useRouter();
   const [query, setQuery] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [state, formAction, pending] = useActionState<FormState, FormData>(
-    action ?? (async () => ({})),
+    action,
     {},
   );
   const showSearch = members.length >= SEARCH_THRESHOLD;
@@ -64,28 +52,7 @@ export function AddParticipantsForm({
   }
 
   return (
-    <form
-      action={action ? formAction : undefined}
-      onSubmit={
-        draft
-          ? (event) => {
-              event.preventDefault();
-              if (selectedIds.length === 0) {
-                return;
-              }
-              router.push(
-                `${draft.returnPath}${tournamentCreateDraftQuery({
-                  heldOn: draft.heldOn,
-                  name: draft.name,
-                  memo: draft.memo,
-                  userIds: [...draft.userIds, ...selectedIds],
-                  guestNames: draft.guestNames,
-                })}`,
-              );
-            }
-          : undefined
-      }
-    >
+    <form action={formAction}>
       {tournamentId ? (
         <input type="hidden" name="tournamentId" value={tournamentId} />
       ) : null}

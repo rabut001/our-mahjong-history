@@ -1,6 +1,6 @@
 # 認証
 
-ログイン・登録・OAuth の仕組みと設定。画面は [ui/auth.md](ui/auth.md)。退会は [overview.md](overview.md#退会墓石)。環境変数とシークレットの置き場は [tech-stack.md](tech-stack.md#環境変数)。
+ログイン・登録・OAuth の仕組みと設定。画面は [ui/auth.md](ui/auth.md)。退会は [overview.md](overview.md#退会墓石)。環境変数は [tech-stack.md](tech-stack.md#環境変数)、シークレットの置き場と入れ替え方は [tech-stack.md](tech-stack.md#鍵と証明書)。
 
 Supabase Auth を使う。
 
@@ -44,6 +44,21 @@ LINE の Custom OAuth2（Manual endpoints。本番 Dashboard。Auto-discovery �
 ## ログアウトとトークン
 
 ログアウトすると、Auth がそのセッションを消す。発行済みのトークンは、期限が残っていても、画面でもデータ API でも使えなくなる。画面は `getUser` が、データ API は[入口の関数](er.md#データ-api-の入口)が、セッションが続いているかを確かめる。
+
+## 認証の記録
+
+Supabase Auth の記録（Audit Logs）を DB に書く設定（Dashboard の Authentication → Audit Logs）は、本番も検証用も切ったままにする。書くと、`auth.audit_log_entries` にメールアドレスが残り続け、退会しても消えない。登録やログインの記録は、短い期間だけ残る [Auth のログ](tech-stack.md#ログ)で見る。
+
+- 入れるときは、退会した人の行を消す仕組みを先に作る
+- 手元では書かれる
+
+## 戻り先
+
+画面の戻り先を URL で受け取るのは、ログインの後の `next` と、ユーザ詳細の「戻る」の `from`。どちらも `web/src/lib/supabase/paths.ts` の `safeReturnPath` を通し、返った値だけを使う。戻り先を受け取る所を足すときも同じにする。
+
+- 使うのは、アプリの中のパスだけ。クエリとハッシュは残す
+- URL として解釈した後の値で見分け、解釈した後の値を返す。受け取った文字はそのまま使わない。日本語は符号になる
+- 次のときは使わず、決まった画面（指定が無ければトップ）へ行く: ほかのサイト、パスではないもの、空、同じ名前で 2 つ以上、区切りが続くなど読み方が 1 つに決まらないパス、ログイン・アカウント作成・`/auth/` の画面、Vercel が受け付ける URL の長さ（14 KB）を超えるもの
 
 ## リダイレクト
 

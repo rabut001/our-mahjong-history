@@ -1,8 +1,11 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, type Ref } from "react";
 import { NavButton } from "@/components/NavButton";
-import { ParticipantPicker } from "@/components/ParticipantPicker";
+import {
+  ParticipantPicker,
+  type TournamentPeople,
+} from "@/components/ParticipantPicker";
 import {
   blockButtonClass,
   compactButtonClass,
@@ -17,7 +20,7 @@ import {
 import { useFormCheck } from "@/components/useFormCheck";
 import { parseTournamentForm } from "@/lib/domain";
 import type { FormState } from "@/lib/data/types";
-import { tournamentCreateDraftQuery } from "@/lib/tournament-create-query";
+import type { TournamentDraft } from "@/lib/tournament-draft";
 
 export type TournamentFormRule = {
   id: string;
@@ -42,10 +45,10 @@ export type TournamentFormValues = {
   addRuleHref?: string;
   addParticipantHref?: string;
   addGuestHref?: string;
-  draftReturnPath?: string;
 };
 
 type TournamentFormProps = {
+  ref?: Ref<HTMLFormElement>;
   mode: "create" | "edit";
   values: TournamentFormValues;
   action?: (prev: FormState, formData: FormData) => Promise<FormState>;
@@ -55,6 +58,8 @@ type TournamentFormProps = {
     formData: FormData,
   ) => Promise<FormState>;
   tournamentId?: string;
+  /** 作成中だけ。入力は values で受け取り、変わったら知らせる */
+  onDraftChange?: (patch: Partial<TournamentDraft>) => void;
 };
 
 function toDisplayDate(iso: string): string {
@@ -103,12 +108,14 @@ function HeldOnInput({
 }
 
 export function TournamentForm({
+  ref,
   mode,
   values,
   action,
   hiddenFields,
   removeParticipantAction,
   tournamentId,
+  onDraftChange,
 }: TournamentFormProps) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(
     action ?? (async () => ({})),
@@ -116,28 +123,31 @@ export function TournamentForm({
   );
   const check = useFormCheck(parseTournamentForm);
   const fieldErrors = check.fieldErrors ?? state.fieldErrors;
-  const [heldOn, setHeldOn] = useState(values.heldOn);
-  const [name, setName] = useState(values.name);
-  const [memo, setMemo] = useState(values.memo);
-  const [draftPeople, setDraftPeople] = useState({
+  const shownPeople: TournamentPeople = {
     userIds: values.members
       .filter((member) => member.selected)
       .map((member) => member.userId),
-    guestNames: values.guests.map((guest) => guest.displayName).filter(Boolean),
-  });
-  const keepDraft = Boolean(values.draftReturnPath);
-  const addRuleHref = values.draftReturnPath
-    ? `${values.draftReturnPath}/rules${tournamentCreateDraftQuery({
-        heldOn,
-        name,
-        memo,
-        userIds: draftPeople.userIds,
-        guestNames: draftPeople.guestNames,
-      })}`
-    : values.addRuleHref;
+    guests: values.guests,
+  };
+  const [ownPeople, setOwnPeople] = useState(shownPeople);
+  const people = onDraftChange ? shownPeople : ownPeople;
+
+  function changePeople(next: TournamentPeople) {
+    if (onDraftChange) {
+      onDraftChange({
+        userIds: next.userIds,
+        guestNames: next.guests.map((guest) => guest.displayName),
+      });
+    } else {
+      setOwnPeople(next);
+    }
+  }
 
   return (
     <form
+      ref={ref}
+      // 作成中は、ブラウザが前の入力を戻さないようにする
+      autoComplete={onDraftChange ? "off" : undefined}
       action={action ? formAction : undefined}
       onSubmit={check.onSubmit}
       className="space-y-6"
@@ -149,17 +159,19 @@ export function TournamentForm({
         : null}
       <Field label="開催日" error={fieldErrors?.heldOn}>
         <HeldOnInput
-          value={keepDraft ? heldOn : values.heldOn}
-          onChange={keepDraft ? setHeldOn : undefined}
+          value={values.heldOn}
+          onChange={
+            onDraftChange ? (heldOn) => onDraftChange({ heldOn }) : undefined
+          }
         />
       </Field>
       <Field label="大会名" error={fieldErrors?.name}>
-        {keepDraft ? (
+        {onDraftChange ? (
           <input
             type="text"
             name="name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
+            value={values.name}
+            onChange={(event) => onDraftChange({ name: event.target.value })}
             placeholder="例: 第13回金曜麻雀"
             className={fieldClass}
           />
@@ -174,11 +186,11 @@ export function TournamentForm({
         )}
       </Field>
       <Field label="メモ" error={fieldErrors?.memo}>
-        {keepDraft ? (
+        {onDraftChange ? (
           <textarea
             name="memo"
-            value={memo}
-            onChange={(event) => setMemo(event.target.value)}
+            value={values.memo}
+            onChange={(event) => onDraftChange({ memo: event.target.value })}
             rows={TEXTAREA_ROWS}
             className={textareaClass}
           />
@@ -193,15 +205,11 @@ export function TournamentForm({
       </Field>
       <ParticipantPicker
         members={values.members}
-        initialSelectedUserIds={values.members
-          .filter((member) => member.selected)
-          .map((member) => member.userId)}
-        initialGuests={values.guests}
+        people={people}
+        onPeopleChange={changePeople}
         addParticipantHref={values.addParticipantHref}
         addGuestHref={values.addGuestHref}
-        draftReturnPath={values.draftReturnPath}
-        draftFields={keepDraft ? { heldOn, name, memo } : undefined}
-        onDraftPeopleChange={keepDraft ? setDraftPeople : undefined}
+        sendWithForm={Boolean(onDraftChange)}
         removeAction={removeParticipantAction}
         tournamentId={tournamentId}
       />
@@ -209,8 +217,8 @@ export function TournamentForm({
         <SectionCard
           title="ルール"
           action={
-            addRuleHref ? (
-              <NavButton href={addRuleHref}>追加</NavButton>
+            values.addRuleHref ? (
+              <NavButton href={values.addRuleHref}>追加</NavButton>
             ) : (
               <button type="button" disabled className={compactButtonClass}>
                 追加

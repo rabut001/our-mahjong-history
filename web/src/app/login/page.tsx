@@ -1,21 +1,21 @@
 import type { Metadata } from "next";
 import { LoginForm } from "@/components/LoginForm";
 import { authQueryMessage } from "@/lib/supabase/auth-errors";
-import { safeNextPath } from "@/lib/supabase/paths";
+import { safeReturnPath } from "@/lib/supabase/paths";
 
 export const metadata: Metadata = {
   title: "ログイン",
 };
 
 type LoginPageProps = {
-  searchParams: Promise<{ next?: string; auth?: string }>;
+  searchParams: Promise<{ next?: string | string[]; auth?: string }>;
 };
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const { next, auth } = await searchParams;
   return (
     <LoginForm
-      next={safeNextPath(next)}
+      next={safeReturnPath(next)}
       callbackError={authQueryMessage(auth, "login")}
     />
   );

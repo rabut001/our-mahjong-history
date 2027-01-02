@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseEnv } from "@/lib/supabase/env";
+import { serverFetch } from "@/lib/supabase/server-fetch";
 import type { Database } from "@/lib/supabase/database.types";
 import {
   HOME_PATH,
@@ -8,8 +9,15 @@ import {
   SIGNUP_PATH,
   AUTH_ERROR_PARAM,
   isPublicPath,
-  safeNextPath,
+  safeReturnPath,
 } from "@/lib/supabase/paths";
+
+// 本文は移動先の URL。種類は Next.js が付けない（docs/tech-stack.md の「応答の種類」）
+function redirectTo(url: URL) {
+  return NextResponse.redirect(url, {
+    headers: { "content-type": "text/plain; charset=utf-8" },
+  });
+}
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -18,6 +26,7 @@ export async function updateSession(request: NextRequest) {
   const { url, anonKey } = getSupabaseEnv();
 
   const supabase = createServerClient<Database>(url, anonKey, {
+    global: { fetch: serverFetch },
     cookies: {
       getAll() {
         return request.cookies.getAll();
@@ -47,11 +56,11 @@ export async function updateSession(request: NextRequest) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = LOGIN_PATH;
     loginUrl.search = "";
-    const next = `${pathname}${request.nextUrl.search}`;
-    if (safeNextPath(next) !== HOME_PATH) {
+    const next = safeReturnPath(`${pathname}${request.nextUrl.search}`);
+    if (next !== HOME_PATH) {
       loginUrl.searchParams.set("next", next);
     }
-    return NextResponse.redirect(loginUrl);
+    return redirectTo(loginUrl);
   }
 
   if (user && (pathname === LOGIN_PATH || pathname === SIGNUP_PATH)) {
@@ -59,7 +68,7 @@ export async function updateSession(request: NextRequest) {
       const homeUrl = request.nextUrl.clone();
       homeUrl.pathname = HOME_PATH;
       homeUrl.search = "";
-      return NextResponse.redirect(homeUrl);
+      return redirectTo(homeUrl);
     }
   }
 

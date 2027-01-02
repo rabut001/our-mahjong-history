@@ -1,72 +1,27 @@
 "use client";
 
-import { useActionState, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useActionState, useState } from "react";
 import { Field, fieldClass, blockButtonClass } from "@/components/ui";
-import { parseGuestName } from "@/lib/domain";
 import type { FormState } from "@/lib/data/types";
-import { tournamentCreateDraftQuery } from "@/lib/tournament-create-query";
 
 type AddGuestFormProps = {
   tournamentId?: string;
-  action?: (prev: FormState, formData: FormData) => Promise<FormState>;
-  draft?: {
-    returnPath: string;
-    heldOn: string;
-    name: string;
-    memo: string;
-    userIds: string[];
-    guestNames: string[];
-  };
+  action: (prev: FormState, formData: FormData) => Promise<FormState>;
 };
 
-export function AddGuestForm({
-  tournamentId,
-  action,
-  draft,
-}: AddGuestFormProps) {
-  const router = useRouter();
+export function AddGuestForm({ tournamentId, action }: AddGuestFormProps) {
   const [name, setName] = useState("");
-  const [localError, setLocalError] = useState("");
   const [state, formAction, pending] = useActionState<FormState, FormData>(
-    action ?? (async () => ({})),
+    action,
     {},
   );
 
-  function handleDraftSubmit(event: FormEvent<HTMLFormElement>) {
-    if (!draft) {
-      return;
-    }
-    event.preventDefault();
-    const parsed = parseGuestName(name, draft.guestNames);
-    if (!parsed.ok) {
-      setLocalError(parsed.error);
-      return;
-    }
-    router.push(
-      `${draft.returnPath}${tournamentCreateDraftQuery({
-        heldOn: draft.heldOn,
-        name: draft.name,
-        memo: draft.memo,
-        userIds: draft.userIds,
-        guestNames: [...draft.guestNames, parsed.value],
-      })}`,
-    );
-  }
-
   return (
-    <form
-      action={action ? formAction : undefined}
-      onSubmit={draft ? handleDraftSubmit : undefined}
-      className="space-y-6"
-    >
+    <form action={formAction} className="space-y-6">
       {tournamentId ? (
         <input type="hidden" name="tournamentId" value={tournamentId} />
       ) : null}
-      <Field
-        label="表示名"
-        error={localError || state.fieldErrors?.displayName}
-      >
+      <Field label="表示名" error={state.fieldErrors?.displayName}>
         <input
           type="text"
           name="displayName"
