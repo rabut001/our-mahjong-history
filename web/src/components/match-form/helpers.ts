@@ -1,4 +1,5 @@
-import type { MatchFormPlayer } from "./types";
+import { packTitledSlots } from "@/lib/domain";
+import type { MatchFormData, MatchFormPlayer } from "./types";
 
 export const SEATS_4 = ["east", "south", "west", "north"] as const;
 export const SEATS_3 = ["east", "south", "west"] as const;
@@ -49,6 +50,29 @@ export function seatsFromPlayers(
     }
   });
   return seats;
+}
+
+/** 試合個別ptの、タイトルか値のある行を前に詰める。前に保存した、値だけの行も見えるようにする */
+export function packManualPoints(
+  manualTitles: MatchFormData["manualTitles"],
+  players: MatchFormPlayer[],
+) {
+  const { titles, values, count } = packTitledSlots({
+    titles: manualTitles,
+    values: players.map((player) => player.manualPoints),
+  });
+  return {
+    titles: [titles[0] ?? "", titles[1] ?? "", titles[2] ?? ""] as [
+      string,
+      string,
+      string,
+    ],
+    players: players.map((player, index): MatchFormPlayer => {
+      const [first = 0, second = 0, third = 0] = values[index] ?? [];
+      return { ...player, manualPoints: [first, second, third] };
+    }),
+    count,
+  };
 }
 
 export function parseAmount(value: string): number {

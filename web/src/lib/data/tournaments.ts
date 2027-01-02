@@ -1,4 +1,8 @@
-import { describePlayerCounts, summarizeTournament } from "@/lib/domain";
+import {
+  describePlayerCounts,
+  summarizeTournament,
+  titledAdjustments,
+} from "@/lib/domain";
 import { requireActiveProfile } from "@/lib/data/auth";
 import { isUuid } from "@/lib/data/helpers";
 import { toProfile } from "@/lib/data/mappers";
@@ -54,7 +58,6 @@ export type TournamentDetail = {
   matches: TournamentMatchListItem[];
   ranked: TournamentStandingView[];
   unplayed: TournamentStandingView[];
-  adjustmentTitles: string[];
 };
 
 function participantName(row: {
@@ -201,9 +204,6 @@ export async function getTournamentDetail(
     tournament.adjustment_points_4_title,
     tournament.adjustment_points_5_title,
   ];
-  const adjustmentTitles = titles.filter((title): title is string =>
-    Boolean(title && title.trim()),
-  );
 
   const summaryInput = participants.map((participant, index) => {
     const row = participantRows?.[index];
@@ -219,11 +219,10 @@ export async function getTournamentDetail(
           Number(adj.adjustment_points_5),
         ]
       : [0, 0, 0, 0, 0];
-    const used = amounts.slice(0, Math.max(adjustmentTitles.length, 0));
     return {
       id: participant.id,
       matchPoints: matchPointsByParticipant.get(participant.id) ?? [],
-      adjustments: used,
+      adjustments: titledAdjustments(titles, amounts),
     };
   });
   const summary = summarizeTournament(summaryInput);
@@ -273,7 +272,6 @@ export async function getTournamentDetail(
     unplayed: summary.unplayed.map((row) =>
       toStanding(row.id, 0, 0, row.adjustmentTotal, row.adjustmentTotal),
     ),
-    adjustmentTitles,
   };
 }
 

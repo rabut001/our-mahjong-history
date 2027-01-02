@@ -30,7 +30,7 @@ export {
   SCORE_RANGE_MESSAGE,
 } from "./limits";
 export { parseEmail, parseLoginCode } from "./login-input";
-export { calculateMatchPoints, okaPool } from "./match-points";
+export { calculateMatchPoints, isTobiUsed, okaPool } from "./match-points";
 export { ranksFromValues } from "./ranks";
 export {
   parseRuleInput,
@@ -41,7 +41,13 @@ export {
 } from "./rule";
 export type { ParsedRule, RuleFieldErrors, RuleFormData } from "./rule";
 export { splitByKamicha } from "./split";
-export { summarizeTournament } from "./tournament";
+export {
+  ADJUSTMENT_TITLE_MESSAGE,
+  MANUAL_TITLE_MESSAGE,
+  packTitledSlots,
+  parseTitledSlots,
+} from "./titled-slots";
+export { summarizeTournament, titledAdjustments } from "./tournament";
 export { parseGuestName } from "./tournament-input";
 export type {
   CalculatedRow,

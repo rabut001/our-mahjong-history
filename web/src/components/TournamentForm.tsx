@@ -94,6 +94,14 @@ function HeldOnInput({
         value={current}
         lang="ja"
         aria-label="開催日"
+        onClick={(event) => {
+          // PC の Chrome は、右端のアイコンでしか開かない。ここでは透明なので、どこを押しても開く
+          try {
+            event.currentTarget.showPicker();
+          } catch {
+            // 使えないブラウザと、断られたときは、ブラウザの元の動きのままにする
+          }
+        }}
         onChange={(event) => {
           if (onChange) {
             onChange(event.target.value);
