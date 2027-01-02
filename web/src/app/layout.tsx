@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ja" className={notoSansJp.variable}>
-      <body className="bg-page font-sans text-ink antialiased">
+      <body className="bg-page font-sans text-ink antialiased wrap-break-word">
         <MockShell>{children}</MockShell>
       </body>
     </html>

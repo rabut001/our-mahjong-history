@@ -131,12 +131,22 @@ describe("タイトル", () => {
   it("決まった数の文字列だけを読む", () => {
     expect(parseManualTitles('["席順","",""]')).toEqual({
       ok: true,
-      value: ["席順", "", ""],
+      value: ["席順", null, null],
     });
     expect(parseAdjustmentTitles('["チップ","","","",""]').ok).toBe(true);
     for (const raw of ['["a"]', "[1,2,3]", '["","","",""]', "{}", null]) {
       expect(parseManualTitles(raw)).toEqual({ ok: false, error: UNREADABLE });
     }
+  });
+
+  it("50 文字まで", () => {
+    const titles = (length: number) =>
+      JSON.stringify(["", "あ".repeat(length), ""]);
+    expect(parseManualTitles(titles(50)).ok).toBe(true);
+    expect(parseManualTitles(titles(51))).toEqual({
+      ok: false,
+      error: "タイトルは50文字までで入力してください（今は51文字）。",
+    });
   });
 });
 

@@ -10,7 +10,9 @@ import {
   TEXTAREA_ROWS,
   blockButtonClass,
 } from "@/components/ui";
+import { useFormCheck } from "@/components/useFormCheck";
 import { signOutToLoginAction } from "@/lib/data/auth-actions";
+import { parseProfileForm } from "@/lib/domain";
 import type { FormState, HomeProfile } from "@/lib/data/types";
 
 type ProfileFormProps = {
@@ -25,10 +27,12 @@ export function ProfileForm({
   withdrawAction,
 }: ProfileFormProps) {
   const [state, formAction, pending] = useActionState(updateAction, {});
+  const check = useFormCheck(parseProfileForm);
+  const fieldErrors = check.fieldErrors ?? state.fieldErrors;
 
   return (
     <>
-      <form action={formAction} className="space-y-6">
+      <form action={formAction} onSubmit={check.onSubmit} className="space-y-6">
         <div className="text-center">
           <Avatar
             url={profile.avatarUrl}
@@ -37,7 +41,7 @@ export function ProfileForm({
             className="mx-auto"
           />
         </div>
-        <Field label="表示名" error={state.fieldErrors?.displayName}>
+        <Field label="表示名" error={fieldErrors?.displayName}>
           <input
             type="text"
             name="displayName"
@@ -45,7 +49,7 @@ export function ProfileForm({
             className={fieldClass}
           />
         </Field>
-        <Field label="コメント" error={state.fieldErrors?.comment}>
+        <Field label="コメント" error={fieldErrors?.comment}>
           <textarea
             name="comment"
             rows={TEXTAREA_ROWS}

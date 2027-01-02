@@ -194,4 +194,28 @@ overlap "$auth_a" "$save_match; SET CONSTRAINTS ALL IMMEDIATE" "$auth_c" "$set_r
 [[ "$second_status" != 0 && "$second_out" == *使用中の大会ルールは修正できない* ]] || fail "X-14 ルールの変更は失敗するはずでした"
 [[ "$(db -c "SELECT rate FROM public.tournament_rules WHERE id = '$rule'")" == 1 ]] || fail "X-14 ルールが変わっています"
 
-echo "membership-concurrency: X-01..X-03 / X-05..X-15 OK"
+# 上限まで残り 1 件のところへ、同時に 1 件ずつ足す
+add_tournament="INSERT INTO public.tournaments (community_id, held_on, name) VALUES ('$group', DATE '2026-08-01', 'X-16')"
+overlap "$auth_a" "$add_tournament" "$auth_c" "$add_tournament" \
+  "INSERT INTO public.tournaments (community_id, held_on, name)
+   SELECT '$group', DATE '2026-08-01', '大会' FROM generate_series(1, 998);"
+[[ "$second_status" != 0 && "$second_out" == *1,000件までです* ]] || fail "X-16 後の大会は失敗するはずでした"
+[[ "$(count "public.tournaments WHERE community_id = '$group'")" == 1000 ]] || fail "X-16 大会が 1,000 件ではありません"
+
+overlap "$auth_l" "SELECT public.create_community('X-17')" "$auth_l" "$join" \
+  "WITH added AS (
+     INSERT INTO public.communities (name) SELECT 'X-17' FROM generate_series(1, 99) RETURNING id
+   )
+   INSERT INTO public.community_memberships (community_id, user_id) SELECT id, '$profile_l' FROM added;"
+[[ "$second_status" != 0 && "$second_out" == *100までです* ]] || fail "X-17 後の参加は失敗するはずでした"
+[[ "$(count "public.community_memberships WHERE user_id = '$profile_l'")" == 100 ]] || fail "X-17 所属が 100 ではありません"
+
+overlap "$auth_a" "$save_match" "$auth_c" "$save_match"
+[[ "$second_status" == 0 ]] || fail "X-18 後の試合も保存できるはずでした"
+[[ "$(count "public.matches WHERE tournament_rule_id = '$rule'")" == 2 ]] || fail "X-18 試合が 2 件増えていません"
+
+overlap "$auth_a" "$save_match" "$auth_c" "SELECT public.delete_tournament('e0000000-0000-4000-8000-000000000001')"
+[[ "$second_status" == 0 ]] || fail "X-19 大会の削除も成功するはずでした"
+[[ "$(count "public.tournaments WHERE community_id = '$group'")" == 0 ]] || fail "X-19 大会が残っています"
+
+echo "membership-concurrency: X-01..X-03 / X-05..X-19 OK"

@@ -49,6 +49,8 @@ SQL・policy・関数本体は書かない。属性・FK・判定経路・関数
 | M-12 | `save_match`、`save_point_adjustments`、`delete_tournament` | 定義 | — | SECURITY INVOKER。`search_path` が固定 | RLS をそのまま効かせる（[RPC](er.md#rpc)） |
 | M-13 | スキーマ `public` / `private` と、その中のすべての表・列・シーケンス・関数。これから作るものの既定の権限 | 権限 | PUBLIC / `anon` / `authenticated` / `service_role` | 許可の一覧と完全に一致する。一覧に無い権限があっても、一覧にある権限が無くても失敗 | 一覧の正は [`check-grants.sql`](../supabase/ci/check-grants.sql)。[DB の静的検査](tech-stack.md#db-の静的検査) |
 | M-14 | [検証用のテストデータ](../supabase/tests/staging-seed.inc) | 投入 | — | 今の表にエラーなく入り、`public` のすべての表に 1 行以上増える。試合は[そろっている](#試合がそろっていること) | 行の無い表では、migration を[検証用の DB](development.md#db-の変更を確かめる流れ) で試しても意味が無い。表を足したら、データも足す |
+| M-15 | `public` の文字の列すべて | 定義 | — | `C-text-*` の一覧に、もれなく載っている | 列を足したら、[長さ](er.md#文字の長さ)も決める |
+| M-16 | 操作ログを残す表すべて | 定義 | — | [1 日に残せる記録の数](er.md#1-日に残せる記録の数)を数える trigger も、文の前と後の両方に付いている | 表を足したら、どちらも付ける |
 
 M-03、M-04、M-05、M-07、M-08、M-09、M-09b は [027](changes/027-same-db-privileges/) で M-13 にまとめた。番号は使い回さない。
 
@@ -174,6 +176,34 @@ DB（CHECK / UNIQUE / FK / trigger）で落とすもの。アプリ制約のう�
 | C-match_results-06 | 点数合計が持ち点 × 人数と一致しない | **成功** | DB 制約は持たない |
 | C-match_results-07 | 点数が範囲の上と下の外。ポイントの各列が範囲の上と下の外、`NaN`、`Infinity` | CHECK 違反 | 値の範囲 |
 
+### 文字の長さと小数の桁数
+
+[er.md の文字の長さ](er.md#文字の長さ)。アクターは A。種類ごとに、当てはまる列のすべてで見る。
+
+| ID | 操作 | 期待 | 根拠 |
+|----|------|------|------|
+| C-text-01 | 名前を、空文字、半角の空白だけ、全角の空白だけ、改行とタブだけ、ゼロ幅の文字だけ、空白に見える文字だけにする | CHECK 違反 | 見える文字が 1 つ以上 |
+| C-text-02 | 名前を 51 文字にする。絵文字を含む 51 文字にする | CHECK 違反 | 50 文字まで |
+| C-text-03 | 名前を 50 文字、絵文字 50 文字、結合した絵文字、途中に空白のある名前にする | 成功 | 数え方は符号位置 |
+| C-text-04 | 項目の名称とタイトルを 51 文字にする。50 文字、空文字、NULL にする | 51 文字だけ CHECK 違反 | 50 文字まで。空は使わない枠 |
+| C-text-05 | コメントとメモを 1,001 文字にする。改行と絵文字を含む 1,000 文字、NULL にする | 1,001 文字だけ CHECK 違反 | 1,000 文字まで |
+| C-text-06 | ゲストの表示名の前か後に、半角の空白、全角の空白、改行を付ける | CHECK 違反 | 名前だけで見分ける |
+| C-text-07 | `avatar_url` を 2,049 文字と 2,048 文字にする（seed） | 2,049 文字だけ CHECK 違反 | 2,048 文字まで |
+| C-scale-01 | 小数の列を、小数点以下 51 桁にする | CHECK 違反 | 50 桁まで |
+| C-scale-02 | 小数の列を、小数点以下 50 桁にする | 成功 | 同上 |
+
+### 件数の上限
+
+[er.md の件数の上限](er.md#件数の上限)。C-count-01〜03 は、既定ルール、大会、大会ルール、参加者、試合のそれぞれで見る。アクターは A。
+
+| ID | 操作 | 期待 | 根拠 |
+|----|------|------|------|
+| C-count-01 | 上限を 1 件だけ超える行を、1 つの文で INSERT。上限に達した後に 1 件 INSERT | 失敗（`OM001`）。文に上限の数が入る | 件数の上限 |
+| C-count-02 | 上限ちょうどまで INSERT | 成功 | 同上 |
+| C-count-03 | 上限に達した大会を編集する、参加者を 1 人外して 1 人足す、大会を消す | 成功 | 足すときだけ見る |
+| C-count-04 | 99 の麻雀グループに所属する人が、`create_community` を 2 回。次に、別のグループへの参加、所属しているグループのコードでの参加、離脱、離脱の後の参加、退会 | 2 回目の作成と、別のグループへの参加だけが失敗（`OM001`） | 1 人の所属は 100 まで。離脱と退会は止めない |
+| C-count-05 | 200 人の麻雀グループに、201 人目が参加 | 失敗（`OM001`） | メンバーは 200 人まで |
+
 ### 試合がそろっていること
 
 [er.md の決まり](er.md#試合がそろっていることの決まり)。確定のときの検査なので、`SET CONSTRAINTS ALL IMMEDIATE` で、その時点の状態を確かめる。
@@ -193,6 +223,18 @@ DB（CHECK / UNIQUE / FK / trigger）で落とすもの。アプリ制約のう�
 | C-match_commit-11 | 使用ルールだけを、同じ人数・同じレートの別のルールに UPDATE | 失敗 | 使用ルールの変更 |
 | C-match_commit-12 | 使用ルールを変え、結果も全件入れ替える。同じ使用ルールへの UPDATE、コメントだけの UPDATE | 成功 | 同上 |
 | C-match_commit-13 | 試合の DELETE、大会の削除（`delete_tournament`）、最後の 1 人の離脱 | 成功 | 試合ごと消えるときは見ない |
+
+### 1 日に残せる記録の数
+
+[er.md](er.md#1-日に残せる記録の数)。A の操作ログを、24 時間より前に 20,000 行、24 時間以内に 9,999 行入れてから見る。
+
+| ID | 操作 | アクター | 期待 | 根拠 |
+|----|------|----------|------|------|
+| C-daily-01 | 1 つの文で 10,000 行を超える UPDATE。10,000 行になった後の、大会の UPDATE、ゲストの INSERT、招待コードの発行 | A | 失敗（`OM001`） | 10,000 行まで |
+| C-daily-02 | 10,000 行目になる UPDATE | A | 成功。24 時間より前の行は数えない | 同上 |
+| C-daily-03 | C-daily-01 の後の、プロフィールの編集、除名、離脱、試合の削除、大会の削除（`delete_tournament`）、退会 | A | 成功 | 消す操作と退会は止めない |
+| C-daily-04 | ほかの人の UPDATE。B が 10,000 行に達した後の、`auth.uid()` なしの UPDATE | B、super | 成功 | 人ごとに数える |
+| C-daily-05 | 10,000 行になった後の、大会の名前を空にする UPDATE と、名前が空の大会の INSERT | A | 失敗（`OM001`。CHECK 違反ではない） | 達した後は、行を書く前に断る |
 
 ### 招待コード `community_invite_codes`
 
@@ -543,6 +585,14 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 | F-signup-02 | 認証ロールで `profiles` INSERT | A | 失敗 | R-profiles-12 |
 | F-signup-03 | provider が `email` 以外の `auth.users` INSERT。アイコンは `https://` の URL | — | `avatar_url` にその URL が入る | Google / LINE のアイコン |
 | F-signup-04 | 同上。アイコンが `https://` で始まらない | — | 登録は成功し、`avatar_url` は空 | アイコンは `https://` だけ |
+| F-signup-05 | 名前が 51 文字、1,000 文字の絵文字、50 文字目が空白。名前が無く、メールの `@` より前が 60 文字 | — | 登録は成功し、表示名は先頭の 50 文字まで。後ろに空白は残らない | [登録のときの名前](er.md#登録のときの名前) |
+| F-signup-06 | 名前の前後に空白 | — | 空白を除いた名前 | 同上 |
+| F-signup-07 | 名前が空、ゼロ幅の文字だけ、空白だけ、「退会済みユーザ」 | — | 次の候補（メールの `@` より前）になる | 同上 |
+| F-signup-08 | 使える候補が無い。短くすると「退会済みユーザ」になる | — | 登録は成功し、表示名は「名前未設定」 | 同上 |
+| F-signup-09 | アイコンの URL が 2,049 文字 | — | 登録は成功し、`avatar_url` は空 | 2,048 文字まで |
+| F-signup-10 | `raw_user_meta_data` が 10,000 バイトと 10,001 バイトの INSERT。多バイトの文字も含む | — | 10,000 は成功、10,001 は失敗（`PT413`）で、`profiles` も増えない | [大きさ](er.md#登録のときに届く情報の大きさ) |
+| F-signup-11 | 10,000 バイトの利用者に、Google / LINE から届く情報を足す UPDATE。20,000 バイトと 20,001 バイトにする UPDATE | — | 20,001 だけが失敗（`PT413`） | 同上 |
+| F-signup-12 | 20,000 バイトを超えた利用者（trigger を止めて作る）の、同じ大きさ・小さくする・空にする UPDATE、`raw_user_meta_data` が同じ値のままの UPDATE、パスワードとログインの日時の UPDATE、退会。大きくする UPDATE | — | 大きくする UPDATE だけが失敗（`PT413`） | 大きくするときだけ見る |
 
 ---
 
@@ -569,6 +619,18 @@ JWT + anon キー。画面テストにはしない。GRANT と RPC 公開、デ�
 | P-15 | `POST /rpc/issue_invite_code` | A の JWT | 成功。`GET /community_invite_codes` で新しいコードが読める |
 | P-16 | `POST /rpc/save_match`。結果が 3 件の新規作成と、順位が点数と合わない編集 | A の JWT | 失敗。試合は増えず、編集の前の結果が残る |
 | P-17 | `POST /matches`（結果なし） | A の JWT | 失敗。試合は増えない |
+| P-29 | `PATCH /communities`。名前が空文字、51 文字 | A の JWT | 400。`code` は `23514` |
+| P-30 | 参加者が 200 人の大会に、`POST /tournament_participants` | A の JWT | 400。`code` は `OM001`、`message` は上限の文。アプリがこの文を画面に出す |
+
+### Auth の API
+
+`auth.users` の trigger を、本物の Auth を通して見る。
+
+| ID | 操作 | 期待 |
+|----|------|------|
+| P-31 | `POST /signup` と `POST /otp`。`data` が 10,000 バイトより大きい | 413。`auth.users`、`auth.identities`、`profiles` のどれも増えない |
+| P-32 | `POST /signup`。`data` は表示名だけ | 成功。`profiles` にその表示名が入る。その人のログイン、パスワードと `display_name` の変更、変えた後のログインもできる |
+| P-33 | P-32 の人の `PUT /user`。`data` が 20,000 バイトより大きい | 413。`raw_user_meta_data` は変わらない |
 
 ### 要求を受け付けるトークン
 
@@ -610,6 +672,10 @@ JWT + anon キー。画面テストにはしない。GRANT と RPC 公開、デ�
 | X-13 | A が、未使用の大会ルールのレートを変える | C が、そのルールの前のレートで計算した試合を `save_match` | 保存は失敗し、試合は残らない | 試合は、確定のときの使用ルールで確かめる |
 | X-14 | A が、未使用の大会ルールで試合を `save_match` | C が、そのルールのレートを変える | 変更は失敗する | 使用中のルールは修正できない |
 | X-15 | L が `withdraw_account` | L が `withdraw_account` | 両方成功し、L は墓石で、`auth.users` は消えている | 後の退会は、先の確定を待つ |
+| X-16 | A が、999 件の大会がある麻雀グループに大会を足す | C が、同じ麻雀グループに大会を足す | 後の操作は失敗し、大会は 1,000 件 | 同時でも上限を超えない |
+| X-17 | 99 の麻雀グループに所属する L が `create_community` | L が `join_community` | 参加は失敗し、L の所属は 100 | 同上 |
+| X-18 | A が `save_match`（新規） | C が、同じ大会に `save_match`（新規） | 両方成功し、試合が 2 件増える | 順番に数える |
+| X-19 | A が `save_match`（新規） | C が、その大会を `delete_tournament` | 両方成功し、大会は消える | 互いのロックを待ち合わない |
 
 X-04 は X-05 に替えた。番号は使い回さない。
 
@@ -634,6 +700,9 @@ ID は付けない。
 | 制約 `C-*`、`C-fk-*`（下の行を除く） | `supabase/tests/010_constraints_test.sql` |
 | [値の範囲](er.md#値の範囲)のケース | `supabase/tests/060_value_ranges_test.sql` |
 | `C-match_commit-*` | `supabase/tests/070_match_commit_test.sql` |
+| `C-text-*`、`C-scale-*`、メタ `M-15` | `supabase/tests/080_text_lengths_test.sql` |
+| `C-count-*` | `supabase/tests/090_row_counts_test.sql` |
+| `C-daily-*`、メタ `M-16` | `supabase/tests/100_daily_writes_test.sql` |
 | RLS `R-*`、メタ `M-01`、`M-02`、`M-02b`、`M-11` | `supabase/tests/020_rls_test.sql` |
 | 関数 `F-*`（下の 2 行を除く）、メタ `M-06`、`M-10`、`M-12` | `supabase/tests/030_functions_test.sql` |
 | `F-signup-*` | `supabase/tests/040_auth_test.sql` |

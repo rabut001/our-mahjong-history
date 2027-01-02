@@ -3,10 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
+  PARTICIPANT_MAX,
   parseGuestName,
-  parseHeldOn,
-  parseTournamentName,
-  trimToNull,
+  parseTournamentForm,
 } from "@/lib/domain";
 import { requireActiveProfile } from "@/lib/data/auth";
 import {
@@ -33,15 +32,10 @@ export async function createTournamentAction(
   if (!isUuid(communityId)) {
     return { formError: "麻雀グループが見つかりません。" };
   }
-  const heldOn = parseHeldOn(String(formData.get("heldOn") ?? ""));
-  if (!heldOn.ok) {
-    return { fieldErrors: { heldOn: heldOn.error } };
+  const parsed = parseTournamentForm(formData);
+  if (!parsed.ok) {
+    return { fieldErrors: parsed.fieldErrors };
   }
-  const name = parseTournamentName(String(formData.get("name") ?? ""));
-  if (!name.ok) {
-    return { fieldErrors: { name: name.error } };
-  }
-  const memo = trimToNull(String(formData.get("memo") ?? ""));
   const userIds = [
     ...new Set(
       formData
@@ -52,11 +46,17 @@ export async function createTournamentAction(
   ];
   const guestNames: string[] = [];
   for (const raw of formData.getAll("guestName").map(String)) {
-    const parsed = parseGuestName(raw, guestNames);
-    if (!parsed.ok) {
-      return { formError: parsed.error };
+    const guestName = parseGuestName(raw, guestNames);
+    if (!guestName.ok) {
+      return { formError: guestName.error };
     }
-    guestNames.push(parsed.value);
+    guestNames.push(guestName.value);
+  }
+  // 大会を作った後に参加者で断られると、大会だけが残る
+  if (userIds.length + guestNames.length > PARTICIPANT_MAX) {
+    return {
+      formError: `参加者は、ゲストと合わせて${PARTICIPANT_MAX}人までです。`,
+    };
   }
 
   const { supabase } = await requireActiveProfile();
@@ -64,9 +64,9 @@ export async function createTournamentAction(
     .from("tournaments")
     .insert({
       community_id: communityId,
-      held_on: heldOn.value,
-      name: name.value,
-      memo,
+      held_on: parsed.value.heldOn,
+      name: parsed.value.name,
+      memo: parsed.value.memo,
     })
     .select("id")
     .maybeSingle();
@@ -131,15 +131,10 @@ export async function updateTournamentAction(
   if (!isUuid(tournamentId)) {
     return { formError: "大会が見つかりません。" };
   }
-  const heldOn = parseHeldOn(String(formData.get("heldOn") ?? ""));
-  if (!heldOn.ok) {
-    return { formError: heldOn.error };
+  const parsed = parseTournamentForm(formData);
+  if (!parsed.ok) {
+    return { fieldErrors: parsed.fieldErrors };
   }
-  const name = parseTournamentName(String(formData.get("name") ?? ""));
-  if (!name.ok) {
-    return { fieldErrors: { name: name.error } };
-  }
-  const memo = trimToNull(String(formData.get("memo") ?? ""));
 
   const tournament = await getTournamentDetail(tournamentId);
   if (!tournament) {
@@ -149,7 +144,11 @@ export async function updateTournamentAction(
   const { supabase } = await requireActiveProfile();
   const { error } = await supabase
     .from("tournaments")
-    .update({ held_on: heldOn.value, name: name.value, memo })
+    .update({
+      held_on: parsed.value.heldOn,
+      name: parsed.value.name,
+      memo: parsed.value.memo,
+    })
     .eq("id", tournamentId);
   if (error) {
     return {

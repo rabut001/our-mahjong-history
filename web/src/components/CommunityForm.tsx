@@ -8,6 +8,8 @@ import {
   TEXTAREA_ROWS,
   blockButtonClass,
 } from "@/components/ui";
+import { useFormCheck } from "@/components/useFormCheck";
+import { parseCommunityForm } from "@/lib/domain";
 import type { FormState } from "@/lib/data/types";
 
 type CommunityFormProps = {
@@ -30,13 +32,15 @@ export function CommunityForm({
   commentPlaceholder,
 }: CommunityFormProps) {
   const [state, formAction, pending] = useActionState(action, {});
+  const check = useFormCheck(parseCommunityForm);
+  const fieldErrors = check.fieldErrors ?? state.fieldErrors;
 
   return (
-    <form action={formAction} className="space-y-6">
+    <form action={formAction} onSubmit={check.onSubmit} className="space-y-6">
       {communityId ? (
         <input type="hidden" name="communityId" value={communityId} />
       ) : null}
-      <Field label="麻雀グループ名" error={state.fieldErrors?.name}>
+      <Field label="麻雀グループ名" error={fieldErrors?.name}>
         <input
           type="text"
           name="name"
@@ -45,7 +49,7 @@ export function CommunityForm({
           className={fieldClass}
         />
       </Field>
-      <Field label="コメント" error={state.fieldErrors?.comment}>
+      <Field label="コメント" error={fieldErrors?.comment}>
         <textarea
           name="comment"
           rows={TEXTAREA_ROWS}

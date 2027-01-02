@@ -58,6 +58,8 @@ with expected_list (kind, object, grantee, privileges) as (
     ('function', 'private.check_api_request()', 'service_role', 'EXECUTE (DEFINER)'),
     ('function', 'private.is_community_member(uuid)', 'authenticated', 'EXECUTE (DEFINER)'),
     ('function', 'private.nullify_if_blank(text)', 'authenticated', 'EXECUTE'),
+    ('function', 'private.trim_text(text)', 'authenticated', 'EXECUTE'),
+    ('function', 'private.is_name(text)', 'authenticated', 'EXECUTE'),
     ('function', 'private.current_active_profile_id()', '全ロール', '権限なし (DEFINER)'),
     ('function', 'private.tg_set_updated_at()', '全ロール', '権限なし'),
     ('function', 'private.trg_append_activity_log()', '全ロール', '権限なし (DEFINER)'),
@@ -69,8 +71,11 @@ with expected_list (kind, object, grantee, privileges) as (
     ('function', 'private.trg_participant_must_be_current_member()', '全ロール', '権限なし (DEFINER)'),
     ('function', 'private.trg_match_result_same_tournament()', '全ロール', '権限なし'),
     ('function', 'private.trg_check_match_on_commit()', '全ロール', '権限なし (DEFINER)'),
+    ('function', 'private.trg_limit_row_count()', '全ロール', '権限なし (DEFINER)'),
+    ('function', 'private.trg_limit_daily_writes()', '全ロール', '権限なし (DEFINER)'),
     ('function', 'private.normalize_invite_code(text)', '全ロール', '権限なし'),
     ('function', 'private.handle_new_user()', '全ロール', '権限なし (DEFINER)'),
+    ('function', 'private.trg_limit_user_metadata()', '全ロール', '権限なし'),
     ('function', 'private.delete_withdrawn_auth_users()', '全ロール', '権限なし')
 ),
 -- 列だけに付ける権限。表、ロール、権限、列の並び。ここに無い列は読み書きできない

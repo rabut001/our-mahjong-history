@@ -50,8 +50,8 @@ INSERT INTO auth.sessions (id, user_id, created_at, updated_at, aal) VALUES
   ('5e000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000001', now(), now(), 'aal1'),
   ('5e000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000002', now(), now(), 'aal1'),
   ('5e000000-0000-4000-8000-00000000000a', 'a0000000-0000-4000-8000-00000000000a', now(), now(), 'aal1');
-DELETE FROM public.profiles p USING auth.users u WHERE u.id = p.auth_user_id AND u.email = 'smoke-login@example.com';
-DELETE FROM auth.users WHERE email = 'smoke-login@example.com';
+DELETE FROM public.profiles p USING auth.users u WHERE u.id = p.auth_user_id AND u.email LIKE 'smoke-%@example.com';
+DELETE FROM auth.users WHERE email LIKE 'smoke-%@example.com';
 SQL
 } | db >/dev/null
 
@@ -215,6 +215,20 @@ code="$(req POST /matches "$token_a" \
 [[ "$code" == "400" ]] || fail "P-17 expected 400 got $code"
 [[ "$(matches_now)" == "$matches_before" ]] || fail "P-16 / P-17 試合が変わっています"
 
+for name in "" "$(printf 'あ%.0s' {1..51})"; do
+  code="$(req PATCH "/communities?id=eq.c0000000-0000-4000-8000-000000000001" "$token_a" "{\"name\":\"$name\"}")"
+  [[ "$code" == "400" ]] && grep -q '"code":"23514"' /tmp/omh-pgrst-body || fail "P-29 expected 400 got $code"
+done
+
+guest_body='{"tournament_id":"e0000000-0000-4000-8000-000000000001","guest_display_name":"P-30"}'
+db -c "INSERT INTO public.tournament_participants (tournament_id, guest_display_name)
+  SELECT 'e0000000-0000-4000-8000-000000000001', 'P-30 ' || i FROM generate_series(1, 195) AS i" >/dev/null
+code="$(req POST /tournament_participants "$token_a" "$guest_body")"
+[[ "$code" == "400" ]] || fail "P-30 expected 400 got $code"
+grep -q '"code":"OM001"' /tmp/omh-pgrst-body || fail "P-30 code が OM001 ではありません"
+grep -q '"message":"参加者は、ゲストと合わせて200人までです。"' /tmp/omh-pgrst-body || fail "P-30 文が違います"
+db -c "DELETE FROM public.tournament_participants WHERE guest_display_name LIKE 'P-30 %'" >/dev/null
+
 save_point_adjustments_body='{"tournament_id":"e0000000-0000-4000-8000-000000000001","adjustment_points_1_title":"席順","adjustments":[{"tournament_participant_id":"11000000-0000-4000-8000-000000000001","adjustment_points_1":1.5,"adjustment_points_2":0,"adjustment_points_3":0,"adjustment_points_4":0,"adjustment_points_5":0}]}'
 delete_tournament_body='{"tournament_id":"e0000000-0000-4000-8000-000000000001"}'
 
@@ -334,10 +348,10 @@ for path in "GET /communities?select=id" "GET /activity_logs?select=id" "PATCH /
   grep -q '"code":"42501"' /tmp/omh-pgrst-body || fail "P-23 service_role $path: 42501 のはずでした"
 done
 
-# Auth に頼み、応答を返す。$1 は状態コード、$2 はパス、$3 はトークン、$4 は本文
+# Auth に頼み、応答を返す。$1 は状態コード、$2 はパス、$3 はトークン、$4 は本文、$5 は方法（既定は POST）
 auth() {
   local code
-  code="$(curl -sS -o /tmp/omh-auth-body -w "%{http_code}" -X POST "${API_URL}/auth/v1$2" \
+  code="$(curl -sS -o /tmp/omh-auth-body -w "%{http_code}" -X "${5:-POST}" "${API_URL}/auth/v1$2" \
     -H "apikey: ${ANON_KEY}" -H "Authorization: Bearer $3" -H "Content-Type: application/json" -d "$4")"
   if [[ "$code" != "$1" ]]; then
     echo "postgrest-smoke: Auth $2: expected $1 got $code" >&2
@@ -349,10 +363,10 @@ auth() {
 field() {
   node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).$1"
 }
-# メールを送らずに、メールのログインと同じ形のセッションを作る
+# メールを送らずに、メールのログインと同じ形のセッションを作る。$1 はメールアドレス
 login() {
-  local hash
-  hash="$(auth 200 /admin/generate_link "$SERVICE_ROLE_KEY" "{\"type\":\"magiclink\",\"email\":\"$login_email\"}" | field hashed_token)"
+  local hash email="${1:-$login_email}"
+  hash="$(auth 200 /admin/generate_link "$SERVICE_ROLE_KEY" "{\"type\":\"magiclink\",\"email\":\"$email\"}" | field hashed_token)"
   auth 200 /verify "$ANON_KEY" "{\"type\":\"email\",\"token_hash\":\"$hash\"}"
 }
 auth 200 /admin/users "$SERVICE_ROLE_KEY" "{\"email\":\"$login_email\",\"email_confirm\":true}" >/dev/null
@@ -383,11 +397,57 @@ rejected "P-27 退会の後" "$token_w"
 code="$(req POST /rpc/check_api_request "$token_b" '{}')"
 [[ "$code" == "404" ]] || fail "P-28 expected 404 got $code"
 
-echo "postgrest-smoke: P-01..P-28 / F-helper-04 OK"
+# ---- 登録のときに届く情報の大きさ ----
+
+# 本文が大きいので、ファイルで渡す。$1 は期待する状態コード、$2 は方法、$3 はパス、$4 はトークン、$5 は data の x のバイト数
+auth_big() {
+  local code
+  METHOD="$2" EMAIL="$big_email" SIZE="$5" node --input-type=module >/tmp/omh-auth-big <<'JS'
+const { METHOD, EMAIL, SIZE } = process.env;
+const body = { data: { x: "a".repeat(Number(SIZE)) } };
+if (METHOD === "POST") Object.assign(body, { email: EMAIL, password: "big-pass-1" });
+process.stdout.write(JSON.stringify(body));
+JS
+  code="$(curl -sS -o /tmp/omh-pgrst-body -w "%{http_code}" -X "$2" "${API_URL}/auth/v1$3" \
+    -H "apikey: ${ANON_KEY}" -H "Authorization: Bearer $4" -H "Content-Type: application/json" \
+    --data-binary @/tmp/omh-auth-big)"
+  [[ "$code" == "$1" ]] || fail "$3 $5 バイト: expected $1 got $code"
+}
+big_email="smoke-big@example.com"
+for path in /signup /otp; do
+  for size in 10000 900000; do
+    auth_big 413 POST "$path" "$ANON_KEY" "$size"
+    [[ "$(db -c "SELECT (SELECT count(*) FROM auth.users WHERE email = '$big_email')
+      + (SELECT count(*) FROM auth.identities WHERE email = '$big_email')
+      + (SELECT count(*) FROM public.profiles WHERE display_name = 'smoke-big')")" == "0" ]] \
+      || fail "P-31 $path: 行が残っています"
+  done
+done
+
+signup_email="smoke-signup@example.com"
+auth 200 /signup "$ANON_KEY" \
+  "{\"email\":\"$signup_email\",\"password\":\"first-pass-1\",\"data\":{\"display_name\":\"通しの人\"}}" >/dev/null
+signup_profile() {
+  db -c "SELECT p.display_name || ' ' || (u.raw_user_meta_data->>'display_name') || ' ' || (u.raw_user_meta_data ? 'x')
+    FROM auth.users u JOIN public.profiles p ON p.auth_user_id = u.id WHERE u.email = '$signup_email'"
+}
+[[ "$(signup_profile)" == "通しの人 通しの人 false" ]] || fail "P-32 表示名が違います: $(signup_profile)"
+signup_token="$(login "$signup_email" | field access_token)"
+auth 200 /user "$signup_token" '{"password":"second-pass-2","data":{"display_name":"変えた人"}}' PUT >/dev/null
+signup_token="$(login "$signup_email" | field access_token)"
+[[ "$(signup_profile)" == "通しの人 変えた人 false" ]] || fail "P-32 変更が入っていません: $(signup_profile)"
+accepted "P-32 ログイン" "$signup_token"
+for size in 20000 900000; do
+  auth_big 413 PUT /user "$signup_token" "$size"
+  [[ "$(signup_profile)" == "通しの人 変えた人 false" ]] || fail "P-33 変わっています: $(signup_profile)"
+done
+rm -f /tmp/omh-auth-big
+
+echo "postgrest-smoke: P-01..P-33 / F-helper-04 OK"
 
 db >/dev/null <<'SQL'
-DELETE FROM public.profiles p USING auth.users u WHERE u.id = p.auth_user_id AND u.email = 'smoke-login@example.com';
-DELETE FROM auth.users WHERE email = 'smoke-login@example.com';
+DELETE FROM public.profiles p USING auth.users u WHERE u.id = p.auth_user_id AND u.email LIKE 'smoke-%@example.com';
+DELETE FROM auth.users WHERE email LIKE 'smoke-%@example.com';
 SELECT omh_test.cleanup_standard();
 -- 以前の通しでメンバーだけ消えた空グループが残ることがある
 DELETE FROM public.communities WHERE name = 'APIグループ';

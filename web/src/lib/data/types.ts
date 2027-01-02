@@ -61,13 +61,16 @@ export type FormState = {
     name?: string;
     displayName?: string;
     comment?: string;
+    memo?: string;
     code?: string;
     heldOn?: string;
     startingScore?: string;
     returnScore?: string;
     umaPoints1?: string;
     umaPoints2?: string;
+    otherNames?: string;
     rate?: string;
+    notes?: string;
   };
   formError?: string;
   ok?: boolean;

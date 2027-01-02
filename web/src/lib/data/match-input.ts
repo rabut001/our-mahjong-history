@@ -1,20 +1,19 @@
 import {
   isInRange,
+  parseOptionalName,
   POINT_RANGE,
   POINT_RANGE_MESSAGE,
   SCORE_RANGE,
   SCORE_RANGE_MESSAGE,
   SEAT_ORDER,
+  type Parsed,
   type ScoreRow,
   type Seat,
 } from "@/lib/domain";
 import { isUuid } from "@/lib/data/helpers";
 
-/**
- * 試合と補正のフォームが送る JSON を、型と範囲を確かめて読む。
- * 形が違うものは画面からは来ないので、場所は伝えない。
- */
-export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
+// 試合と補正のフォームが送る JSON を、型と範囲を確かめて読む。
+// 形が違うものは画面からは来ないので、場所は伝えない。
 
 const UNREADABLE = "入力を読み取れませんでした。";
 const MANUAL_COUNT = 3;
@@ -147,30 +146,34 @@ export function parseMatchPlayers(
   return { ok: true, value: players };
 }
 
+/** タイトルが空の枠は null */
 function parseTitles(
   raw: FormDataEntryValue | null,
   count: number,
-): Parsed<string[]> {
+): Parsed<(string | null)[]> {
   const list = parseJson(raw);
-  if (
-    !Array.isArray(list) ||
-    list.length !== count ||
-    !list.every((title): title is string => typeof title === "string")
-  ) {
+  if (!Array.isArray(list) || list.length !== count) {
     return failed(UNREADABLE);
   }
-  return { ok: true, value: list };
+  const titles: (string | null)[] = [];
+  for (const item of list) {
+    if (typeof item !== "string") {
+      return failed(UNREADABLE);
+    }
+    const title = parseOptionalName(item, "タイトル");
+    if (!title.ok) {
+      return title;
+    }
+    titles.push(title.value);
+  }
+  return { ok: true, value: titles };
 }
 
-export function parseManualTitles(
-  raw: FormDataEntryValue | null,
-): Parsed<string[]> {
+export function parseManualTitles(raw: FormDataEntryValue | null) {
   return parseTitles(raw, MANUAL_COUNT);
 }
 
-export function parseAdjustmentTitles(
-  raw: FormDataEntryValue | null,
-): Parsed<string[]> {
+export function parseAdjustmentTitles(raw: FormDataEntryValue | null) {
   return parseTitles(raw, ADJUSTMENT_COUNT);
 }
 

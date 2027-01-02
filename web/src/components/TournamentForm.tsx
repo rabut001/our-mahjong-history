@@ -14,6 +14,8 @@ import {
   textareaClass,
   TEXTAREA_ROWS,
 } from "@/components/ui";
+import { useFormCheck } from "@/components/useFormCheck";
+import { parseTournamentForm } from "@/lib/domain";
 import type { FormState } from "@/lib/data/types";
 import { tournamentCreateDraftQuery } from "@/lib/tournament-create-query";
 
@@ -112,6 +114,8 @@ export function TournamentForm({
     action ?? (async () => ({})),
     {},
   );
+  const check = useFormCheck(parseTournamentForm);
+  const fieldErrors = check.fieldErrors ?? state.fieldErrors;
   const [heldOn, setHeldOn] = useState(values.heldOn);
   const [name, setName] = useState(values.name);
   const [memo, setMemo] = useState(values.memo);
@@ -133,19 +137,23 @@ export function TournamentForm({
     : values.addRuleHref;
 
   return (
-    <form action={action ? formAction : undefined} className="space-y-6">
+    <form
+      action={action ? formAction : undefined}
+      onSubmit={check.onSubmit}
+      className="space-y-6"
+    >
       {hiddenFields
         ? Object.entries(hiddenFields).map(([name, value]) => (
             <input key={name} type="hidden" name={name} value={value} />
           ))
         : null}
-      <Field label="開催日" error={state.fieldErrors?.heldOn}>
+      <Field label="開催日" error={fieldErrors?.heldOn}>
         <HeldOnInput
           value={keepDraft ? heldOn : values.heldOn}
           onChange={keepDraft ? setHeldOn : undefined}
         />
       </Field>
-      <Field label="大会名" error={state.fieldErrors?.name}>
+      <Field label="大会名" error={fieldErrors?.name}>
         {keepDraft ? (
           <input
             type="text"
@@ -165,7 +173,7 @@ export function TournamentForm({
           />
         )}
       </Field>
-      <Field label="メモ">
+      <Field label="メモ" error={fieldErrors?.memo}>
         {keepDraft ? (
           <textarea
             name="memo"

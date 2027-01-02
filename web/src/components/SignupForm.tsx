@@ -7,6 +7,7 @@ import { ChevronLeftIcon } from "@/components/NavIcons";
 import { OAuthButtons } from "@/components/OAuthButtons";
 import { Field, blockButtonClass, fieldClass } from "@/components/ui";
 import { signUpWithEmailAction } from "@/lib/data/auth-actions";
+import { parseDisplayName } from "@/lib/domain";
 import { HOME_PATH, LOGIN_PATH } from "@/lib/supabase/paths";
 
 export function SignupForm({ callbackError }: { callbackError?: string }) {
@@ -26,8 +27,9 @@ export function SignupForm({ callbackError }: { callbackError?: string }) {
 
   function handleSignup(event: FormEvent<HTMLFormElement>) {
     let hasError = false;
-    if (!displayName.trim()) {
-      setDisplayNameError("表示名を入力してください。");
+    const name = parseDisplayName(displayName);
+    if (!name.ok) {
+      setDisplayNameError(name.error);
       hasError = true;
     } else {
       setDisplayNameError("");

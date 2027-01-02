@@ -1,4 +1,4 @@
-import { requiredTrimmed } from "@/lib/domain/text";
+import { parseName, type Parsed } from "@/lib/domain/text";
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -13,9 +13,7 @@ function isCalendarDate(ymd: string): boolean {
   );
 }
 
-export function parseHeldOn(
-  value: string,
-): { ok: true; value: string } | { ok: false; error: string } {
+export function parseHeldOn(value: string): Parsed<string> {
   const trimmed = value.trim();
   if (!trimmed) {
     return { ok: false, error: "開催日を入力してください。" };
@@ -32,17 +30,15 @@ export function parseHeldOn(
   return { ok: true, value: trimmed };
 }
 
-export function parseTournamentName(
-  value: string,
-): { ok: true; value: string } | { ok: false; error: string } {
-  return requiredTrimmed(value, "大会名を入力してください。");
+export function parseTournamentName(value: string): Parsed<string> {
+  return parseName(value, "大会名");
 }
 
 export function parseGuestName(
   value: string,
   existing: string[],
-): { ok: true; value: string } | { ok: false; error: string } {
-  const parsed = requiredTrimmed(value, "表示名を入力してください。");
+): Parsed<string> {
+  const parsed = parseName(value, "表示名");
   if (!parsed.ok) {
     return parsed;
   }

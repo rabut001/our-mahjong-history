@@ -63,9 +63,9 @@ erDiagram
 |------|--------|----|------|------------|
 | ID | `id` | UUID | ✓ | アプリ側の人の ID。生涯不変。`auth.users.id` とは別 |
 | Auth | `auth_user_id` | UUID | 条件 | ログイン中のみ。UNIQUE。Auth 削除時は NULL（墓石）。出鱈目な値は使わない |
-| 表示名 | `display_name` | 文字列 | ✓ | メンバーが大会に出るときの名前。退会後は「退会済みユーザ」。麻雀グループ別ニックネームは持たない。登録時は `handle_new_user` が `user_metadata.display_name` → `full_name` / `name` → メールの `@` より前。どれも無ければ失敗 |
+| 表示名 | `display_name` | 文字列 | ✓ | メンバーが大会に出るときの名前。退会後は「退会済みユーザ」。麻雀グループ別ニックネームは持たない。登録時は `handle_new_user` が、`user_metadata.display_name` → `full_name` → `name` → メールの `@` より前の順に、最初の使えるものを選ぶ（[登録のときの名前](#登録のときの名前)） |
 | コメント | `comment` | 文字列 | — | 自己紹介。空なら未設定。退会後は空にする |
-| アイコン | `avatar_url` | 文字列 | — | Google / LINE ログイン時に Auth の `user_metadata.avatar_url` または `picture` をコピー（provider が `email` 以外のとき）。メール登録は空。アプリからのアップロードはしない。退会後は空。CHECK で `https://` に限る。登録のときに違う値が来たら空にする（登録は止めない） |
+| アイコン | `avatar_url` | 文字列 | — | Google / LINE ログイン時に Auth の `user_metadata.avatar_url` または `picture` をコピー（provider が `email` 以外のとき）。メール登録は空。アプリからのアップロードはしない。退会後は空。CHECK で `https://` に限り、2,048 文字まで。登録のときに違う値が来たら空にする（登録は止めない） |
 | 退会日時 | `withdrawn_at` | timestamptz | — | 入っていれば墓石。ログイン不可 |
 | 作成日時 | `created_at` | timestamptz | ✓ | |
 | 更新日時 | `updated_at` | timestamptz | ✓ | 表示名・コメントの変更など |
@@ -152,7 +152,7 @@ erDiagram
 | ID | `id` | UUID | ✓ | |
 | 大会 | `tournament_id` | UUID | ✓ | FK → `tournaments` |
 | ユーザー | `user_id` | UUID | 条件 | メンバーのとき必須。FK → `profiles` |
-| ゲスト表示名 | `guest_display_name` | 文字列 | 条件 | ゲストのとき必須。空文字不可 |
+| ゲスト表示名 | `guest_display_name` | 文字列 | 条件 | ゲストのとき必須。前後に空白を付けない（名前だけで見分けるので、空白の違いで別の人にしない） |
 | 作成日時 | `created_at` | timestamptz | ✓ | |
 | 更新日時 | `updated_at` | timestamptz | ✓ | |
 
@@ -252,6 +252,75 @@ DB で確かめないもの:
 | レート | 0〜1,000 |
 | 試合のポイント（`points`） | −1,200,000,000〜1,200,000,000。内訳 12 列の上限 × レートの上限 |
 | 開催日 | 1900-01-01〜2100-12-31 |
+| 小数の桁数 | 小数点以下 50 桁まで。アプリは浮動小数で計算した値をそのまま渡し、誤差の桁が 30 桁を超えることがあるので、余裕を持たせる |
+
+---
+
+## 文字の長さ
+
+文字の列には、CHECK で長さの上限を付ける。画面の入力の検査も同じ値を使う（`web/src/lib/domain/limits.ts`、`text.ts`）。
+
+| 種類 | 列 | 長さ |
+|------|----|------|
+| 名前（必須） | プロフィールとゲストの表示名、麻雀グループ・大会・ルールの名前 | 1〜50 文字。見える文字が 1 つ以上ある |
+| 項目の名称とタイトル | その他ポイントの名称、大会修正ポイントと試合個別ポイントのタイトル | 50 文字まで。空なら使わない枠 |
+| コメントとメモ | プロフィール・麻雀グループ・試合のコメント、大会とルールのメモ | 1,000 文字まで |
+| アイコンの URL | `avatar_url` | 2,048 文字まで |
+
+- **数え方**: Unicode の符号位置の数。DB は `char_length`、アプリは `[...value].length`（`length` は絵文字などを 2 と数えるので使わない）。見た目で 1 文字でも、結合した絵文字（👨‍👩‍👧 は 5）や濁点を別に持つ文字は 2 以上になる
+- **改行**: 1 文字。ブラウザは送信のときに改行を CRLF に変えるので、アプリは LF に戻してから数え、保存する
+- **見える文字**: 空白（全角も）、改行、制御文字、ゼロ幅の文字、空白に見える文字のどれでもないもの。これらだけの名前は、空と同じに扱う。DB（`private.is_name`）とアプリで、同じ並びにする。名前の途中にあるのはかまわない（結合した絵文字に要る）
+- **前後の空白**: アプリが、すべての文字の列で除いてから保存する。DB が断るのはゲストの表示名だけ
+
+### 登録のときの名前
+
+Google / LINE から届く名前は、長さも中身も決められない。登録を止めないよう、`handle_new_user` が前後の空白を除き、50 文字に短くしてから使う。
+
+- 見える文字が無い名前と「退会済みユーザ」は、次の候補へ進む
+- 使える候補が無ければ（LINE でメールアドレスも無いときなど）「名前未設定」にする。本人がプロフィールで変えられる
+
+### 登録のときに届く情報の大きさ
+
+登録とログインで届く情報（`auth.users.raw_user_meta_data`）は、JSON の文字列にして、登録のときは 10,000 バイト、後から変えるときは 20,000 バイトまで。`auth.users` の trigger（`private.trg_limit_user_metadata`）が見る。
+
+- 届くのは、アプリからは表示名だけ、Google / LINE からは名前、アイコンの URL、メールアドレス、ID など。ふつうは 1,000 バイトに届かないので、上限はその 10 倍以上になる
+- 後からの上限が 2 倍なのは、Google / LINE でのログインが、今ある情報に届いた情報を足して書くため。登録のときの上限まで入っていても、ログインできる
+- 前より大きくならない更新は、上限を超えていても通す
+- この列を変えない更新（パスワード、トークン、ログインの日時など）と、退会は見ない
+- 超えたら、登録も更新も取り消し、Auth の API が状態コード 413 を返す
+- `auth.identities.identity_data` は、登録のときは同じ内容を同じトランザクションで書くので、一緒に取り消される
+
+---
+
+## 件数の上限
+
+行を足すときに、親ごとの件数を trigger（`private.trg_limit_row_count`）が見る。ふつうの使い方では届かない値で、際限なく増えないことが目的。上限の正は、この表と `supabase/migrations/` の trigger の引数。
+
+| 数えるもの | 上限 | 決め方 |
+|------------|------|--------|
+| 1 人が所属する麻雀グループ | 100 | |
+| 麻雀グループのメンバー | 200 人 | |
+| 麻雀グループの既定ルール | 50 件 | |
+| 麻雀グループの大会 | 1,000 件 | 週 1 回で 19 年分。データ API が 1 度に返すのは 1,000 行までなので、これより多いと一覧に出ない |
+| 大会のルール | 50 件 | 既定ルールをすべてコピーできる |
+| 大会の参加者（ゲストを含む） | 200 人 | メンバー全員が出られる |
+| 大会の試合 | 500 件 | |
+
+招待コード（麻雀グループに 1 つ）、修正ポイント（参加者に 1 行）、試合結果（使用ルールの人数）は、ほかの制約で決まる。
+
+- 超えたら、全体を取り消し、`OM001` と、画面にそのまま出せる文を返す
+- 足すときだけ見る。上限に達していても、編集、削除、離脱、退会はできる
+- 同時に足しても超えない。数える前に、親の行を `FOR NO KEY UPDATE` でロックする。外部キーの確認（`FOR KEY SHARE`）とは重なってよいロックなので、ほかの操作と互いを待ち合わない。所属は、プロフィール、麻雀グループの順
+
+### 1 日に残せる記録の数
+
+1 人が直近 24 時間に残せる[操作ログ](#操作ログ-activity_logs)は 10,000 行まで。件数の上限とは別に、足しては消す、同じ行を何度も変える、といった操作も数える。
+
+- 行を足す・変える文の前と後に、trigger（`private.trg_limit_daily_writes`）が数える。達していたら書く前に断り、その文で超えたら文ごと取り消す。どちらも `OM001`
+- 試合の新規の保存は 5 行、編集は 9 行なので、1 日に 1,000 回の編集でも届かない
+- 消す操作、退会、プロフィールの編集は止めない。ログインにも関わらない。消した行も数には入る
+- 操作した人が分からないとき（SQL Editor など）は数えない
+- 保存どうしを待たせないよう、数えるときにロックは取らない
 
 ---
 
@@ -469,8 +538,11 @@ Server Action が、ログイン中の本人として `withdraw_account` を呼�
 | `private.is_community_member(community_id uuid)` | RLS の policy | 呼び出し人の利用中プロフィールが、その麻雀グループに所属しているか。各表の policy はこれに寄せる。policy の式は呼び出し人の権限で評価されるため、`authenticated` には `EXECUTE` を出す。`anon` には出さない |
 | `private.check_api_request()` | データ API の、すべての要求の前 | [トークンが使えるか](#データ-api-の入口)を確かめる。要求のロールで呼ばれるため、`anon`、`authenticated`、`service_role` に `EXECUTE` を出す |
 | `private.handle_new_user` | `auth.users` の INSERT の trigger | 利用中の `profiles` を 1 行作る |
+| `private.trg_limit_user_metadata` | `auth.users` の INSERT と、`raw_user_meta_data` を変える UPDATE の trigger | [大きさ](#登録のときに届く情報の大きさ)を見る。どのロールにも `EXECUTE` を出さない（trigger は、作るときにだけ権限を見るので、Auth の書き込みでも動く） |
 | `private.trg_check_match_on_commit` | `matches` の INSERT と使用ルールの UPDATE、`match_results` の INSERT / UPDATE / DELETE の、確定のときの trigger | [試合がそろっていること](#試合がそろっていることの決まり)を確かめる。`anon` / `authenticated` に `EXECUTE` を出さない |
 | `private.trg_append_activity_log` | 業務表の AFTER INSERT / UPDATE / DELETE の trigger | [操作ログ](#操作ログ-activity_logs)を 1 行足す。`anon` / `authenticated` に `EXECUTE` を出さない |
+| `private.trg_limit_row_count` | 親のある表の INSERT の trigger（文ごと） | [件数の上限](#件数の上限)を見る。`anon` / `authenticated` に `EXECUTE` を出さない |
+| `private.trg_limit_daily_writes` | 操作ログを残す表の INSERT / UPDATE の trigger（文ごと） | [1 日に残せる記録の数](#1-日に残せる記録の数)を見る。同上 |
 | `private.delete_withdrawn_auth_users` | `pg_cron` のジョブ `delete-withdrawn-auth-users`。1 時間ごとに `postgres` として | `profiles.auth_user_id` から指されていない `auth.users` を消す。`anon` / `authenticated` に `EXECUTE` を出さない |
 
 ---
