@@ -1,5 +1,5 @@
 import type { CookieOptions } from "@supabase/ssr";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSupabaseClient } from "@/lib/supabase/client";
 import { cookieSettings, isOldCookie } from "@/lib/supabase/cookies";
 
@@ -148,6 +148,128 @@ describe("createSupabaseClient", () => {
     const { data } = await other.client().auth.getSession();
     expect(data.session).toBeNull();
     expect(other.written).toEqual([]);
+  });
+});
+
+describe("ログインの更新を断られたとき", () => {
+  const NAME = "__Host-omh-auth";
+  const stored = (accessToken: string, secondsLeft: number) =>
+    `base64-${Buffer.from(
+      JSON.stringify({
+        access_token: accessToken,
+        refresh_token: "refresh",
+        token_type: "bearer",
+        expires_in: 3600,
+        expires_at: Math.floor(Date.now() / 1000) + secondsLeft,
+      }),
+    ).toString("base64url")}`;
+  const busy = { status: 429, code: "over_request_rate_limit" };
+  const ended = { status: 400, code: "refresh_token_not_found" };
+  const log = (status: number, code: string) => [
+    `[failure] POST auth/token(refresh_token) status=${status} code=${code}`,
+  ];
+
+  /** 更新には refusal を、ほかには user を返す。送った入口の名前を返す */
+  function refuse(
+    refusal: { status: number; code: string },
+    user = () => Response.json({ id: "user" }),
+  ) {
+    const sent: string[] = [];
+    vi.stubGlobal("fetch", async (input: string) => {
+      const name = new URL(input).pathname.split("/").at(-1)!;
+      sent.push(name);
+      return name === "token"
+        ? Response.json(
+            { error_code: refusal.code, msg: "x" },
+            { status: refusal.status },
+          )
+        : user();
+    });
+    return sent;
+  }
+
+  let warn: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("混雑なら、やり直さず、ログイン中とせず、Cookie を残す。収まれば、そのまま使える", async () => {
+    // 2 つに分かれた Cookie も、どちらも残す
+    const value = stored("a".repeat(3000), -60);
+    const before = {
+      [`${NAME}.0`]: value.slice(0, 3000),
+      [`${NAME}.1`]: value.slice(3000),
+    };
+    const { jar, written, client } = browser(CLOUD, before);
+
+    for (let opened = 0; opened < 2; opened++) {
+      const sent = refuse(busy);
+      const { data, error } = await client().auth.getUser();
+      expect(data.user).toBeNull();
+      expect(error).toMatchObject({ status: 429 });
+      expect(sent).toEqual(["token"]);
+    }
+    expect(written).toEqual([]);
+    expect(Object.fromEntries(jar)).toEqual(before);
+    expect(warn.mock.calls).toEqual([
+      log(busy.status, busy.code),
+      log(busy.status, busy.code),
+    ]);
+
+    answer("new");
+    const { data } = await client().auth.getSession();
+    expect(data.session?.access_token).toBe("new");
+    expect(decode(jar, NAME).access_token).toBe("new");
+    expect([...jar.keys()]).toEqual([NAME]);
+  });
+
+  it("ほかの理由なら、Cookie を消す", async () => {
+    const { jar, client } = browser(CLOUD, { [NAME]: stored("access", -60) });
+    const sent = refuse(ended);
+    const { data } = await client().auth.getUser();
+    expect(data.user).toBeNull();
+    expect(sent).toEqual(["token"]);
+    expect([...jar.keys()]).toEqual([]);
+    expect(warn.mock.calls).toContainEqual(log(ended.status, ended.code));
+  });
+
+  it("期限が切れる前なら、混雑でも、今のトークンで使える", async () => {
+    const { written, client } = browser(CLOUD, {
+      [NAME]: stored("access", 60),
+    });
+    const sent = refuse(busy);
+    const { data } = await client().auth.getUser();
+    expect(data.user).toEqual({ id: "user" });
+    expect(sent).toEqual(["token", "user"]);
+    expect(written).toEqual([]);
+  });
+
+  it("混雑の後でも、ログインが終わったと分かれば、Cookie を消す", async () => {
+    const { jar, client } = browser(CLOUD, { [NAME]: stored("access", 60) });
+    refuse(busy, () =>
+      Response.json({ error_code: "session_not_found" }, { status: 403 }),
+    );
+    const { data } = await client().auth.getUser();
+    expect(data.user).toBeNull();
+    expect([...jar.keys()]).toEqual([]);
+  });
+
+  it("混雑の後でも、同じ処理の中でログインすると、新しい Cookie になる", async () => {
+    const { jar, client } = browser(CLOUD, {
+      [`${NAME}.0`]: stored("old", -60),
+    });
+    const supabase = client();
+    refuse(busy);
+    await supabase.auth.getSession();
+    answer("new");
+    const { error } = await supabase.auth.verifyOtp(verify as never);
+    expect(error).toBeNull();
+    expect([...jar.keys()]).toEqual([NAME]);
+    expect(decode(jar, NAME).access_token).toBe("new");
   });
 });
 

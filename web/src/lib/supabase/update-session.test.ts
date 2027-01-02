@@ -95,6 +95,17 @@ describe("画面は、ログイン中だと確かめられなければログイ�
     { name: "ログアウトした", answer: refuse(403, "session_not_found") },
     { name: "署名が違う", answer: refuse(403, "bad_jwt"), keeps: true },
     { name: "Cookie が無い", answer: noAnswer, cookie: "", keeps: true },
+    {
+      name: "混雑で更新を断られた",
+      answer: refuse(429, "over_request_rate_limit"),
+      cookie: cookieExpiringIn(-3600),
+      keeps: true,
+    },
+    {
+      name: "更新を断られた",
+      answer: refuse(400, "refresh_token_not_found"),
+      cookie: cookieExpiringIn(-3600),
+    },
   ])("$name", async ({ answer, cookie = COOKIE, keeps = false }) => {
     authAnswers(answer);
     const response = await request({ cookie });
