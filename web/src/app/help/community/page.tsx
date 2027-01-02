@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/AppHeader";
+import { requireActiveProfile } from "@/lib/data/auth";
 
 export const metadata: Metadata = {
   title: "麻雀グループとは",
 };
 
-export default function CommunityHelpPage() {
+export default async function CommunityHelpPage() {
+  await requireActiveProfile();
+
   return (
     <>
       <AppHeader title="麻雀グループとは" backHref="/communities" />

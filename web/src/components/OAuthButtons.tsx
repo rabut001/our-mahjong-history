@@ -18,16 +18,10 @@ export function OrDivider() {
 type OAuthButtonsProps = {
   mode: "login" | "signup";
   next: string;
-  disabled?: boolean;
   callbackError?: string;
 };
 
-export function OAuthButtons({
-  mode,
-  next,
-  disabled,
-  callbackError,
-}: OAuthButtonsProps) {
+export function OAuthButtons({ mode, next, callbackError }: OAuthButtonsProps) {
   const [error, setError] = useState(callbackError ?? "");
   const [busy, setBusy] = useState(false);
   const google = mode === "login" ? "Googleでログイン" : "Googleで登録";
@@ -47,13 +41,11 @@ export function OAuthButtons({
     setBusy(false);
   }
 
-  const blocked = disabled || busy;
-
   return (
     <div className="space-y-3">
       <button
         type="button"
-        disabled={blocked}
+        disabled={busy}
         className={`${blockButtonClass} disabled:opacity-60`}
         onClick={() => startOAuth("google")}
       >
@@ -61,7 +53,7 @@ export function OAuthButtons({
       </button>
       <button
         type="button"
-        disabled={blocked}
+        disabled={busy}
         className={`${blockButtonClass} disabled:opacity-60`}
         onClick={() => startOAuth("custom:line")}
       >

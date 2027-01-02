@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { e2eEmail, e2ePassword } from "./env";
+import { e2eEmail } from "./env";
+import { receiveCode } from "./mailpit";
 
 export const headingTimeout = 20_000;
 
@@ -20,11 +21,31 @@ export function sectionLink(page: Page, section: string, linkName: string) {
     .getByRole("link", { name: linkName });
 }
 
+export function emailField(page: Page) {
+  return page.getByLabel("メールアドレス");
+}
+
+export function codeField(page: Page) {
+  // エラーの文もラベルの中に出るので、始まりだけを見る
+  return page.getByLabel(/^コード/);
+}
+
+// アドレスを入れる画面から、コードを入れる画面まで進み、届いたコードを返す
+export function requestCode(page: Page, email: string) {
+  return receiveCode(email, async () => {
+    await emailField(page).fill(email);
+    await page.getByRole("button", { name: "コードを送る" }).click();
+    await expect(
+      page.getByText(`${email} に、8桁のコードを送りました。`),
+    ).toBeVisible({ timeout: headingTimeout });
+  });
+}
+
 // ログイン画面が開いているところから始める
-export async function submitLogin(page: Page) {
-  await page.getByLabel("メールアドレス").fill(e2eEmail());
-  await page.getByLabel("パスワード").fill(e2ePassword());
-  await page.getByRole("button", { name: "ログイン", exact: true }).click();
+export async function submitLogin(page: Page, email = e2eEmail()) {
+  await page.getByRole("link", { name: "メールアドレスでログイン" }).click();
+  await codeField(page).fill(await requestCode(page, email));
+  await page.getByRole("button", { name: "ログインする" }).click();
 }
 
 export async function loginAsE2eUser(page: Page) {

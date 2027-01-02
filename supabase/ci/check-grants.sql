@@ -77,6 +77,8 @@ with expected_list (kind, object, grantee, privileges) as (
     ('function', 'private.normalize_invite_code(text)', '全ロール', '権限なし'),
     ('function', 'private.handle_new_user()', '全ロール', '権限なし (DEFINER)'),
     ('function', 'private.trg_limit_user_metadata()', '全ロール', '権限なし'),
+    ('function', 'private.trg_clear_password()', '全ロール', '権限なし'),
+    ('function', 'private.trg_keep_account_email()', '全ロール', '権限なし'),
     ('function', 'private.delete_withdrawn_auth_users()', '全ロール', '権限なし')
 ),
 -- 列だけに付ける権限。表、ロール、権限、列の並び。ここに無い列は読み書きできない

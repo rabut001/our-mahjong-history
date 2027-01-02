@@ -4,9 +4,35 @@
 
 Supabase Auth を使う。
 
-- 方式: メール + OAuth（Google / LINE。メールを正。OAuth はローカル必須にしない。本番と検証用は両方有効）
-- ほぼ全ページで認証必須（未認証はログインへリダイレクト）
+- 方式: Google、LINE、メールに届く[コード](#メールのコード)（[経路の一覧](#ログインの経路)）
+- ほぼ全ページで認証必須（未認証はログインへリダイレクト）。Server Action は、画面ではないパス（画像など）に送られたものも同じ。見分けるのは `web/src/proxy.ts`
 - 登録すると、DB の trigger が `profiles` を 1 行作る。表示名とアイコンの決まり方は [er.md](er.md#登録のときの名前)。`user_metadata` には[大きさの上限](er.md#登録のときに届く情報の大きさ)がある
+
+## ログインの経路
+
+使うのは次の 3 つだけ。どれで入っても、できることは同じ。
+
+| 経路 | 画面 | 確かめるもの | 本番・検証用 | 手元・CI |
+|------|------|--------------|--------------|----------|
+| [Google](#google-と-line) | `/login`、`/signup` → `/auth/callback` | Google でのログイン。戻ってきた `code` を、始めたブラウザで引き換える | 有効 | 無効 |
+| [LINE](#google-と-line) | 同上 | 同上（LINE） | 有効 | 無い |
+| [メールのコード](#メールのコード) | `/login/email`、`/signup/email` | そのアドレスに届いた 8 桁のコード | 有効 | 有効 |
+
+- ログインせずに開けるのは、この表の 5 つのパスだけ（`web/src/lib/supabase/paths.ts` の `isPublicPath`）
+- Google で登録したアドレスに、メールのコードで入ると、同じ利用者になる。LINE で登録した人がメールで入ると、別の利用者になる（[案内](ui/auth.md#表示名の登録display-name)）
+
+Supabase Auth にあるほかの経路は使わない。画面を作らないだけでなく、次の方法で閉じる。
+
+| 使わないもの | 閉じ方 |
+|--------------|--------|
+| パスワードでの登録とログイン、再設定 | DB が、パスワードをいつも[空にする](er.md#auth-の利用者)。Auth の API で付けても残らない |
+| メールのリンク | [文面](#メールの文面)に、リンクを載せない。URL のハッシュに付いた値も使わない |
+| 招待、再設定、再認証のメール | 文面に、リンクもコードも載せない |
+| メールアドレスの変更 | DB が[断る](er.md#auth-の利用者)。文面に、リンクもコードも載せない |
+| 電話番号 | 電話番号では、ログインも登録もできない。Auth の設定で決める（置き場は下の行と同じ） |
+| 匿名、パスキー、Web3、SAML、Google / LINE 以外のサービス、ほかの発行元のトークン、手動でのアカウントの連携、多要素認証の登録 | Auth の設定で無効にする。手元は [`config.toml`](../supabase/config.toml)、本番と検証用は [Dashboard](#本番と検証用の設定を揃える) |
+
+経路を足す・やめるときは、この 2 つの表、`config.toml`、本番と検証用の設定を、同じ変更で直す。
 
 ## OAuth
 
@@ -33,13 +59,125 @@ LINE の Custom OAuth2（Manual endpoints。本番 Dashboard。Auto-discovery �
 | Userinfo | `https://api.line.me/oauth2/v2.1/userinfo` |
 | JWKS URI | 空（Issuer で自動入力されたら消す） |
 
-## メールとパスワード
+## メールのコード
 
-メール登録・ログイン（パスワード）は Server Action から `signUp` / `signInWithPassword` を呼ぶ。スマホの LAN プレビューでも、ブラウザが `127.0.0.1` の Auth に直接届く必要はない。OAuth はクライアントから `signInWithOAuth`（共通は `web/src/lib/supabase/oauth.ts`）。callback の失敗は `auth` クエリでログイン／アカウント作成へ戻す。
+メールでの登録とログインは同じ流れで、届いた 8 桁のコードを入れる。画面は [ui/auth.md](ui/auth.md#メールアドレスでのログイン)。パスワードは[持たない](er.md#auth-の利用者)。
 
-パスワード再設定は `resetPasswordForEmail`。`redirectTo` は `/auth/callback?next=/reset-password`（許可リストは既存の callback）。メールのリンクは `code` のことも、ハッシュでトークンが付くこともある。callback がセッションを付けてから `/reset-password` で `updateUser({ password })`。変更後と、再設定画面の戻るはログアウトしてからログインへ。
+- Server Action から `signInWithOtp` で送り、`verifyOtp`（`type: "email"`）で確かめる（`web/src/lib/data/auth-actions.ts`）。スマホの LAN プレビューでも、ブラウザが `127.0.0.1` の Auth に直接届く必要はない
+- `signInWithOtp` には、アドレスだけを渡す。`shouldCreateUser: false` は、登録の有無で応答が変わるので使わない。`data` と `emailRedirectTo` も使わない
+- コードは、申し込んだのと違うブラウザでも使える。画面を閉じても、アドレスとコードを入れ直せば続けられる
+- 送る間隔が短くて断られたとき、前のコードはまだ使える。送り直せたら、前のコードは使えない
+- 登録の有無と、断られた理由は、画面に出さない。Auth は、コードの誤り、期限切れ、使用済みを、どれも `otp_expired` で返す
+- 確かめた後、表示名を決めていない人は、先に[表示名の登録](ui/auth.md#表示名の登録display-name)へ進む。ほかの画面と Server Action からも送る（`web/src/lib/data/auth.ts` の `requireActiveProfile` と、トップの `getHomePageData`）。画面や Server Action を足すときは、表示だけの画面でも、どちらかを通す
+- 送るときは、先に[ロボット対策の確認](#ロボット対策の確認)をする。コードを確かめるときはしない
 
-メール確認: ローカルは `config.toml` の `enable_confirmations = false`。本番と検証用は確認あり。メールは自前の SMTP で送る（Supabase の標準のメールは、チームのアドレスにしか届かず、1 時間に 2 通まで）。検証用も本番と同じサーバーとアカウントで、差出人の名前だけ変える。
+メールの確認は、どの環境でも有効。本番と検証用のメールは自前の SMTP で送る（Supabase の標準のメールは、チームのアドレスにしか届かず、1 時間に 2 通まで）。検証用も本番と同じサーバーとアカウントで、差出人の名前だけ変える。手元のメールは外へ出ず、Mailpit（`http://127.0.0.1:25324`）に届く。
+
+## 総当たりと連打への守り
+
+次を組み合わせる。1 つを変えるときは、ほかの値と合わせて決め直す。
+
+| 守り | 決まり | 置き場 |
+|------|--------|--------|
+| コードの桁数 | 数字 8 桁 | Auth の設定（`config.toml` の `otp_length`） |
+| コードの期限 | 送ってから 10 分。1 回だけ使え、送り直すと前のコードは使えない | Auth の設定（`otp_expiry`） |
+| 同じ宛先に続けて送る間隔 | 60 秒（手元は 1 秒） | Auth の設定（`max_frequency`） |
+| Auth の回数の制限 | IP アドレスごとに、コードを送るのは 5 分で 30 回、コードを確かめるのは 5 分で 30 回、ログインの更新と Google / LINE の引き換えは 5 分で 150 回。メールを送る数は、全体で 1 時間ごとに数える | Auth の設定（`[auth.rate_limit]`。Dashboard では Rate Limits） |
+| [ロボット対策の確認](#ロボット対策の確認) | コードを送るとき | Auth の設定と、Cloudflare |
+| [画面への連打の制限](#画面への連打の制限) | ログインとアカウント作成の画面への POST を、IP アドレスごとに 10 分で 20 回まで | Vercel の Firewall |
+
+- まちがえた回数で、アカウントを止めることはしない。ほかの人がまちがえても、本人がいつでも入れるようにするため。代わりに、桁数、期限、回数の制限を組み合わせる
+- 本人への案内は、画面の[できなかったときの文](ui/auth.md#メールアドレスでのログイン)と、メールの最初の「誰にも教えない」
+- Google と LINE のパスワードや 2 段階認証は、それぞれのサービスが守る
+
+### 画面への連打の制限
+
+Vercel の Firewall の、回数を制限するルール（[文書](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting)）。本番と検証用は同じ Vercel プロジェクトなので、ルールも 1 つ。
+
+| 項目 | 値 |
+|------|-----|
+| 条件（すべて満たす） | Method が `POST`、Request Path が正規表現 `^/(login\|signup)(/\|$)` に合う |
+| 動作 | Rate Limit。Fixed Window、600 秒で 20 回、数える単位は IP Address |
+| 超えたとき | Deny (403)。Too Many Requests (429) は、選ぼうとすると有料のプランの案内が出る（2027-01-02）。画面に出る文は同じ。Challenge は、確認の画面を開く動作なので、画面の中からの送信には合わない |
+
+- 1 回のログインは、コードを送るのと確かめるので 2 回。入れ直しや、同じ回線の何人かが続けて入ることを見込んで 20 回にする
+- 無料のプランでは、回数を制限するルールは 1 つだけ。ほかに使うときは、どちらを残すかを決める
+
+入れるときは、次の順に行う。
+
+1. Vercel のプロジェクトの Firewall → Configure → New Rule で、上の条件に「Environment が Preview」を足し、超えたときを Log にして作る。Review Changes → Publish で反映する
+2. 検証用で、ふだんどおりにログインできること、ちがうコードを 20 回を超えて入れると Firewall の画面に記録が出ることを見る
+3. 超えたときを Deny に変え、検証用で、止まることと、10 分たつと戻ることを見る
+4. Environment の条件を外し、本番に効かせる。ログインできることを見る
+
+ふつうの人が止められたときは、ルールを Log に戻す。アプリの再デプロイは要らない。
+
+## ロボット対策の確認
+
+コードを送るとき（初めてと送り直し）だけ、[Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) で確かめる。ほとんどの人には何も見えず、1〜2 秒で終わる。怪しいと見なされた人にだけ、チェックの欄が出る。ほかの操作と、Google / LINE のログインでは使わない。
+
+- ブラウザは、公式のスクリプトでトークンを受け取り、コードを送る要求に付ける（`web/src/lib/turnstile.ts`）。Server Action は、それを `signInWithOtp` の `captchaToken` に渡す
+- **確かめるのは Supabase Auth だけ**。Auth で有効にすると、画面を通さない要求も、トークンが無ければ断られる（`captcha_failed`）
+- トークンは 1 回だけ使え、5 分で切れる。取り置かず、送るたびに新しく取る
+- ブラウザで確認が済まなかったとき（失敗、20 秒待っても終わらない、広告を止める機能でスクリプトが読めない）も、トークンを付けずに送る。Auth で無効なら送れ、有効なら断られて[決めた文](ui/auth.md#メールアドレスでのログイン)が出る。止めたいときに、Auth の設定だけで止められるようにするため
+- サイトキー（`NEXT_PUBLIC_TURNSTILE_SITE_KEY`）が無いと、スクリプトを読まず、確認もしない。手元と CI はこの形で、Auth でも無効（`config.toml` の `[auth.captcha]`）
+
+### 有効にする
+
+検証用、本番の順に行う。**必ず、アプリが先、Supabase が後**。逆にすると、メールのコードを誰にも送れなくなる（ログイン中の人と、Google / LINE は影響を受けない）。
+
+1. Cloudflare の Turnstile で、ウィジェットを作る。本番と検証用で別にする。Widget mode は Managed、Pre-clearance は使わない、Hostname は[アプリの URL](#リダイレクト) のホスト名だけ
+2. Vercel に、`NEXT_PUBLIC_TURNSTILE_SITE_KEY` としてサイトキーを入れ（[置き場](tech-stack.md#環境変数)）、再デプロイする
+3. メールのコードを送れることと、`challenges.cloudflare.com` への通信があることを見る
+4. Supabase の Authentication の設定の「Bot and Abuse Protection」で、CAPTCHA を有効にし、Turnstile を選び、シークレットキーを入れて保存する
+5. もう一度、コードを送れることを見る。送れなければ、すぐに 4 を無効に戻す
+
+止めるときは、Supabase で無効にする。すぐに効き、アプリはそのままでよい。Turnstile を完全にやめるときだけ、その**後に** Vercel の変数を消して再デプロイする。サイトキーの無いアプリに戻すとき（前のデプロイに戻すときも）は、先に Supabase で無効にする。
+
+### 手元で試す
+
+Cloudflare の[試験用の鍵](https://developers.cloudflare.com/turnstile/troubleshooting/testing/)を使う。Cloudflare への通信が要る。終わったら、どれも元に戻す。
+
+1. `web/.env.local` の `NEXT_PUBLIC_TURNSTILE_SITE_KEY` に、試験用のサイトキーを入れる
+2. `supabase/config.toml` の `[auth.captcha]` を `enabled = true` にし、試験用のシークレットキーを渡して起動し直す: `supabase stop && SUPABASE_AUTH_CAPTCHA_SECRET=<鍵> supabase start`
+
+確かめるのは、成功、ブラウザでの失敗、チェックの欄、Auth での失敗、使用済み。この設定のままでは、E2E は通らない。
+
+開発者ツールのスマホ表示では、チェックの欄が小さく見切れる（画素の比の分だけ縮む）。アプリの不具合ではないので、窓の幅を狭めるか、実機で見る。
+
+## Google と LINE
+
+クライアントから `signInWithOAuth`（共通は `web/src/lib/supabase/oauth.ts`）。`/auth/callback` は、戻ってきた `code` だけをログインに使う。`code` が無いとき、失敗したときは、`auth` クエリでログイン／アカウント作成へ戻す。URL のハッシュ（`#` の後）に付いた値は使わない。
+
+## メールの文面
+
+文面の正は [`supabase/templates/`](../supabase/templates/)、件名と割り当ての正は [`config.toml`](../supabase/config.toml) の `[auth.email.template.*]`。本番と検証用には、Dashboard で同じものを入れる。
+
+| Dashboard の名前 | `config.toml` の名前 | 届くとき | 件名 | 本文 |
+|------------------|----------------------|----------|------|------|
+| Confirm sign up | `confirmation` | コードを申し込んだ人の、メールの確認がまだのとき | 「俺たちの雀歴」ログイン用のコード | `login-code.html` |
+| Magic link or OTP | `magic_link` | コードを申し込んだ人の、確認が済んでいるとき | 同上 | 同上 |
+| Invite user | `invite` | 使わない | 「俺たちの雀歴」からのお知らせ | `not-used.html` |
+| Reset password | `recovery` | 使わない | 同上 | 同上 |
+| Change email address | `email_change` | 使わない | 同上 | 同上 |
+| Reauthentication | `reauthentication` | 使わない | 同上 | 同上 |
+
+- コードのメールは、初めての人にも 2 回目からの人にも、同じ件名と文面で送る
+- アプリの名前は、件名でも本文でも「俺たちの雀歴」とかぎ括弧で囲む。画面にあまり出ないので、アプリの名前だと伝わるようにする
+- 最初の行に「誰にも教えない」と書く。件名にはコードを入れない。通知の一覧に、コードだけが出ないようにする
+- リンクは載せない。ログインは、コードを入れて行う
+- 文面に差し込むのは `{{ .Token }}` だけ。申し込むときに届く情報（`.Data`）は使わない
+- 使わない手続きのメールにも、文面を用意する。Supabase の初めの文面には、リンクやコードが入っているため。アプリからは申し込まないが、Auth の API には残る。コードは載せない
+- Security の通知メール（Password changed など）は、すべて切ったままにする
+
+### Dashboard に写す
+
+検証用、本番の順に行う。文面を変えたときも同じ。
+
+1. Authentication → Emails → Templates で、6 つのそれぞれに、上の表の件名と、ファイルの中身をそのまま貼って保存する。画面の名前は変わることがある
+2. Authentication → Sign In / Providers → Email で、コードの期限を 600 秒、桁数を 8 にして保存する
+3. `supabase config diff --remote=<ref>`（[読み取りだけ](#本番と検証用の設定を揃える)）で、`auth.email` の期限、桁数、件名、文面が `config.toml` と同じことを見る
+4. 自分のアドレスで申し込み、届いたメールの件名と本文を見る
 
 ## ログアウトとトークン
 
@@ -62,27 +200,31 @@ Supabase Auth の記録（Audit Logs）を DB に書く設定（Dashboard の Au
 
 ## リダイレクト
 
-ローカルの許可リストは `config.toml` の `additional_redirect_urls`:
+Google / LINE から戻る先。メールのコードでは使わない。ローカルの許可リストは `config.toml` の `additional_redirect_urls`:
 
 - コールバックパス: `/auth/callback`
-- ローカル: `http://127.0.0.1:3000/auth/callback`、`http://localhost:3000/auth/callback`（再設定は `?next=/reset-password` を付ける）
-- 本番: Dashboard で、`https://our-mahjong-history.vercel.app` を Site URL に、`/auth/callback` を付けたものを Redirect URLs に入れてある。再設定も同じ callback（クエリ付きが弾かれるときだけ足す）
+- ローカル: `http://127.0.0.1:3000/auth/callback`、`http://localhost:3000/auth/callback`
+- 本番: Dashboard で、`https://our-mahjong-history.vercel.app` を Site URL に、`/auth/callback` を付けたものを Redirect URLs に入れてある
 - 検証用: 本番と同じ形で、`https://our-mahjong-history-git-staging-rabut001s-projects.vercel.app` を入れてある。`staging` ブランチの固定の URL
 
 ## 本番と検証用の設定を揃える
 
 片方の認証の設定を変えたら、もう片方も合わせる。`supabase config diff --remote=<ref>` で、Cloud の設定と `config.toml` の違いを読み取りだけで出せる。両方の結果を比べる。シークレットの値は出ないが、SMTP のアドレスは出るので、結果をリポジトリに置かない。
 
-違ってよいもの: Site URL、Redirect URLs、SMTP の差出人の名前、Google / LINE のクライアント ID とシークレット。
+違ってよいもの: Site URL、Redirect URLs、SMTP の差出人の名前、Google / LINE のクライアント ID とシークレット、Turnstile の鍵。
 
-それ以外は同じにする。特に見るもの（本番の値。2026-12-31）:
+それ以外は同じにする。特に見るもの:
 
 | 項目 | 本番の値 |
 |------|----------|
 | メールでの登録 / メールの確認 | 有効 / 有効 |
-| パスワードの長さ・文字の種類 | `config.toml` と同じ（6 文字以上、指定なし） |
-| メールの再送の間隔 / 確認コードの桁数 | 60 秒 / 8 桁 |
-| 匿名ログイン、手動でのアカウントの連携 | 無効 |
+| パスワードの長さ・文字の種類 | `config.toml` と同じ（6 文字以上、指定なし）。パスワードは[持たない](er.md#auth-の利用者)ので、使われない |
+| メールの再送の間隔 | 60 秒（手元は 1 秒） |
+| [回数の制限](#総当たりと連打への守り)（Rate Limits） | `config.toml` の `[auth.rate_limit]` と同じ。1 時間に送るメールの数だけは、手元の値に合わせず、本番と検証用で同じにする |
+| メールのコードの桁数 / 期限 | 8 桁 / 10 分（`config.toml` と同じ） |
+| メールの件名と文面 | [`supabase/templates/`](#メールの文面) と同じ |
+| [使わない経路](#ログインの経路)（匿名、電話番号、パスキー、Web3、SAML、手動での連携、多要素認証など） | 無効 |
+| [ロボット対策の確認](#ロボット対策の確認)（CAPTCHA） | 有効。Turnstile（手元は無効） |
 | Google | 有効。メールアドレスなしは不可 |
 
 Custom Providers（LINE）と、Google の「メールアドレスなし」などの一部の項目は、このコマンドでは比べられない。Dashboard を見比べる。LINE の値は[上の表](#oauth)。

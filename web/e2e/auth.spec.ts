@@ -1,65 +1,91 @@
-import { expect, test } from "@playwright/test";
-import { e2eDisplayName, e2eEmail, e2ePassword } from "./env";
-import { expectHeading, headingTimeout, submitLogin } from "./helpers";
+import { expect, test, type Page } from "@playwright/test";
+import { e2eDisplayName, e2eEmail } from "./env";
+import {
+  codeField,
+  emailField,
+  expectHeading,
+  goBack,
+  headingTimeout,
+  requestCode,
+  submitLogin,
+} from "./helpers";
+
+// ログイン中のブラウザのトークンを、URL のハッシュの形にする
+async function sessionHash(page: Page) {
+  const cookies = (await page.context().cookies())
+    .filter(({ name }) => /^sb-.+-auth-token(\.\d+)?$/.test(name))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const value = cookies.map((cookie) => cookie.value).join("");
+  const session = JSON.parse(
+    Buffer.from(value.replace(/^base64-/, ""), "base64url").toString(),
+  );
+  return new URLSearchParams({
+    access_token: session.access_token,
+    refresh_token: session.refresh_token,
+    expires_in: "3600",
+    token_type: "bearer",
+  });
+}
 
 test("E-01 未ログインはログインへ", async ({ page }) => {
   await page.goto("/communities");
   await expect(page).toHaveURL(/\/login/);
   await expectHeading(page, "ログイン");
-  await expect(page.getByLabel("メールアドレス")).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "メールアドレスでログイン" }),
+  ).toBeVisible();
 });
 
 test("E-02 アカウント作成を表示する", async ({ page }) => {
   await page.goto("/signup");
-  await expectHeading(page, "アカウント作成");
-  await page.getByRole("button", { name: "メールアドレスで登録" }).click();
-  await expectHeading(page, "アカウント作成");
-  await expect(page.getByLabel("表示名")).toBeVisible();
-  await expect(page.getByLabel("メールアドレス")).toBeVisible();
-  await expect(page.getByLabel("パスワード", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("パスワード（確認）")).toBeVisible();
-  await expect(page.getByRole("button", { name: "登録する" })).toBeVisible();
+  await expectHeading(page, "登録");
+  await page.getByRole("link", { name: "メールアドレスで登録" }).click();
+  await expect(emailField(page)).toBeVisible();
+  await expectHeading(page, "登録");
+  await expect(
+    page.getByRole("button", { name: "コードを送る" }),
+  ).toBeVisible();
+  await goBack(page);
+  await expect(
+    page.getByRole("link", { name: "メールアドレスで登録" }),
+  ).toBeVisible();
 });
 
 test("E-03 ログインできる、トップが見える", async ({ page }) => {
   await page.goto("/login");
-  await page.getByLabel("メールアドレス").fill(e2eEmail());
-  await page.getByLabel("パスワード").fill(e2ePassword());
-  await page.getByRole("button", { name: "ログイン", exact: true }).click();
-  await expect(page).toHaveURL(/\/communities$/, { timeout: 20_000 });
+  await page.getByRole("link", { name: "メールアドレスでログイン" }).click();
+  const code = await requestCode(page, e2eEmail());
+  const fullWidth = [...code].map((digit) =>
+    String.fromCodePoint(digit.codePointAt(0)! + 0xfee0),
+  );
+  await codeField(page).fill(
+    ` ${fullWidth.slice(0, 4).join("")}　${fullWidth.slice(4).join("")}`,
+  );
+  await page.getByRole("button", { name: "ログインする" }).click();
   await expectHeading(page, "俺たちの雀歴");
+  await expect(page).toHaveURL("/communities");
   await expect(page.getByText(e2eDisplayName(), { exact: true })).toBeVisible();
 });
 
-test("E-04 パスワードを忘れたを表示する", async ({ page }) => {
-  await page.goto("/forgot-password");
-  await expectHeading(page, "パスワードを忘れた");
-  await expect(page.getByLabel("メールアドレス")).toBeVisible();
-  await expect(page.getByRole("button", { name: "送信する" })).toBeVisible();
-});
-
-test("E-05 再設定メール送信後を表示する", async ({ page }) => {
-  await page.goto("/forgot-password/sent");
-  await expectHeading(page, "パスワードを忘れた");
-});
-
-test("E-06 パスワードの再設定を表示する", async ({ page }) => {
-  await page.goto("/reset-password");
-  await expectHeading(page, "パスワードの再設定");
-  await expect(page.getByRole("button", { name: "変更する" })).toBeVisible();
-});
-
-test("E-07 callback 失敗はログインにメッセージ", async ({ page }) => {
+test("E-07 callback 失敗はログインにメッセージ", async ({ page, browser }) => {
   await page.goto("/login?auth=denied");
   await expectHeading(page, "ログイン");
   await expect(
     page.getByText("ログインがキャンセルされました。"),
   ).toBeVisible();
 
-  await page.getByLabel("メールアドレス").fill(e2eEmail());
-  await page.getByLabel("パスワード").fill(e2ePassword());
-  await page.getByRole("button", { name: "ログイン", exact: true }).click();
+  await submitLogin(page);
   await expect(page).toHaveURL(/\/communities$/, { timeout: 20_000 });
+
+  const other = await browser.newPage();
+  await other.goto(`/auth/callback#${await sessionHash(page)}`);
+  await expectHeading(other, "ログイン");
+  await expect(
+    other.getByText("この方法ではログインできませんでした。"),
+  ).toBeVisible();
+  await other.goto("/communities");
+  await expectHeading(other, "ログイン");
+  await other.close();
 
   await page.goto("/login?auth=denied");
   await expect(page).toHaveURL(/\/login/);
@@ -73,9 +99,9 @@ test("E-08 ログインの HTML にフォームが入る", async ({ request }) =
   const response = await request.get("/login");
   expect(response.status()).toBe(200);
   const html = await response.text();
-  expect(html).toMatch(/<input[^>]*type="email"/);
   expect(html).toMatch(/<button[^>]*>Googleでログイン<\/button>/);
   expect(html).toMatch(/<button[^>]*>LINEでログイン<\/button>/);
+  expect(html).toMatch(/<a[^>]*>メールアドレスでログイン<\/a>/);
 });
 
 test("E-09 アカウント作成の HTML にボタンが入る", async ({ request }) => {
@@ -84,6 +110,7 @@ test("E-09 アカウント作成の HTML にボタンが入る", async ({ reques
   const html = await response.text();
   expect(html).toMatch(/<button[^>]*>Googleで登録<\/button>/);
   expect(html).toMatch(/<button[^>]*>LINEで登録<\/button>/);
+  expect(html).toMatch(/<a[^>]*>メールアドレスで登録<\/a>/);
 });
 
 test("E-20 ログインの後はアプリの中の戻り先へ", async ({ page, context }) => {
@@ -126,7 +153,8 @@ test("E-22 応答に種類と文字コードが付く", async ({ request }) => {
       status: 200,
       type: "text/x-component",
     },
-    { path: "/auth/callback", status: 200, type: "text/html" },
+    // 本文が無いので、種類も無い
+    { path: "/auth/callback", status: 307 },
     {
       path: "/_next/image?url=%2Ficon.png&w=64&q=75",
       status: 404,
@@ -141,7 +169,33 @@ test("E-22 応答に種類と文字コードが付く", async ({ request }) => {
     });
     expect(response.status(), path).toBe(status);
     expect(response.headers()["content-type"], path).toBe(
-      `${type}; charset=utf-8`,
+      type && `${type}; charset=utf-8`,
     );
+  }
+});
+
+test("E-31 Server Action は、画面ではないパスでもログインが要る", async ({
+  request,
+}) => {
+  const id = "0".repeat(42);
+  const forms = [
+    { headers: { "Next-Action": id } },
+    { multipart: { [`$ACTION_ID_${id}`]: "" } },
+  ];
+  for (const path of [
+    "/none.svg",
+    "/favicon.ico",
+    "/_next/image",
+    "/_next/static/none.js",
+  ]) {
+    for (const form of forms) {
+      const response = await request.post(path, { ...form, maxRedirects: 0 });
+      expect(response.status(), path).toBe(307);
+      expect(response.headers()["location"], path).toMatch(
+        /^(http:\/\/localhost:\d+)?\/login\?next=/,
+      );
+    }
+    const response = await request.get(path, { maxRedirects: 0 });
+    expect(response.status(), path).toBe(404);
   }
 });

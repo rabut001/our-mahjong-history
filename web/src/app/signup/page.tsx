@@ -3,7 +3,7 @@ import { SignupForm } from "@/components/SignupForm";
 import { authQueryMessage } from "@/lib/supabase/auth-errors";
 
 export const metadata: Metadata = {
-  title: "アカウント作成",
+  title: "登録",
 };
 
 type SignupPageProps = {

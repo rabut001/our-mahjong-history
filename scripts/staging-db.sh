@@ -54,7 +54,7 @@ echo "staging-db: 接続先は $actual_name（$staging_ref）"
 
 copy_worktree() {
   mkdir "$work/supabase"
-  cp -r supabase/config.toml supabase/migrations "$work/supabase/"
+  cp -r supabase/config.toml supabase/migrations supabase/templates "$work/supabase/"
 }
 
 case "$command" in
@@ -71,22 +71,18 @@ case "$command" in
 
   rebuild)
     git rev-parse --verify --quiet "$source_ref^{tree}" >/dev/null || die "$source_ref が見つかりません"
+
+    # テスト用のアカウントは、自分に届くアドレスの「+」付きの別名にして、メールのコードで入る。
+    # 実際のアドレスはリポジトリに置かず、手元のファイルから読む
+    address="$(sed -n 's/^STAGING_TEST_EMAIL=//p' "$root/.env.staging.local" 2>/dev/null || true)"
+    address="${address,,}"
+    [[ "$address" =~ ^[a-z0-9._-]+@[a-z0-9.-]+$ ]] ||
+      die ".env.staging.local に、自分のアドレスを STAGING_TEST_EMAIL=<名前>@<ドメイン> の形で 1 行書いてください（「+」は付けない）"
+
     echo "staging-db: $source_ref（$(git rev-parse --short "$source_ref")）の状態に作り直します"
     git archive "$source_ref" supabase | tar -x -C "$work"
-    cp "$work/supabase/tests/staging-seed.inc" "$work/supabase/seed.sql"
-
-    # テスト用のアカウントのパスワード。リポジトリに置かず、手元のファイルに 1 度だけ作る
-    env_file="$root/.env.staging.local"
-    if [[ ! -s "$env_file" ]]; then
-      (umask 077 && node -e 'console.log("STAGING_TEST_PASSWORD=" + require("crypto").randomBytes(12).toString("hex"))' >"$env_file")
-    fi
-    password="$(sed -n 's/^STAGING_TEST_PASSWORD=//p' "$env_file")"
-    [[ "$password" =~ ^[A-Za-z0-9]{12,}$ ]] || die ".env.staging.local の STAGING_TEST_PASSWORD は、英数字 12 文字以上にしてください"
-    cat >"$work/supabase/password.sql" <<SQL
-UPDATE auth.users
-SET encrypted_password = extensions.crypt('$password', extensions.gen_salt('bf'))
-WHERE email LIKE 'staging-%@example.com';
-SQL
+    sed -E "s/(staging-[a-z0-9]+)@example\.com/${address%@*}+\1@${address#*@}/g" \
+      "$work/supabase/tests/staging-seed.inc" >"$work/supabase/seed.sql"
 
     # 入口の関数の設定はロールに付くので、db reset では消えない。残ると、関数の無い <ref> に
     # 作り直したときに、データ API のすべての要求が失敗する。要る <ref> なら、migration が付け直す
@@ -99,8 +95,8 @@ end $$
 SQL
     )"
 
-    staging db reset --yes --sql-paths seed.sql --sql-paths password.sql
-    echo "staging-db: テスト用のアカウントは staging-1@example.com など。パスワードは .env.staging.local"
+    staging db reset --yes --sql-paths seed.sql
+    echo "staging-db: テスト用のアカウントは、.env.staging.local のアドレスに +staging-1 などを付けたもの"
     ;;
 esac
 

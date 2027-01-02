@@ -1,123 +1,77 @@
 "use server";
 
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { parseDisplayName } from "@/lib/domain";
+import { pathAfterLogin, type AppClient } from "@/lib/data/auth";
+import { parseEmail, parseLoginCode } from "@/lib/domain";
 import { createClient } from "@/lib/supabase/server";
-import { authErrorMessage } from "@/lib/supabase/auth-errors";
 import {
-  FORGOT_PASSWORD_SENT_PATH,
-  HOME_PATH,
-  LOGIN_PATH,
-  recoveryCallbackUrl,
-  safeReturnPath,
-} from "@/lib/supabase/paths";
-import type { FormState } from "@/lib/data/types";
+  sendCodeFailure,
+  verifyCodeFailureMessage,
+  type SendCodeFailure,
+} from "@/lib/supabase/auth-errors";
+import { LOGIN_PATH, safeReturnPath } from "@/lib/supabase/paths";
 
-async function requestOrigin() {
-  const headerList = await headers();
-  const origin = headerList.get("origin");
-  if (origin) {
-    return origin;
+/** ほかのタブなどでログインした後なら、コードを使わずに先へ進む */
+async function skipIfLoggedIn(supabase: AppClient, formData: FormData) {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (user) {
+    redirect(
+      await pathAfterLogin(supabase, safeReturnPath(formData.get("next"))),
+    );
   }
-  const host =
-    headerList.get("x-forwarded-host") ?? headerList.get("host") ?? "";
-  const proto = headerList.get("x-forwarded-proto") ?? "http";
-  if (host) {
-    return `${proto}://${host.split(",")[0].trim()}`;
-  }
-  return "http://127.0.0.1:3000";
 }
 
-export async function signInWithEmailAction(
-  _prev: FormState,
+/**
+ * メールアドレスにコードを送る。captchaToken は、Auth がロボット対策の確認に使う。
+ * 返す値を、登録のある人とない人で変えない（docs/auth.md）
+ */
+export async function sendLoginCodeAction(
   formData: FormData,
-): Promise<FormState> {
-  const email = String(formData.get("email") ?? "").trim();
-  const password = String(formData.get("password") ?? "");
-  const next = safeReturnPath(formData.get("next"));
-  if (!email || !password) {
-    return { formError: authErrorMessage(null, "login") };
+): Promise<SendCodeFailure | null> {
+  const email = parseEmail(String(formData.get("email") ?? ""));
+  if (!email.ok) {
+    return { field: "email", message: email.error };
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) {
-    return { formError: authErrorMessage(error, "login") };
-  }
-  redirect(next);
-}
-
-export async function signUpWithEmailAction(
-  _prev: FormState,
-  formData: FormData,
-): Promise<FormState> {
-  const email = String(formData.get("email") ?? "").trim();
-  const password = String(formData.get("password") ?? "");
-  const passwordConfirm = String(formData.get("passwordConfirm") ?? "");
-  if (!email) {
-    return { formError: authErrorMessage(null, "signup") };
-  }
-  const name = parseDisplayName(String(formData.get("displayName") ?? ""));
-  if (!name.ok) {
-    return { fieldErrors: { displayName: name.error } };
-  }
-  if (!password) {
-    return { formError: "パスワードを入力してください。" };
-  }
-  if (password !== passwordConfirm) {
-    return { formError: "パスワードが一致しません。" };
-  }
-
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
+  await skipIfLoggedIn(supabase, formData);
+  const { error } = await supabase.auth.signInWithOtp({
+    email: email.value,
     options: {
-      data: { display_name: name.value },
+      captchaToken: String(formData.get("captchaToken") ?? "") || undefined,
     },
   });
-  if (error) {
-    return { formError: authErrorMessage(error, "signup") };
-  }
-  if (data.session) {
-    redirect(HOME_PATH);
-  }
-  return { formError: "確認メールを送信しました。" };
+  return error ? sendCodeFailure(error) : null;
 }
 
-export async function requestPasswordResetAction(
-  _prev: FormState,
+/** コードを確かめてログインする。返すのは、できなかったときの文だけ */
+export async function verifyLoginCodeAction(
   formData: FormData,
-): Promise<FormState> {
-  const email = String(formData.get("email") ?? "").trim();
-  if (!email) {
-    return { formError: "メールアドレスを入力してください。" };
+): Promise<string> {
+  const email = parseEmail(String(formData.get("email") ?? ""));
+  if (!email.ok) {
+    return email.error;
+  }
+  const code = parseLoginCode(String(formData.get("code") ?? ""));
+  if (!code.ok) {
+    return code.error;
   }
 
   const supabase = await createClient();
-  await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: recoveryCallbackUrl(await requestOrigin()),
+  await skipIfLoggedIn(supabase, formData);
+  const { error } = await supabase.auth.verifyOtp({
+    email: email.value,
+    token: code.value,
+    type: "email",
   });
-  redirect(FORGOT_PASSWORD_SENT_PATH);
-}
-
-export async function updatePasswordAction(
-  _prev: FormState,
-  formData: FormData,
-): Promise<FormState> {
-  const password = String(formData.get("password") ?? "");
-  if (!password) {
-    return { formError: "パスワードを入力してください。" };
-  }
-
-  const supabase = await createClient();
-  const { error } = await supabase.auth.updateUser({ password });
   if (error) {
-    return { formError: authErrorMessage(error, "reset") };
+    return verifyCodeFailureMessage(error);
   }
-  await supabase.auth.signOut();
-  return { ok: true };
+  redirect(
+    await pathAfterLogin(supabase, safeReturnPath(formData.get("next"))),
+  );
 }
 
 export async function signOutToLoginAction() {

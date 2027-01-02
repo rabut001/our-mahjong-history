@@ -1,22 +1,26 @@
 export const LOGIN_PATH = "/login";
+export const LOGIN_EMAIL_PATH = "/login/email";
 export const SIGNUP_PATH = "/signup";
+export const SIGNUP_EMAIL_PATH = "/signup/email";
+export const DISPLAY_NAME_PATH = "/display-name";
 export const HOME_PATH = "/communities";
 export const CALLBACK_PATH = "/auth/callback";
-export const FORGOT_PASSWORD_PATH = "/forgot-password";
-export const FORGOT_PASSWORD_SENT_PATH = "/forgot-password/sent";
-export const RESET_PASSWORD_PATH = "/reset-password";
 export const AUTH_ERROR_PARAM = "auth";
 export const OAUTH_FROM_COOKIE = "omh_oauth_from";
 
-export function isPublicPath(pathname: string) {
+/** ログインとアカウント作成の画面。ログイン中の人には出さない */
+export function isLoginPage(pathname: string) {
   return (
     pathname === LOGIN_PATH ||
+    pathname === LOGIN_EMAIL_PATH ||
     pathname === SIGNUP_PATH ||
-    pathname === FORGOT_PASSWORD_PATH ||
-    pathname === FORGOT_PASSWORD_SENT_PATH ||
-    pathname === RESET_PASSWORD_PATH ||
-    pathname.startsWith("/auth/")
+    pathname === SIGNUP_EMAIL_PATH
   );
+}
+
+/** ログインしていない人にも開けるもの */
+export function isPublicPath(pathname: string) {
+  return isLoginPage(pathname) || pathname === CALLBACK_PATH;
 }
 
 export function oauthReturnPath(from: string | null | undefined) {
@@ -46,10 +50,9 @@ export function oauthCallbackUrl(origin: string, next: string) {
   return url.toString();
 }
 
-export function recoveryCallbackUrl(origin: string) {
-  const url = new URL(CALLBACK_PATH, origin);
-  url.searchParams.set("next", RESET_PASSWORD_PATH);
-  return url.toString();
+/** 画面のパスに戻り先を付ける。トップなら付けない */
+export function withNext(path: string, next: string) {
+  return next === HOME_PATH ? path : `${path}?${new URLSearchParams({ next })}`;
 }
 
 // 解釈のためだけの置き場所。結果には出ない
@@ -58,11 +61,8 @@ const PARSE_ORIGIN = "https://app.invalid";
 const MAX_RETURN_PATH_LENGTH = 14 * 1024;
 
 function isLoginFlowPath(path: string) {
-  const trimmed = path.replace(/\/+$/, "");
-  return (
-    trimmed === LOGIN_PATH ||
-    trimmed === SIGNUP_PATH ||
-    `${trimmed}/`.startsWith("/auth/")
+  return [LOGIN_PATH, SIGNUP_PATH, "/auth"].some(
+    (root) => path === root || path.startsWith(`${root}/`),
   );
 }
 

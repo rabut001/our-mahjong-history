@@ -2,12 +2,15 @@ import type { Metadata } from "next";
 import { AppHeader } from "@/components/AppHeader";
 import { CommunityForm } from "@/components/CommunityForm";
 import { createCommunityAction } from "@/lib/data/community-actions";
+import { requireActiveProfile } from "@/lib/data/auth";
 
 export const metadata: Metadata = {
   title: "麻雀グループを作成",
 };
 
-export default function NewCommunityPage() {
+export default async function NewCommunityPage() {
+  await requireActiveProfile();
+
   return (
     <>
       <AppHeader title="麻雀グループを作成" backHref="/communities" />

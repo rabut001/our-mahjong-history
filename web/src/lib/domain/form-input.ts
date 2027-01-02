@@ -43,6 +43,13 @@ export function parseProfileForm(formData: FormData) {
   });
 }
 
+/** 登録した人が、初めに表示名だけを決める */
+export function parseDisplayNameForm(formData: FormData) {
+  return collect<{ displayName: string }>({
+    displayName: parseDisplayName(text(formData, "displayName")),
+  });
+}
+
 export function parseCommunityForm(formData: FormData) {
   return collect<{ name: string; comment: string | null }>({
     name: parseCommunityName(text(formData, "name")),

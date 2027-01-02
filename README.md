@@ -14,7 +14,7 @@
 | `supabase/` | PostgreSQL・RLS・Auth の migration とテスト |
 | `docs/` | 仕様・設計・開発の進め方 |
 
-認証はメールと Google / LINE。データ API は Supabase（独自 REST は作りません）。本番は Vercel（コンテナ化しません）。
+認証は Google / LINE と、メールに届くコード。データ API は Supabase（独自 REST は作りません）。本番は Vercel（コンテナ化しません）。
 
 ## ローカル開発
 

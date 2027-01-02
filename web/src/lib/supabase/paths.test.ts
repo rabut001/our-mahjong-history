@@ -1,5 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { HOME_PATH, oauthCallbackUrl, safeReturnPath } from "./paths";
+import {
+  HOME_PATH,
+  isPublicPath,
+  oauthCallbackUrl,
+  safeReturnPath,
+  withNext,
+} from "./paths";
 
 const origin = "https://example.com";
 
@@ -23,6 +29,34 @@ describe("oauthCallbackUrl", () => {
   });
 });
 
+describe("isPublicPath", () => {
+  test.each([
+    "/login",
+    "/login/email",
+    "/signup",
+    "/signup/email",
+    "/auth/callback",
+  ])("opens without logging in: %j", (path) => {
+    expect(isPublicPath(path)).toBe(true);
+  });
+
+  test.each(["/", "/communities", "/display-name", "/auth/x", "/login/x"])(
+    "requires a login: %j",
+    (path) => {
+      expect(isPublicPath(path)).toBe(false);
+    },
+  );
+});
+
+describe("withNext", () => {
+  test("keeps the return path as one parameter", () => {
+    expect(withNext("/login/email", HOME_PATH)).toBe("/login/email");
+    const url = new URL(withNext("/login/email", "/join?code=ABC&x=1"), origin);
+    expect(url.pathname).toBe("/login/email");
+    expect([...url.searchParams]).toEqual([["next", "/join?code=ABC&x=1"]]);
+  });
+});
+
 describe("safeReturnPath", () => {
   const id = "3f2b8c1e-5d4a-4f6b-9c7d-0a1b2c3d4e5f";
 
@@ -34,7 +68,7 @@ describe("safeReturnPath", () => {
     `/tournaments/${id}/edit`,
     "/join?code=ABC&x=1",
     `/communities/${id}/tournaments/new?d=2027-01-02&u=${id}&u=${id}#rules`,
-    "/reset-password",
+    "/display-name?next=/join",
     "/login-help",
     "/communities?q=a//b",
     "/communities?url=https://other.test/",
@@ -109,11 +143,12 @@ describe("safeReturnPath", () => {
     "/%6cogin",
     "/x/../login",
     "/signup",
+    "/login/email",
     "/signup#x",
+    "/signup/email?next=/communities",
     "/auth",
     "/auth/callback",
-    "/auth/continue?next=/communities",
-    "/%61uth/continue",
+    "/%61uth/callback",
   ])("falls back for the pages that handle login: %j", (value) => {
     expect(safeReturnPath(value)).toBe(HOME_PATH);
   });
