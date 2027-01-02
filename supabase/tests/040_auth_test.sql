@@ -24,8 +24,8 @@ SELECT is(
     FROM public.profiles
     WHERE auth_user_id = 'a0000000-0000-4000-8000-0000000000f1'
   ),
-  'signup01',
-  'F-signup-01 display_name from email'
+  '名前未設定',
+  'F-signup-01 display_name'
 );
 SELECT is(
   (
@@ -35,6 +35,54 @@ SELECT is(
   ),
   NULL,
   'F-signup-01 email avatar empty'
+);
+SELECT is(
+  (
+    SELECT display_name_decided_at
+    FROM public.profiles
+    WHERE auth_user_id = 'a0000000-0000-4000-8000-0000000000f1'
+  ),
+  NULL,
+  'F-signup-01 まだ決めていない'
+);
+
+-- 名前とアイコンが届いた登録をし、付いたプロフィールを「名前 アイコン 印」で返す。続けて、別の方法の情報を足す
+CREATE FUNCTION omh_test.signup_profile(app_metadata jsonb, later_app_metadata jsonb DEFAULT NULL)
+RETURNS text
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  new_id uuid := gen_random_uuid();
+  metadata constant jsonb := '{"display_name":"届いた名前","full_name":"届いた名前","name":"届いた名前","picture":"https://example.com/a.png"}';
+BEGIN
+  INSERT INTO auth.users (id, aud, role, email, raw_app_meta_data, raw_user_meta_data)
+  VALUES (new_id, 'authenticated', 'authenticated', new_id || '@example.com', app_metadata, metadata);
+  IF later_app_metadata IS NOT NULL THEN
+    UPDATE auth.users SET raw_app_meta_data = later_app_metadata, raw_user_meta_data = metadata || '{"iss":"x"}'
+    WHERE id = new_id;
+  END IF;
+  RETURN (
+    SELECT concat_ws(' ', p.display_name, coalesce(p.avatar_url, '空'), coalesce(p.display_name_decided_at::text, '空'))
+    FROM public.profiles p WHERE p.auth_user_id = new_id
+  );
+END;
+$$;
+SELECT is(omh_test.signup_profile(v.app_metadata), '名前未設定 空 空', 'F-signup-13 ' || v.label)
+FROM (VALUES
+  ('{"provider":"email","providers":["email"]}'::jsonb, 'メール'),
+  ('{}', 'provider が無い'),
+  (NULL, '情報が無い')
+) AS v (app_metadata, label);
+SELECT is(
+  omh_test.signup_profile(jsonb_build_object('provider', provider)),
+  '届いた名前 https://example.com/a.png ' || now(),
+  'F-signup-14 ' || provider
+)
+FROM unnest(ARRAY['google', 'custom:line']) AS provider;
+SELECT is(
+  omh_test.signup_profile('{"provider":"email"}', '{"provider":"google","providers":["google"]}'),
+  '名前未設定 空 空',
+  'F-signup-15'
 );
 
 CREATE FUNCTION omh_test.signup_avatar(id uuid, metadata jsonb)

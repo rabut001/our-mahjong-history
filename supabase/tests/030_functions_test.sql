@@ -12,7 +12,7 @@ SELECT ok(
    ))
       OR (n.nspname = 'public' AND p.proname IN (
         'create_community', 'join_community', 'leave_community', 'withdraw_account',
-        'issue_invite_code', 'get_own_profile'
+        'issue_invite_code', 'get_own_profile', 'decide_display_name'
       ))),
   'M-06'
 );
@@ -25,7 +25,7 @@ SELECT ok(
     WHERE n.nspname IN ('public', 'private')
       AND p.proname IN (
         'create_community', 'join_community', 'leave_community', 'withdraw_account',
-        'issue_invite_code', 'get_own_profile', 'is_community_member', 'check_api_request'
+        'issue_invite_code', 'get_own_profile', 'decide_display_name', 'is_community_member', 'check_api_request'
       )
       AND lower(a) IN ('user_id', 'auth_user_id', 'uid', 'p_user_id', 'p_auth_user_id', 'p_uid')
   )
@@ -42,7 +42,7 @@ SELECT ok(
     WHERE n.nspname = 'public'
       AND p.proname IN (
         'create_community', 'join_community', 'leave_community', 'withdraw_account',
-        'issue_invite_code', 'get_own_profile'
+        'issue_invite_code', 'get_own_profile', 'decide_display_name'
       )
   ),
   'M-10'
@@ -581,7 +581,7 @@ SELECT omh_test.set_auth(omh_test.auth_a());
 SET LOCAL ROLE authenticated;
 SELECT results_eq(
   'SELECT * FROM public.get_own_profile()',
-  $q$VALUES (omh_test.profile_a(), 'A', NULL::text, NULL::text)$q$,
+  $q$VALUES (omh_test.profile_a(), 'A', NULL::text, NULL::text, NULL::timestamptz)$q$,
   'F-own-01'
 );
 RESET ROLE;
@@ -592,6 +592,61 @@ RESET ROLE;
 SELECT omh_test.set_auth(NULL);
 SET LOCAL ROLE anon;
 SELECT throws_ok('SELECT * FROM public.get_own_profile()', '42501', NULL, 'F-own-04');
+RESET ROLE;
+
+-- decide_display_name。終わったら、A と C の名前と印を戻す
+CREATE FUNCTION omh_test.name_and_mark(id uuid)
+RETURNS text
+LANGUAGE sql
+AS $$
+  SELECT p.display_name || ' ' || coalesce(p.display_name_decided_at::text, '空')
+  FROM public.profiles p WHERE p.id = name_and_mark.id
+$$;
+CREATE TEMP TABLE profiles_before ON COMMIT DROP AS SELECT * FROM public.profiles;
+SELECT omh_test.set_auth(omh_test.auth_a());
+SET LOCAL ROLE authenticated;
+SELECT lives_ok($q$SELECT public.decide_display_name('決めた名前')$q$, 'F-name-01');
+RESET ROLE;
+SELECT is(omh_test.name_and_mark(omh_test.profile_a()), '決めた名前 ' || now(), 'F-name-01 名前と印');
+SELECT results_eq(
+  'SELECT * FROM public.profiles WHERE id <> omh_test.profile_a() ORDER BY id',
+  'SELECT * FROM profiles_before WHERE id <> omh_test.profile_a() ORDER BY id',
+  'F-name-01 ほかの人は変わらない'
+);
+UPDATE public.profiles SET display_name_decided_at = '2026-01-01 00:00:00+00' WHERE id = omh_test.profile_a();
+SET LOCAL ROLE authenticated;
+SELECT lives_ok($q$SELECT public.decide_display_name('次の名前')$q$, 'F-name-02');
+RESET ROLE;
+SELECT is(
+  omh_test.name_and_mark(omh_test.profile_a()), '次の名前 ' || '2026-01-01 00:00:00+00'::timestamptz, 'F-name-02 名前と印'
+);
+
+SELECT omh_test.set_auth(omh_test.auth_c());
+SET LOCAL ROLE authenticated;
+SELECT throws_ok(format('SELECT public.decide_display_name(%L)', v.name), v.code, NULL, 'F-name-03 ' || v.label)
+FROM (VALUES
+  ('', '23514', '空'),
+  (E'\u200b', '23514', 'ゼロ幅の文字だけ'),
+  (repeat('あ', 51), '23514', '51 文字'),
+  ('退会済みユーザ', '23514', '退会した人の表示名'),
+  (NULL, '23502', 'NULL')
+) AS v (name, code, label);
+RESET ROLE;
+SELECT is(omh_test.name_and_mark(omh_test.profile_c()), 'C 空', 'F-name-03 名前と印');
+SET LOCAL ROLE authenticated;
+SELECT lives_ok(
+  $q$UPDATE public.profiles SET display_name = '直接' WHERE id = omh_test.profile_c()$q$, 'F-name-04'
+);
+RESET ROLE;
+SELECT is(omh_test.name_and_mark(omh_test.profile_c()), '直接 空', 'F-name-04 名前と印');
+UPDATE public.profiles p
+SET display_name = b.display_name, display_name_decided_at = b.display_name_decided_at
+FROM profiles_before b
+WHERE b.id = p.id AND p.id IN (omh_test.profile_a(), omh_test.profile_c());
+
+SELECT omh_test.set_auth(NULL);
+SET LOCAL ROLE anon;
+SELECT throws_ok($q$SELECT public.decide_display_name('X')$q$, '42501', NULL, 'F-name-06');
 RESET ROLE;
 
 -- issue_invite_code。終わったら、グループ 1 のコードを ABCDEFGHJK に戻す
@@ -902,6 +957,7 @@ SELECT isnt((SELECT withdrawn_at FROM public.profiles WHERE id = omh_test.profil
 SELECT is((SELECT comment FROM public.profiles WHERE id = omh_test.profile_a()), NULL, 'F-withdraw-01 comment');
 SELECT is((SELECT avatar_url FROM public.profiles WHERE id = omh_test.profile_a()), NULL, 'F-withdraw-01 avatar');
 SELECT is((SELECT count(*)::int FROM public.get_own_profile()), 0, 'F-own-03');
+SELECT throws_ok($q$SELECT public.decide_display_name('X')$q$, '42501', NULL, 'F-name-05');
 SELECT is(
   (SELECT count(*)::int FROM public.community_memberships WHERE user_id = omh_test.profile_a()),
   0,

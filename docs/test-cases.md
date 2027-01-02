@@ -43,8 +43,8 @@ SQL・policy・関数本体は書かない。属性・FK・判定経路・関数
 | M-01 | `public` の業務テーブルすべて | 定義 | — | `ENABLE ROW LEVEL SECURITY` | [er.md RLS](er.md#rls-方針) |
 | M-02 | 業務テーブル（`activity_logs` 以外） | 定義 | — | 各表に policy が 1 本以上 | 同上 |
 | M-02b | `activity_logs` | 定義 | — | RLS 有効。アプリ向け policy は 0 本（デフォルト拒否） | trigger のみが書く |
-| M-06 | `private.is_community_member`、`private.check_api_request`、DEFINER の RPC 6 本、`private.trg_append_activity_log` | 定義 | — | SECURITY DEFINER の `search_path` が固定 | [DB の静的検査](tech-stack.md#db-の静的検査) |
-| M-10 | DEFINER の RPC 6 本、`private.is_community_member`、`private.check_api_request` | 定義 | — | 引数名に `user_id` / `auth_user_id` / `uid` および `p_` 付きを使わない。本体に `auth.uid()` がある | [DB の静的検査](tech-stack.md#db-の静的検査) |
+| M-06 | `private.is_community_member`、`private.check_api_request`、DEFINER の RPC 7 本、`private.trg_append_activity_log` | 定義 | — | SECURITY DEFINER の `search_path` が固定 | [DB の静的検査](tech-stack.md#db-の静的検査) |
+| M-10 | DEFINER の RPC 7 本、`private.is_community_member`、`private.check_api_request` | 定義 | — | 引数名に `user_id` / `auth_user_id` / `uid` および `p_` 付きを使わない。本体に `auth.uid()` がある | [DB の静的検査](tech-stack.md#db-の静的検査) |
 | M-11 | 業務テーブル | 定義 | — | `community_id` を持たないのは `profiles` / `activity_logs` / `match_results` 等、er.md のとおり。`activity_logs` に `community_id` が無い | [操作ログ](er.md#操作ログ-activity_logs) |
 | M-12 | `save_match`、`save_point_adjustments`、`delete_tournament` | 定義 | — | SECURITY INVOKER。`search_path` が固定 | RLS をそのまま効かせる（[RPC](er.md#rpc)） |
 | M-13 | スキーマ `public` / `private` と、その中のすべての表・列・シーケンス・関数。これから作るものの既定の権限 | 権限 | PUBLIC / `anon` / `authenticated` / `service_role` | 許可の一覧と完全に一致する。一覧に無い権限があっても、一覧にある権限が無くても失敗 | 一覧の正は [`check-grants.sql`](../supabase/ci/check-grants.sql)。[DB の静的検査](tech-stack.md#db-の静的検査) |
@@ -427,7 +427,8 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 | R-columns-05 | UPDATE できる表のそれぞれで、`created_at` を UPDATE | 失敗 | 日時は DB が入れる |
 | R-columns-06 | INSERT できる表のそれぞれで、`created_at` を付けて INSERT | 失敗 | 同上 |
 | R-columns-07 | 招待コードの `code` / `expires_at` / `created_by` を UPDATE | 失敗 | 再発行は差し替え |
-| R-columns-08 | 自分の `profiles` の `auth_user_id` / `withdrawn_at` / `created_at` / `updated_at` を SELECT | 失敗 | 読めるのは ID・表示名・コメント・アイコン |
+| R-columns-08 | 自分の `profiles` の `auth_user_id` / `withdrawn_at` / `created_at` / `updated_at` / `display_name_decided_at` を SELECT | 失敗 | 読めるのは ID・表示名・コメント・アイコン |
+| R-columns-09 | 自分の `profiles` の `display_name_decided_at` を UPDATE | 失敗 | 印は `decide_display_name` だけが付ける |
 
 ### 操作ログ `activity_logs`
 
@@ -451,10 +452,21 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 
 | ID | 操作 | アクター | 期待 | 根拠 |
 |----|------|----------|------|------|
-| F-own-01 | RPC | A | A の 1 行。列は `id`、`display_name`、`comment`、`avatar_url` だけ | 自分のプロフィール |
+| F-own-01 | RPC | A | A の 1 行。列は `id`、`display_name`、`comment`、`avatar_url`、`display_name_decided_at` だけ。まだ決めていなければ、最後の列は空 | 自分のプロフィール |
 | F-own-02 | RPC | L | L の 1 行 | 所属は問わない |
 | F-own-03 | 退会した後の RPC | 退会した人 | 0 件 | 利用中だけ |
 | F-own-04 | RPC | 未ログイン | 失敗 | 認証 |
+
+### `decide_display_name`
+
+| ID | 操作 | アクター | 期待 | 根拠 |
+|----|------|----------|------|------|
+| F-name-01 | RPC | 表示名をまだ決めていない A | 表示名がその値になり、`display_name_decided_at` に今の日時が入る。ほかの人の行は変わらない | [登録のときの名前](er.md#登録のときの名前) |
+| F-name-02 | もう一度、別の名前で RPC | A | 表示名は変わり、`display_name_decided_at` は最初のまま | 決めた日時は 1 回だけ |
+| F-name-03 | 空、ゼロ幅の文字だけ、51 文字、「退会済みユーザ」、NULL | まだ決めていない C | 失敗。表示名も印も変わらない | [文字の長さ](er.md#文字の長さ) |
+| F-name-04 | 表示名を直接 UPDATE | まだ決めていない C | 表示名は変わり、印は空のまま | 印は関数だけが付ける |
+| F-name-05 | 退会した後の RPC | 退会した人 | 失敗 | 利用中だけ |
+| F-name-06 | RPC | 未ログイン | 失敗 | 認証 |
 
 ### `create_community`
 
@@ -581,18 +593,21 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 
 | ID | 操作 | アクター | 期待 | 根拠 |
 |----|------|----------|------|------|
-| F-signup-01 | `auth.users` INSERT | — | 対応する利用中 `profiles` が 1 行。`auth_user_id` がその Auth ID | 登録時に profiles が付く |
+| F-signup-01 | メールでの `auth.users` INSERT | — | 対応する利用中 `profiles` が 1 行。`auth_user_id` がその Auth ID。表示名は「名前未設定」、アイコンと `display_name_decided_at` は空 | 登録時に profiles が付く |
 | F-signup-02 | 認証ロールで `profiles` INSERT | A | 失敗 | R-profiles-12 |
 | F-signup-03 | provider が `email` 以外の `auth.users` INSERT。アイコンは `https://` の URL | — | `avatar_url` にその URL が入る | Google / LINE のアイコン |
 | F-signup-04 | 同上。アイコンが `https://` で始まらない | — | 登録は成功し、`avatar_url` は空 | アイコンは `https://` だけ |
-| F-signup-05 | 名前が 51 文字、1,000 文字の絵文字、50 文字目が空白。名前が無く、メールの `@` より前が 60 文字 | — | 登録は成功し、表示名は先頭の 50 文字まで。後ろに空白は残らない | [登録のときの名前](er.md#登録のときの名前) |
-| F-signup-06 | 名前の前後に空白 | — | 空白を除いた名前 | 同上 |
-| F-signup-07 | 名前が空、ゼロ幅の文字だけ、空白だけ、「退会済みユーザ」 | — | 次の候補（メールの `@` より前）になる | 同上 |
-| F-signup-08 | 使える候補が無い。短くすると「退会済みユーザ」になる | — | 登録は成功し、表示名は「名前未設定」 | 同上 |
+| F-signup-05 | Google / LINE での登録。名前が 51 文字、1,000 文字の絵文字、50 文字目が空白。名前が無く、メールの `@` より前が 60 文字 | — | 登録は成功し、表示名は先頭の 50 文字まで。後ろに空白は残らない | [登録のときの名前](er.md#登録のときの名前) |
+| F-signup-06 | 同上。名前の前後に空白 | — | 空白を除いた名前 | 同上 |
+| F-signup-07 | 同上。名前が空、ゼロ幅の文字だけ、空白だけ、「退会済みユーザ」 | — | 次の候補（メールの `@` より前）になる | 同上 |
+| F-signup-08 | 同上。使える候補が無い。短くすると「退会済みユーザ」になる | — | 登録は成功し、表示名は「名前未設定」 | 同上 |
 | F-signup-09 | アイコンの URL が 2,049 文字 | — | 登録は成功し、`avatar_url` は空 | 2,048 文字まで |
 | F-signup-10 | `raw_user_meta_data` が 10,000 バイトと 10,001 バイトの INSERT。多バイトの文字も含む | — | 10,000 は成功、10,001 は失敗（`PT413`）で、`profiles` も増えない | [大きさ](er.md#登録のときに届く情報の大きさ) |
 | F-signup-11 | 10,000 バイトの利用者に、Google / LINE から届く情報を足す UPDATE。20,000 バイトと 20,001 バイトにする UPDATE | — | 20,001 だけが失敗（`PT413`） | 同上 |
 | F-signup-12 | 20,000 バイトを超えた利用者（trigger を止めて作る）の、同じ大きさ・小さくする・空にする UPDATE、`raw_user_meta_data` が同じ値のままの UPDATE、パスワードとログインの日時の UPDATE、退会。大きくする UPDATE | — | 大きくする UPDATE だけが失敗（`PT413`） | 大きくするときだけ見る |
+| F-signup-13 | メールでの登録と、provider が無い登録。届いた情報に `display_name`、`full_name`、`name`、`picture` がある | — | 表示名は「名前未設定」。アイコンと `display_name_decided_at` は空 | [メールでの登録](er.md#登録のときの名前)は、届いた情報を使わない |
+| F-signup-14 | Google / LINE での登録 | — | `display_name_decided_at` が入る | 決め済みとする |
+| F-signup-15 | メールで登録した人に、後から Google / LINE の情報を足す UPDATE | — | 表示名も印も変わらない | 決めるのは本人だけ |
 
 ---
 
@@ -606,7 +621,7 @@ JWT + anon キー。画面テストにはしない。GRANT と RPC 公開、デ�
 | P-02 | `POST /rpc/join_community` | B の JWT + 有効コード | 成功 |
 | P-03 | `POST /rpc/leave_community` | A の JWT | 成功 |
 | P-04 | `POST /rpc/withdraw_account` | （専用フィクスチャ）JWT | 成功 |
-| P-05 | 上の 4 RPC と `get_own_profile`、`issue_invite_code`、`save_match`、`save_point_adjustments`、`delete_tournament` | anon キーのみ | 失敗 |
+| P-05 | 上の 4 RPC と `get_own_profile`、`decide_display_name`、`issue_invite_code`、`save_match`、`save_point_adjustments`、`delete_tournament` | anon キーのみ | 失敗 |
 | P-06 | `GET /communities` | A の JWT | グループ 1 のみ |
 | P-07 | `GET /community_invite_codes` | B の JWT | グループ 1 のコードは 0 件 |
 | P-08 | `GET /activity_logs` | A の JWT | 失敗（GRANT または RLS） |
@@ -621,6 +636,7 @@ JWT + anon キー。画面テストにはしない。GRANT と RPC 公開、デ�
 | P-17 | `POST /matches`（結果なし） | A の JWT | 失敗。試合は増えない |
 | P-29 | `PATCH /communities`。名前が空文字、51 文字 | A の JWT | 400。`code` は `23514` |
 | P-30 | 参加者が 200 人の大会に、`POST /tournament_participants` | A の JWT | 400。`code` は `OM001`、`message` は上限の文。アプリがこの文を画面に出す |
+| P-34 | `POST /rpc/decide_display_name` | （専用フィクスチャ）JWT | 成功。`GET /profiles` で新しい表示名が読める |
 
 ### Auth の API
 
@@ -629,7 +645,7 @@ JWT + anon キー。画面テストにはしない。GRANT と RPC 公開、デ�
 | ID | 操作 | 期待 |
 |----|------|------|
 | P-31 | `POST /signup` と `POST /otp`。`data` が 10,000 バイトより大きい | 413。`auth.users`、`auth.identities`、`profiles` のどれも増えない |
-| P-32 | `POST /signup`。`data` は表示名だけ | 成功。`profiles` にその表示名が入る。その人のログイン、パスワードと `display_name` の変更、変えた後のログインもできる |
+| P-32 | `POST /signup`。`data` は表示名だけ | 成功。`profiles` の表示名は「名前未設定」。その人のログイン、パスワードと `display_name` の変更、変えた後のログインもできる |
 | P-33 | P-32 の人の `PUT /user`。`data` が 20,000 バイトより大きい | 413。`raw_user_meta_data` は変わらない |
 
 ### 要求を受け付けるトークン

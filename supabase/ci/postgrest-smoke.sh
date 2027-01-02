@@ -151,13 +151,21 @@ code="$(req POST /rpc/is_community_member "$token_a" '{"community_id":"c0000000-
 code="$(req POST /rpc/get_own_profile "" '{}')"
 [[ "$code" != "200" ]] || fail "P-05 anon get_own_profile should fail"
 
+code="$(req POST /rpc/decide_display_name "" '{"display_name":"anon"}')"
+[[ "$code" != "200" && "$code" != "201" && "$code" != "204" ]] || fail "P-05 anon decide_display_name should fail"
+
 code="$(req POST /rpc/issue_invite_code "" '{"community_id":"c0000000-0000-4000-8000-000000000001"}')"
 [[ "$code" != "200" && "$code" != "201" && "$code" != "204" ]] || fail "P-05 anon issue_invite_code should fail"
 
 code="$(req POST /rpc/get_own_profile "$token_a" '{}')"
 [[ "$code" == "200" ]] || fail "P-14 expected 200 got $code"
-[[ "$(cat /tmp/omh-pgrst-body)" == '[{"id":"b0000000-0000-4000-8000-000000000001","display_name":"A","comment":null,"avatar_url":null}]' ]] \
+[[ "$(cat /tmp/omh-pgrst-body)" == '[{"id":"b0000000-0000-4000-8000-000000000001","display_name":"A","comment":null,"avatar_url":null,"display_name_decided_at":null}]' ]] \
   || fail "P-14 A の 1 行だけのはずでした"
+
+code="$(req POST /rpc/decide_display_name "$token_w" '{"display_name":"決めた名前"}')"
+[[ "$code" == "204" ]] || fail "P-34 expected 204 got $code"
+code="$(req GET "/profiles?select=display_name" "$token_w")"
+[[ "$code" == "200" && "$(cat /tmp/omh-pgrst-body)" == '[{"display_name":"決めた名前"}]' ]] || fail "P-34 表示名が違います"
 
 save_match_body="$(node --input-type=module <<'EOF'
 const zeros = Object.fromEntries(
@@ -414,12 +422,13 @@ JS
   [[ "$code" == "$1" ]] || fail "$3 $5 バイト: expected $1 got $code"
 }
 big_email="smoke-big@example.com"
+profiles_before="$(db -c "SELECT count(*) FROM public.profiles")"
 for path in /signup /otp; do
   for size in 10000 900000; do
     auth_big 413 POST "$path" "$ANON_KEY" "$size"
     [[ "$(db -c "SELECT (SELECT count(*) FROM auth.users WHERE email = '$big_email')
       + (SELECT count(*) FROM auth.identities WHERE email = '$big_email')
-      + (SELECT count(*) FROM public.profiles WHERE display_name = 'smoke-big')")" == "0" ]] \
+      + (SELECT count(*) FROM public.profiles)")" == "$profiles_before" ]] \
       || fail "P-31 $path: 行が残っています"
   done
 done
@@ -431,19 +440,19 @@ signup_profile() {
   db -c "SELECT p.display_name || ' ' || (u.raw_user_meta_data->>'display_name') || ' ' || (u.raw_user_meta_data ? 'x')
     FROM auth.users u JOIN public.profiles p ON p.auth_user_id = u.id WHERE u.email = '$signup_email'"
 }
-[[ "$(signup_profile)" == "通しの人 通しの人 false" ]] || fail "P-32 表示名が違います: $(signup_profile)"
+[[ "$(signup_profile)" == "名前未設定 通しの人 false" ]] || fail "P-32 表示名が違います: $(signup_profile)"
 signup_token="$(login "$signup_email" | field access_token)"
 auth 200 /user "$signup_token" '{"password":"second-pass-2","data":{"display_name":"変えた人"}}' PUT >/dev/null
 signup_token="$(login "$signup_email" | field access_token)"
-[[ "$(signup_profile)" == "通しの人 変えた人 false" ]] || fail "P-32 変更が入っていません: $(signup_profile)"
+[[ "$(signup_profile)" == "名前未設定 変えた人 false" ]] || fail "P-32 変更が入っていません: $(signup_profile)"
 accepted "P-32 ログイン" "$signup_token"
 for size in 20000 900000; do
   auth_big 413 PUT /user "$signup_token" "$size"
-  [[ "$(signup_profile)" == "通しの人 変えた人 false" ]] || fail "P-33 変わっています: $(signup_profile)"
+  [[ "$(signup_profile)" == "名前未設定 変えた人 false" ]] || fail "P-33 変わっています: $(signup_profile)"
 done
 rm -f /tmp/omh-auth-big
 
-echo "postgrest-smoke: P-01..P-33 / F-helper-04 OK"
+echo "postgrest-smoke: P-01..P-34 / F-helper-04 OK"
 
 db >/dev/null <<'SQL'
 DELETE FROM public.profiles p USING auth.users u WHERE u.id = p.auth_user_id AND u.email LIKE 'smoke-%@example.com';

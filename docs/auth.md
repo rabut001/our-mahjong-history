@@ -6,7 +6,7 @@ Supabase Auth を使う。
 
 - 方式: メール + OAuth（Google / LINE。メールを正。OAuth はローカル必須にしない。本番と検証用は両方有効）
 - ほぼ全ページで認証必須（未認証はログインへリダイレクト）
-- 登録すると、DB の trigger が `profiles` を 1 行作る。表示名とアイコンの決まり方は [er.md](er.md#プロフィール-profiles)。メール登録は `signUp` の `options.data.display_name` で表示名を渡す。`user_metadata` には[大きさの上限](er.md#登録のときに届く情報の大きさ)がある
+- 登録すると、DB の trigger が `profiles` を 1 行作る。表示名とアイコンの決まり方は [er.md](er.md#登録のときの名前)。`user_metadata` には[大きさの上限](er.md#登録のときに届く情報の大きさ)がある
 
 ## OAuth
 

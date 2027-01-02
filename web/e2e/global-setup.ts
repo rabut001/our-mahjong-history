@@ -29,7 +29,6 @@ export default async function globalSetup() {
     const signedUp = await supabase.auth.signUp({
       email,
       password,
-      options: { data: { display_name: displayName } },
     });
     if (signedUp.error) {
       throw new Error(
@@ -44,6 +43,15 @@ export default async function globalSetup() {
         );
       }
     }
+  }
+
+  const { error: nameError } = await supabase.rpc("decide_display_name", {
+    display_name: displayName,
+  });
+  if (nameError) {
+    throw new Error(
+      `Playwright: 表示名を決められませんでした。${nameError.message}`,
+    );
   }
 
   const { data: communities, error: listError } = await supabase

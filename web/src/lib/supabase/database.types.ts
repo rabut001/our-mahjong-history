@@ -412,6 +412,7 @@ export type Database = {
           comment: string | null
           created_at: string
           display_name: string
+          display_name_decided_at: string | null
           id: string
           updated_at: string
           withdrawn_at: string | null
@@ -423,6 +424,7 @@ export type Database = {
           comment?: string | null
           created_at?: string
           display_name: string
+          display_name_decided_at?: string | null
           id?: string
           updated_at?: string
           withdrawn_at?: string | null
@@ -433,6 +435,7 @@ export type Database = {
           comment?: string | null
           created_at?: string
           display_name?: string
+          display_name_decided_at?: string | null
           id?: string
           updated_at?: string
           withdrawn_at?: string | null
@@ -674,6 +677,10 @@ export type Database = {
         Args: { comment?: string; name: string }
         Returns: string
       }
+      decide_display_name: {
+        Args: { display_name: string }
+        Returns: undefined
+      }
       delete_tournament: { Args: { tournament_id: string }; Returns: undefined }
       get_own_profile: {
         Args: Record<PropertyKey, never>
@@ -681,6 +688,7 @@ export type Database = {
           avatar_url: string
           comment: string
           display_name: string
+          display_name_decided_at: string
           id: string
         }[]
       }
