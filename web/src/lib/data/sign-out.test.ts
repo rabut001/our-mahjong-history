@@ -174,6 +174,12 @@ describe("Auth への要求が失敗したとき", () => {
       answer: refuse(400, "refresh_token_not_found"),
       ms: 0,
     },
+    {
+      name: "混雑で更新できない",
+      at: "token",
+      answer: refuse(429, "over_request_rate_limit"),
+      ms: 0,
+    },
   ])(
     "やり直しも含めて 5 秒までに、Cookie を消す: $name",
     async ({ at, answer, ms, requests = 1 }) => {

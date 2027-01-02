@@ -54,3 +54,4 @@
 | 036 | [036-atomic-tournament-create](036-atomic-tournament-create/) | 未着手 | 大会の作成を、1 つの処理にまとめる |
 | 037 | [037-e2e-logout-wait](037-e2e-logout-wait/) | 完了 | ときどき失敗する E2E の E-37 を直す。認証の文書を実際の設定に合わせる |
 | 038 | [038-form-inputs](038-form-inputs/) | 完了 | 入力の不具合を直す（タイトルの無いポイント、隠れたトビの値、PC で開かない開催日の欄） |
+| 039 | [039-keep-login-when-busy](039-keep-login-when-busy/) | 完了 | 混雑でログインの更新を断られたときも、ログインを残す |

@@ -44,6 +44,18 @@ function operationName(input: RequestInfo | URL, init?: RequestInit) {
   return `${method} ${resource}${grant ? `(${safeCode(grant)})` : ""}`;
 }
 
+/** ログインの更新が、混雑で断られたか */
+export function isBusyRefresh(
+  input: RequestInfo | URL,
+  init: RequestInit | undefined,
+  response: Response,
+) {
+  return (
+    response.status === 429 &&
+    operationName(input, init) === "POST auth/token(refresh_token)"
+  );
+}
+
 async function errorCode(response: Response): Promise<unknown> {
   try {
     const body = await response.clone().json();
