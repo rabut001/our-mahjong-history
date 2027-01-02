@@ -1,7 +1,7 @@
 #!/bin/bash
 # 変更の検証。CI（.github/workflows/ci.yml）と同じ内容を手元で実行する。片方を変えたらもう片方も直す。
 #   bash scripts/check.sh web   lint / 型 / 体裁 / Vitest / 据え置きの点検のテスト
-#   bash scripts/check.sh db    DB の静的検査 / pgTAP / PostgREST。先に supabase start
+#   bash scripts/check.sh db    DB の静的検査 / pgTAP / PostgREST / 同時の操作。先に supabase start
 #   bash scripts/check.sh e2e   Playwright。先に supabase start。ローカル DB にテスト用の行が残る
 #   bash scripts/check.sh all   上の 3 つ
 set -euo pipefail
@@ -67,6 +67,8 @@ check_db() {
   supabase_cli test db
   step "db: PostgREST"
   bash supabase/ci/postgrest-smoke.sh
+  step "db: 同時の操作"
+  bash supabase/ci/membership-concurrency.sh
 }
 
 check_e2e() {

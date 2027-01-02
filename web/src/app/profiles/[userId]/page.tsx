@@ -5,10 +5,17 @@ import { Avatar } from "@/components/Avatar";
 import { DangerAction } from "@/components/DangerAction";
 import {
   communityIdFromPath,
+  getCommunityInvite,
   getProfileDetail,
   isMemberOfCommunity,
 } from "@/lib/data";
 import { removeMemberAction } from "@/lib/data/community-actions";
+import { isInviteActive } from "@/lib/domain";
+
+const REMOVE_BODY =
+  "外すと、この麻雀グループの大会と試合は見られなくなります。過去の記録は残ります。";
+const REMOVE_INVITE_NOTE =
+  "今の招待コードも使えなくなります。ほかの人を招待するときは、新しく発行してください。";
 
 type ProfileDetailPageProps = {
   params: Promise<{ userId: string }>;
@@ -56,6 +63,12 @@ export default async function ProfileDetailPage({
     !profile.isCurrentUser &&
     communityId !== null &&
     (await isMemberOfCommunity(communityId, profile.id));
+  const invite =
+    canRemove && communityId ? await getCommunityInvite(communityId) : null;
+  const removeBody =
+    invite && isInviteActive(invite.expiresAt)
+      ? `${REMOVE_BODY}${REMOVE_INVITE_NOTE}`
+      : REMOVE_BODY;
 
   return (
     <>
@@ -79,7 +92,7 @@ export default async function ProfileDetailPage({
           <DangerAction
             label="このメンバーを外す"
             dialogTitle="このメンバーを外しますか？"
-            dialogBody="外すと、この麻雀グループの大会と試合は見られなくなります。過去の記録は残ります。"
+            dialogBody={removeBody}
             confirmLabel="外す"
             doneHref={`/communities/${communityId}`}
             action={removeMemberAction}

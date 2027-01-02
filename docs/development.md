@@ -35,7 +35,7 @@ CI と同じ内容を手元で実行する。ホストからでもコンテナ�
 | コマンド | 内容 |
 |----------|------|
 | `bash scripts/check.sh web` | lint / 型 / 体裁 / Vitest / [据え置きの点検](#据え置き中の版の通知)のテスト |
-| `bash scripts/check.sh db` | DB の静的検査 / pgTAP / PostgREST。先に `supabase start` |
+| `bash scripts/check.sh db` | DB の静的検査 / pgTAP / PostgREST / 同時の操作。先に `supabase start` |
 | `bash scripts/check.sh e2e` | Playwright。先に `supabase start`。ローカル DB にテスト用の行が残る |
 | `bash scripts/check.sh all` | 上の 3 つ |
 

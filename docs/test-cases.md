@@ -43,8 +43,8 @@ SQL・policy・関数本体は書かない。属性・FK・判定経路・関数
 | M-01 | `public` の業務テーブルすべて | 定義 | — | `ENABLE ROW LEVEL SECURITY` | [er.md RLS](er.md#rls-方針) |
 | M-02 | 業務テーブル（`activity_logs` 以外） | 定義 | — | 各表に policy が 1 本以上 | 同上 |
 | M-02b | `activity_logs` | 定義 | — | RLS 有効。アプリ向け policy は 0 本（デフォルト拒否） | trigger のみが書く |
-| M-06 | `private.is_community_member`、DEFINER の RPC 4 本、`private.trg_append_activity_log` | 定義 | — | SECURITY DEFINER の `search_path` が固定 | [DB の静的検査](tech-stack.md#db-の静的検査) |
-| M-10 | DEFINER の RPC 4 本と `private.is_community_member` | 定義 | — | 引数名に `user_id` / `auth_user_id` / `uid` および `p_` 付きを使わない。本体に `auth.uid()` がある | [DB の静的検査](tech-stack.md#db-の静的検査) |
+| M-06 | `private.is_community_member`、DEFINER の RPC 6 本、`private.trg_append_activity_log` | 定義 | — | SECURITY DEFINER の `search_path` が固定 | [DB の静的検査](tech-stack.md#db-の静的検査) |
+| M-10 | DEFINER の RPC 6 本と `private.is_community_member` | 定義 | — | 引数名に `user_id` / `auth_user_id` / `uid` および `p_` 付きを使わない。本体に `auth.uid()` がある | [DB の静的検査](tech-stack.md#db-の静的検査) |
 | M-11 | 業務テーブル | 定義 | — | `community_id` を持たないのは `profiles` / `activity_logs` / `match_results` 等、er.md のとおり。`activity_logs` に `community_id` が無い | [操作ログ](er.md#操作ログ-activity_logs) |
 | M-12 | `save_match`、`save_point_adjustments`、`delete_tournament` | 定義 | — | SECURITY INVOKER。`search_path` が固定 | RLS をそのまま効かせる（[RPC](er.md#rpc)） |
 | M-13 | スキーマ `public` / `private` と、その中のすべての表・列・シーケンス・関数。これから作るものの既定の権限 | 権限 | PUBLIC / `anon` / `authenticated` / `service_role` | 許可の一覧と完全に一致する。一覧に無い権限があっても、一覧にある権限が無くても失敗 | 一覧の正は [`check-grants.sql`](../supabase/ci/check-grants.sql)。[DB の静的検査](tech-stack.md#db-の静的検査) |
@@ -69,6 +69,7 @@ DB（CHECK / UNIQUE / FK / trigger）で落とすもの。アプリ制約のう�
 | C-profiles-03 | 墓石なのに `auth_user_id` あり、または `withdrawn_at` 空、または表示名が「退会済みユーザ」以外 | seed | CHECK 違反 | 墓石の形 |
 | C-profiles-04 | 利用中の表示名を「退会済みユーザ」にする | seed | CHECK 違反 | 墓石専用の表示名 |
 | C-profiles-05 | 墓石を 2 行（どちらも `auth_user_id` NULL） | seed | UNIQUE は通る | NULL は複数可 |
+| C-profiles-06 | `avatar_url` を `https://` で始まらない値にする | seed | CHECK 違反 | アイコンは `https://` だけ |
 
 ### 麻雀グループ `communities`
 
@@ -85,6 +86,12 @@ DB（CHECK / UNIQUE / FK / trigger）で落とすもの。アプリ制約のう�
 | C-memberships-01 | 同じ `(community_id, user_id)` を 2 行 | seed | UNIQUE 違反 | UNIQUE (community_id, user_id) |
 | C-memberships-02 | 最後の 1 行を DELETE（グループ 1 に大会・ルールあり） | A（直接または `leave_community`） | 麻雀グループごと消える（試合・参加者も含む）。孤児なし | 最後の 1 人はグループごと消す |
 | C-memberships-03 | メンバーが 2 人以上のとき 1 行 DELETE | A が C を除名 | グループは残る。大会参加者の `user_id` は残る | 離脱・除名でメンバーシップだけ消す |
+| C-memberships-04 | A が C を除名 | A | グループ 1 の招待コードの行が消える。グループ 2 のコードは残る | 除名で招待コードを無効にする |
+| C-memberships-05 | 自分で離脱（`leave_community`、自分の行の直接 DELETE） | C | グループ 1 の招待コードは残る | 離脱では無効にしない |
+| C-memberships-06 | 退会 | グループ 1 に所属する別の人 | グループ 1 の招待コードは残る | 退会では無効にしない |
+| C-memberships-07 | `auth.uid()` なしで C の行を DELETE | super | グループ 1 の招待コードは残る | 操作した人が分からないときは除名として扱わない |
+| C-memberships-08 | 1 つの文で、グループ 1 の自分の行と相手の行を DELETE | A、C | 失敗。どちらの行も残る | 除名できるのは所属メンバーだけ。行の順番によらない |
+| C-memberships-09 | 2 人が所属する空の麻雀グループを DELETE | A | 成功。メンバーシップと招待コードも消える | 明示削除は除名として扱わない |
 
 ### ルール共通（`community_rules` / `tournament_rules`）
 
@@ -181,8 +188,15 @@ DB（CHECK / UNIQUE / FK / trigger）で落とすもの。アプリ制約のう�
 | C-logs-04 | A が大会を INSERT | service role で見たログに `entity_type = tournament` / `action = insert` / `actor_user_id` = A / その大会 ID が 1 行 | trigger |
 | C-logs-05 | A が試合結果を UPDATE | ログは `match` / `update`（試合 ID）。試合結果 ID では残さない | 子は親キーへ寄せる |
 | C-logs-06 | A が試合を DELETE（結果が CASCADE） | `match` / `delete` が 1 行。結果件数ぶんのログは増えない | `pg_trigger_depth() > 1` では足さない |
-| C-logs-07 | 最後の 1 人離脱でグループごと削除 | 起点のログは残る。配下の試合・参加者件数ぶんは増えない | 同上 |
+| C-logs-07 | 最後の 1 人離脱でグループごと削除（直接の DELETE、`leave_community`） | メンバーシップの `delete` と、麻雀グループの `delete`（`table_name = communities`）の 2 行だけ。配下の試合・参加者件数ぶんは増えない | 麻雀グループが消えたことは、trigger の中でも残す |
 | C-logs-08 | super / seed が大会を INSERT（`auth.uid()` なし） | ログを足さない | 操作者が取れないときは足さない |
+| C-logs-09 | A が C を除名 | `community` / `delete` が 1 行。`table_name = community_memberships`、`actor_user_id` = A、`target_user_id` = C | 除名は、操作者と対象の人が違う |
+| C-logs-10 | A が既定ルールと招待コードを DELETE | それぞれ 1 行。`table_name` が `community_rules` と `community_invite_codes`。`target_user_id` は空 | 元の表で区別する |
+| C-logs-11 | L がグループ 1 に招待コードで参加 | `community` / `insert` が 1 行。`table_name = community_memberships`、`actor_user_id` と `target_user_id` が L | 参加も対象の人を残す |
+| C-logs-12 | C-logs-11 の後に L が退会（グループ 1 にはほかのメンバーがいる） | メンバーシップの `delete` が 1 行。`actor_user_id` と `target_user_id` が L。`created_at` が L の `withdrawn_at` と同じ | 退会でも残す |
+| C-logs-13 | グループ 2 の最後の 1 人の B が退会 | C-logs-07 と同じ 2 行 | 同上 |
+| C-logs-14 | 空の麻雀グループを A が DELETE | 麻雀グループの `delete` の 1 行だけ | CASCADE のぶんは足さない |
+| C-logs-15 | 招待コードがあるグループ 1 で A が C を除名 | C-logs-09 の 1 行だけ。招待コードの `delete` は足さない | 除名の行で分かる |
 
 ### 削除方針（FK のまとめ）
 
@@ -329,6 +343,21 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 |----|------|----------|------|------|
 | R-participants-06 | INSERT で `user_id` = B | A | 失敗 | 現メンバーであること |
 | R-participants-07 | 使用中大会ルールを UPDATE | A | 失敗 | C-tournament_rules-10 と同じ現象。RLS ではなく trigger |
+| R-participants-08 | グループ 1 の大会に、`user_id` = C（現メンバー）、L（離脱）、T（墓石）、存在しない ID で INSERT。無い大会にも INSERT | B・L | どれも失敗し、エラーのコードと文が同じ | 足す人の所属を先に見る |
+
+### 列ごとの決まり
+
+[er.md の列ごとの決まり](er.md#列ごとの決まり)。書ける列の過不足は M-13 で見る。ここでは、決まりのとおりに失敗することを、代表の操作で見る。アクターは A。A はグループ 1 のほかに、自分だけの麻雀グループと、その大会・大会ルールを持つ。
+
+| ID | 操作 | 期待 | 根拠 |
+|----|------|------|------|
+| R-columns-01 | 自分の `avatar_url` を UPDATE | 失敗 | 本人が変えられるのは表示名とコメント |
+| R-columns-02 | 大会・既定ルール・招待コードの `community_id` を、A の別の麻雀グループに UPDATE | 失敗 | 親は変えられない |
+| R-columns-03 | 未使用の大会ルール・参加者・試合の `tournament_id` を、A の別の大会に UPDATE（試合は使用ルールも同時に変える） | 失敗 | 同上 |
+| R-columns-04 | 修正ポイントの参加者、試合結果の試合と参加者、参加者の `user_id` を UPDATE | 失敗 | 同上 |
+| R-columns-05 | UPDATE できる表のそれぞれで、`created_at` を UPDATE | 失敗 | 日時は DB が入れる |
+| R-columns-06 | INSERT できる表のそれぞれで、`created_at` を付けて INSERT | 失敗 | 同上 |
+| R-columns-07 | 招待コードの `code` / `expires_at` / `created_by` を UPDATE | 失敗 | 再発行は差し替え |
 
 ### 操作ログ `activity_logs`
 
@@ -346,6 +375,15 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 ## 関数
 
 実行ロールは authenticated。`auth.uid()` がその人の Auth ID。未ログインの RPC は失敗（M-13 と重複してよい）。
+
+### `get_own_profile`
+
+| ID | 操作 | アクター | 期待 | 根拠 |
+|----|------|----------|------|------|
+| F-own-01 | RPC | A | A の 1 行。列は `id`、`display_name`、`comment`、`avatar_url` だけ | 自分のプロフィール |
+| F-own-02 | RPC | L | L の 1 行 | 所属は問わない |
+| F-own-03 | 退会した後の RPC | 退会した人 | 0 件 | 利用中だけ |
+| F-own-04 | RPC | 未ログイン | 失敗 | 認証 |
 
 ### `create_community`
 
@@ -369,6 +407,17 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 | F-join-07 | RPC | 未ログイン | 失敗 | コードだけでは参加できない |
 | F-join-08 | コードを知っていても `community_memberships` 直接 INSERT | B | 失敗 | R-memberships-03 |
 | F-join-09 | 期限日の翌日以降 | B | 失敗 | その日を過ぎたら使えない |
+| F-join-10 | 除名の前に発行されたコード | A が C を除名した後の C | 失敗。メンバーシップは増えない | 除名で無効になる |
+
+### `issue_invite_code`
+
+| ID | 操作 | アクター | 期待 | 根拠 |
+|----|------|----------|------|------|
+| F-issue-01 | コードが無いグループ 1 で RPC | A | 1 行できる。`code` は CHECK の形、`created_by` = A、`expires_at` は日本時間の 7 日後の正午。B がそのコードで参加できる | 値はすべて DB が決める |
+| F-issue-02 | コードがあるグループ 1 で RPC | C | 前の行は消え、別のコードの 1 行だけになる。`created_by` = C | 再発行は差し替え |
+| F-issue-03 | グループ 1 | B・L | 失敗。今の行は変わらない | 所属していない |
+| F-issue-04 | 無い麻雀グループ | A | F-issue-03 と同じエラー | 同上 |
+| F-issue-05 | RPC | 未ログイン | 失敗 | 認証 |
 
 ### `leave_community`
 
@@ -458,6 +507,8 @@ R-profiles-14 の「C は読めない」: L はグループ 1 のメンバーシ
 |----|------|----------|------|------|
 | F-signup-01 | `auth.users` INSERT | — | 対応する利用中 `profiles` が 1 行。`auth_user_id` がその Auth ID | 登録時に profiles が付く |
 | F-signup-02 | 認証ロールで `profiles` INSERT | A | 失敗 | R-profiles-12 |
+| F-signup-03 | provider が `email` 以外の `auth.users` INSERT。アイコンは `https://` の URL | — | `avatar_url` にその URL が入る | Google / LINE のアイコン |
+| F-signup-04 | 同上。アイコンが `https://` で始まらない | — | 登録は成功し、`avatar_url` は空 | アイコンは `https://` だけ |
 
 ---
 
@@ -471,7 +522,7 @@ JWT + anon キー。画面テストにはしない。GRANT と RPC 公開の通�
 | P-02 | `POST /rpc/join_community` | B の JWT + 有効コード | 成功 |
 | P-03 | `POST /rpc/leave_community` | A の JWT | 成功 |
 | P-04 | `POST /rpc/withdraw_account` | （専用フィクスチャ）JWT | 成功 |
-| P-05 | 上の 4 RPC と `save_match`、`save_point_adjustments`、`delete_tournament` | anon キーのみ | 失敗 |
+| P-05 | 上の 4 RPC と `get_own_profile`、`issue_invite_code`、`save_match`、`save_point_adjustments`、`delete_tournament` | anon キーのみ | 失敗 |
 | P-06 | `GET /communities` | A の JWT | グループ 1 のみ |
 | P-07 | `GET /community_invite_codes` | B の JWT | グループ 1 のコードは 0 件 |
 | P-08 | `GET /activity_logs` | A の JWT | 失敗（GRANT または RLS） |
@@ -480,6 +531,28 @@ JWT + anon キー。画面テストにはしない。GRANT と RPC 公開の通�
 | P-11 | `POST /rpc/save_match`（新規作成。結果は JSON の配列） | A の JWT | 成功。試合 ID が返る |
 | P-12 | `POST /rpc/save_point_adjustments`（値は JSON の配列） | A の JWT | 成功 |
 | P-13 | `POST /rpc/delete_tournament` | A の JWT | 成功 |
+| P-14 | `POST /rpc/get_own_profile` | A の JWT | 成功。A の 1 行 |
+| P-15 | `POST /rpc/issue_invite_code` | A の JWT | 成功。`GET /community_invite_codes` で新しいコードが読める |
+
+---
+
+## 同時の操作
+
+2 つの接続で操作を重ねる。先の操作が確定しないうちに後の操作を始め、両方が終わった後の状態を見る。1 つの接続で動く pgTAP では試せないので、`supabase/ci/membership-concurrency.sh` で実行する。アクターは標準フィクスチャ。
+
+| ID | 先の操作 | 後の操作 | 期待 | 根拠 |
+|----|----------|----------|------|------|
+| X-01 | A が `leave_community` | C が `leave_community`（グループ 1 は A と C だけ） | 両方成功し、グループ 1 が消える | 孤児を残さない |
+| X-02 | B が `join_community` | 最後の 1 人の A が `leave_community` | 両方成功し、グループ 1 と B のメンバーシップが残る | 参加した人がいるので、最後の 1 人ではない |
+| X-03 | A が C を除名 | C が `join_community` | 参加は「招待コードが無効です」で失敗し、C は所属していない | 除名で無効になる |
+| X-04 | A が C を除名 | C が招待コードを INSERT | 発行は失敗し、コードは残らない | 発行は所属メンバーだけ |
+| X-05 | A が C を除名 | C が `issue_invite_code` | 同上 | 同上 |
+| X-06 | A が `issue_invite_code` | C が `issue_invite_code` | 両方成功し、C が発行した 1 行だけが残る | 麻雀グループあたり最大 1 |
+| X-08 | A が C を除名 | C が A を除名 | 後の除名は失敗し、A の所属とグループ 1 の大会が残る | 除名できるのは所属メンバーだけ |
+| X-09 | C が `withdraw_account` | C が A を除名 | 除名は失敗し、A の所属が残る | 同上 |
+| X-10 | L が `withdraw_account` | L が `join_community` | 参加は失敗し、L の所属は残らない | 退会した人は所属しない |
+| X-11 | L が `withdraw_account` | L が `create_community` | 作成は失敗し、L の所属は残らない | 同上 |
+| X-12 | L が `join_community` | L が `withdraw_account` | 両方成功し、L の所属は残らない | 退会は、確定した参加も消す |
 
 ---
 
@@ -506,3 +579,4 @@ ID は付けない。
 | メタ `M-13` | `supabase/ci/check-grants.sh`（本番にも同じものを実行する） |
 | メタ `M-14` | `supabase/tests/050_staging_seed_test.sql` |
 | PostgREST `P-*`、`F-helper-04` | `supabase/ci/postgrest-smoke.sh` |
+| 同時の操作 `X-*` | `supabase/ci/membership-concurrency.sh` |

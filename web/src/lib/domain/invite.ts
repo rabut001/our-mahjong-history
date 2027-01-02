@@ -30,6 +30,14 @@ export function inviteExpiresAt(
   return `${inviteExpiryYmd(tokyoToday, days)}T12:00:00+09:00`;
 }
 
+/** 期限当日まで有効。DB の join_community と同じく、日本時間の日付で判定する */
+export function isInviteActive(
+  expiresAt: string,
+  tokyoToday: string = tokyoYmd(),
+): boolean {
+  return tokyoToday <= tokyoYmd(new Date(expiresAt));
+}
+
 export function normalizeInviteCode(code: string): string {
   return code
     .trim()

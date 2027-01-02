@@ -68,7 +68,7 @@ our-mahjong-history/            # リポジトリ名（Our Mahjong History）
 │   └── package.json
 └── supabase/
     ├── config.toml
-    ├── ci/                   # Advisors 除外ラッパー、auth.uid() 静的検査
+    ├── ci/                   # Advisors 除外ラッパー、auth.uid() 静的検査、PostgREST と同時の操作の通し
     ├── migrations/
     └── tests/                # pgTAP。ファイル名は *_test.sql
 ```
@@ -86,6 +86,7 @@ UI は camelCase のドメイン型だけを見る。`database.types.ts` は `li
 | DB / RLS（主） | pgTAP（`supabase test db`。`supabase/tests/*_test.sql`） | [test-cases.md](test-cases.md)。権限行列、制約、関数。成功より、他グループ・未ログイン・墓石・未所属が失敗することを厚くする |
 | DB 静的検査 | `supabase db lint` / `db advisors` / 権限の検査 / `auth.uid()` 検査 | 型、RLS 付け忘れ、`search_path`、表と関数の権限、本人取得。[DB の静的検査](#db-の静的検査) |
 | PostgREST（副） | ローカル Auth の JWT + anon キー | [test-cases.md](test-cases.md) の `P-*`。GRANT・RPC 公開 |
+| 同時の操作 | 2 つの `psql` 接続 | [test-cases.md](test-cases.md) の `X-*`。ロックと、後から確定した側の判定 |
 | アプリ単体 | Vitest | ポイント計算・順位・整形（[calc-cases.md](calc-cases.md)）と、バリデーションなどの純関数（ケースの文書は持たない）。権限には使わない |
 | アプリ静的検査 | ESLint / `tsc` / Prettier | 型と体裁。有効な `type="button"` に `onClick` が無いものを落とす |
 | 画面 | Playwright | [e2e-cases.md](e2e-cases.md)（通常画面の到達、各表に 1 行）。権限行列の代替にしない |

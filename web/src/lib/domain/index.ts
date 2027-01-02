@@ -5,6 +5,7 @@ export {
   INVITE_DEFAULT_DAYS,
   inviteExpiresAt,
   inviteExpiryYmd,
+  isInviteActive,
   isInviteCodeFormat,
   normalizeInviteCode,
   tokyoYmd,

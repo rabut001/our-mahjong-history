@@ -37,6 +37,43 @@ SELECT is(
   'F-signup-01 email avatar empty'
 );
 
+CREATE FUNCTION omh_test.signup_avatar(id uuid, metadata jsonb)
+RETURNS text
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  INSERT INTO auth.users (id, aud, role, email, raw_app_meta_data, raw_user_meta_data)
+  VALUES (
+    signup_avatar.id, 'authenticated', 'authenticated', signup_avatar.id || '@example.com',
+    '{"provider":"google"}', metadata
+  );
+  RETURN (
+    SELECT coalesce(p.avatar_url, '空') FROM public.profiles p WHERE p.auth_user_id = signup_avatar.id
+  );
+END;
+$$;
+SELECT is(
+  omh_test.signup_avatar(
+    'a0000000-0000-4000-8000-0000000000f3', '{"avatar_url":"https://example.com/a.png"}'
+  ),
+  'https://example.com/a.png',
+  'F-signup-03 avatar_url'
+);
+SELECT is(
+  omh_test.signup_avatar(
+    'a0000000-0000-4000-8000-0000000000f4', '{"picture":"https://example.com/b.png"}'
+  ),
+  'https://example.com/b.png',
+  'F-signup-03 picture'
+);
+SELECT is(
+  omh_test.signup_avatar(
+    'a0000000-0000-4000-8000-0000000000f5', '{"avatar_url":"http://example.com/a.png"}'
+  ),
+  '空',
+  'F-signup-04'
+);
+
 SELECT omh_test.set_auth(omh_test.auth_a());
 SET LOCAL ROLE authenticated;
 SELECT throws_ok(

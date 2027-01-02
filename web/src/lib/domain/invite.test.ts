@@ -3,6 +3,7 @@ import {
   INVITE_CODE_LENGTH,
   inviteExpiresAt,
   inviteExpiryYmd,
+  isInviteActive,
   isInviteCodeFormat,
   normalizeInviteCode,
   tokyoYmd,
@@ -35,6 +36,26 @@ describe("inviteExpiryYmd", () => {
 
   it("expires_at はその日の JST 正午", () => {
     expect(inviteExpiresAt("2026-08-18", 7)).toBe("2026-08-25T12:00:00+09:00");
+  });
+});
+
+describe("isInviteActive", () => {
+  // DB が返す形（UTC）。日本時間では 2026-08-25
+  const expiresAt = "2026-08-25T03:00:00+00:00";
+
+  it("期限当日までは有効", () => {
+    expect(isInviteActive(expiresAt, "2026-08-24")).toBe(true);
+    expect(isInviteActive(expiresAt, "2026-08-25")).toBe(true);
+  });
+
+  it("その日を過ぎたら無効", () => {
+    expect(isInviteActive(expiresAt, "2026-08-26")).toBe(false);
+  });
+
+  it("期限の日付は日本時間で見る", () => {
+    expect(isInviteActive("2026-08-25T15:00:00+00:00", "2026-08-26")).toBe(
+      true,
+    );
   });
 });
 

@@ -65,7 +65,7 @@ erDiagram
 | Auth | `auth_user_id` | UUID | 条件 | ログイン中のみ。UNIQUE。Auth 削除時は NULL（墓石）。出鱈目な値は使わない |
 | 表示名 | `display_name` | 文字列 | ✓ | メンバーが大会に出るときの名前。退会後は「退会済みユーザ」。麻雀グループ別ニックネームは持たない。登録時は `handle_new_user` が `user_metadata.display_name` → `full_name` / `name` → メールの `@` より前。どれも無ければ失敗 |
 | コメント | `comment` | 文字列 | — | 自己紹介。空なら未設定。退会後は空にする |
-| アイコン | `avatar_url` | 文字列 | — | Google / LINE ログイン時に Auth の `user_metadata.avatar_url` または `picture` をコピー（provider が `email` 以外のとき）。メール登録は空。アプリからのアップロードはしない。退会後は空 |
+| アイコン | `avatar_url` | 文字列 | — | Google / LINE ログイン時に Auth の `user_metadata.avatar_url` または `picture` をコピー（provider が `email` 以外のとき）。メール登録は空。アプリからのアップロードはしない。退会後は空。CHECK で `https://` に限る。登録のときに違う値が来たら空にする（登録は止めない） |
 | 退会日時 | `withdrawn_at` | timestamptz | — | 入っていれば墓石。ログイン不可 |
 | 作成日時 | `created_at` | timestamptz | ✓ | |
 | 更新日時 | `updated_at` | timestamptz | ✓ | 表示名・コメントの変更など |
@@ -159,7 +159,7 @@ erDiagram
 - XOR: `user_id` と `guest_display_name` のどちらか一方のみ
 - UNIQUE (`tournament_id`, `user_id`) WHERE `user_id` IS NOT NULL
 - UNIQUE (`tournament_id`, `guest_display_name`) WHERE `guest_display_name` IS NOT NULL（同一大会のゲスト同名は不可）
-- **新たに** メンバーとして載せるとき、その `user_id` は当該麻雀グループの **現メンバー**（墓石でない）であること
+- **新たに** メンバーとして載せるとき、その `user_id` は当該麻雀グループの **現メンバー**（墓石でない）であること。見る順番は、足す人の所属が先。所属していない人には、載せる相手が誰でも同じエラーを返す
 - 既存行は、離脱・除名・退会後も `user_id` を残してよい。ゲストへ載せ替えない。離脱・除名後の表示は現行の `profiles.display_name`。退会後は墓石の「退会済みユーザ」
 - 麻雀グループ所属者をゲストとして載せる二重登録はしない（アプリ制約。XOR だけでは検知しない）
 - 試合に出すには、先にこのリストへ載せる
@@ -233,11 +233,12 @@ erDiagram
 
 - 所有は麻雀グループ（`community_id`）のみ。`created_by` は属性であり、ER 図のリレーションにはしない
 - 再発行は旧行を消して新しい行を入れる（差し替え）。旧コードは無効。期限だけ延ばす操作は持たない（再発行する）
-- アプリの業務操作としては行の UPDATE は使わない（RLS 上 UPDATE を許可しても、再発行は差し替え）
+- 行の UPDATE はできない（再発行は差し替え）
 - 期限切れまで何度でも使える。使用回数の上限は持たない
+- 除名（操作した人と、外れる人が違う `community_memberships` の DELETE）で、その麻雀グループの行を trigger が消す。離脱と退会では消さない。操作した人が取れないとき（SQL Editor など）も消さない
 - 未所属者はこの表を SELECT できない
 - 参加は `join_community`（引数はコード）。未所属者が `community_memberships` へ直接 INSERT することは許可しない
-- 発行は所属メンバーの直接 INSERT。保存前に大文字化する（小文字で入れても大文字で保存）。I / L / O / U は発行時に受け付けない（CHECK）。参加時は大小無視、Crockford の別名（`I`/`L` → `1`、`O` → `0`）を正規化して照合する
+- 発行は所属メンバーの直接 INSERT。除名と重なったときは、除名の確定を待ち、その後の所属で判定する（trigger）。保存前に大文字化する（小文字で入れても大文字で保存）。I / L / O / U は発行時に受け付けない（CHECK）。参加時は大小無視、Crockford の別名（`I`/`L` → `1`、`O` → `0`）を正規化して照合する
 
 ## 操作ログ `activity_logs`
 
@@ -249,6 +250,8 @@ erDiagram
 | 対象種別 | `entity_type` | 文字列 | ✓ | CHECK なし。任意の値を可。trigger は親キーへ寄せるとき `community` / `tournament` / `match` を書く |
 | 対象 ID | `entity_id` | UUID | ✓ | 対象行の PK。ポリモーフィック（FK は張らない）。削除後も値は残す |
 | 操作 | `action` | 列挙 | ✓ | `insert` / `update` / `delete` |
+| 元の表 | `table_name` | 文字列 | — | 実際に変えた行の表の名前。この列ができる前の行は空 |
+| 対象の人 | `target_user_id` | UUID | — | `community_memberships` の行だけ。参加した人・外れた人の `profiles.id`。FK は張らない（除名と本人の退会が重なったときに、互いのロックを待たないようにする） |
 | 操作者 | `actor_user_id` | UUID | ✓ | FK → `profiles`。図上のリレーションはここだけ。退会後も墓石を指す（SET NULL しない） |
 | 記録日時 | `created_at` | timestamptz | ✓ | |
 
@@ -257,10 +260,22 @@ erDiagram
 - 子の変更は親キーに寄せる。既定ルール・招待・メンバーシップ → 麻雀グループ ID。大会ルール・参加者・修正ポイント → 大会 ID。試合結果 → 試合 ID
 - **書き手は trigger**（`private.trg_append_activity_log`）。対象は `profiles` と `activity_logs` を除くすべての業務表。アプリ（Server Action）も認証ロールも `activity_logs` へ直 INSERT しない
 - 操作者はセッションの `auth.uid()` に対応する利用中プロフィール。取れないとき（seed 等）は行を足さない
-- CASCADE や「最後の 1 人」で子がまとめて消えるときは、**起点の 1 操作だけ**残す（`pg_trigger_depth() > 1` では足さない）
+- CASCADE や「最後の 1 人」で子がまとめて消えるときは、**起点の操作だけ**残す（`pg_trigger_depth() > 1` のときと、親の行がもう無いときは足さない）。例外は麻雀グループの DELETE で、trigger の中でも残す
 - RLS: アプリロール（`anon` / `authenticated`）は **SELECT / INSERT / UPDATE / DELETE すべて不可**。GRANT も出さない。開発者の確認は service role 等（RLS 外）。trigger はテーブル所有者として書く
 - 麻雀グループや対象行を消してもログは残す（CASCADE しない）
 - `updated_at` は持たない（追記のみ）
+
+メンバーの出入りの読み方（`entity_id` は麻雀グループ ID）:
+
+| 起きたこと | `table_name` / `action` | 見分け方 |
+|------------|-------------------------|----------|
+| 参加 | `community_memberships` / `insert` | |
+| 除名 | `community_memberships` / `delete` | 操作者と対象の人が違う |
+| 離脱 | `community_memberships` / `delete` | 操作者と対象の人が同じ |
+| 退会 | `community_memberships` / `delete` | 離脱と同じ形で、`created_at` がその人の `profiles.withdrawn_at` と同じ |
+| 麻雀グループが消えた | `communities` / `delete` | 最後の 1 人が抜けたときは、その人の行と日時が同じ |
+
+除名で無効になった招待コードは、別の行にしない。除名の行があれば、コードも無効になっている。
 
 ## 削除方針
 
@@ -288,18 +303,18 @@ erDiagram
 
 **関数**: Server Action から `supabase.rpc`（[RPC](#rpc)）。
 
-「可」は、判定経路を満たせば直接操作してよい、の意味。追加条件があれば同じセルに書く。未ログインはすべて不可。墓石はログインできないので「呼び出し人のメンバーシップ」にはならない。
+「可」は、判定経路を満たせば直接操作してよい、の意味。書ける列は[列ごとの決まり](#列ごとの決まり)で限る。追加条件があれば同じセルに書く。未ログインはすべて不可。墓石はログインできないので「呼び出し人のメンバーシップ」にはならない。
 
 | テーブル | 判定経路 | SELECT | INSERT | UPDATE | DELETE |
 |----------|----------|--------|--------|--------|--------|
-| `profiles` | SELECT は次のいずれか。（1）この行の `auth_user_id` が呼び出し人。（2）`community_memberships` を共有する。（3）`tournament_participants.user_id` = この行の `id` かつ、その大会の `community_id` について呼び出し人のメンバーシップがある。UPDATE は (1) のみ | 可。所属メンバーは (2)。離脱・退会後の墓石は (3) のみ | 不可（Auth 登録時の trigger `private.handle_new_user`） | 可（表示名・コメント）。`withdrawn_at` / `auth_user_id` の変更と、表示名を「退会済みユーザ」にすることは **`withdraw_account` のみ**（直接 UPDATE は不可） | 不可（退会は墓石。行は残す） |
+| `profiles` | SELECT は次のいずれか。（1）この行の `auth_user_id` が呼び出し人。（2）`community_memberships` を共有する。（3）`tournament_participants.user_id` = この行の `id` かつ、その大会の `community_id` について呼び出し人のメンバーシップがある。UPDATE は (1) のみ | 可。所属メンバーは (2)。離脱・退会後の墓石は (3) のみ | 不可（Auth 登録時の trigger `private.handle_new_user`） | 可。表示名を「退会済みユーザ」にすることと、`withdrawn_at` / `auth_user_id` の変更は **`withdraw_account` のみ** | 不可（退会は墓石。行は残す） |
 | `communities` | `community_memberships`（`community_id` = この行の `id`） | 可（所属している麻雀グループだけ） | 不可（`create_community` が、麻雀グループと自分のメンバーシップをまとめて作る） | 可 | 可、かつ **空**（大会 0 かつ既定ルール 0） |
 | `community_memberships` | 同じ表（この行の `community_id` について、呼び出し人のメンバーシップがある） | 可（同じ麻雀グループのメンバー一覧。抜けた人の行は無い） | 不可（`join_community` または `create_community`） | 不可 | 可（**除名**は他人の行の直接 DELETE。**離脱**の正規経路は `leave_community`。自分の行の直接 DELETE も RLS 上は可）。**最後の 1 行**が消えたら麻雀グループごと消す（trigger。空でない麻雀グループの直接 DELETE は使わない） |
 | `community_rules` | `community_memberships`（この行の `community_id`） | 可 | 可 | 可 | 可 |
-| `community_invite_codes` | `community_memberships`（この行の `community_id`） | 可。**未所属者は不可**（参加はコードを渡す関数） | 可 | 可（実装都合。業務操作の再発行は差し替え） | 可 |
+| `community_invite_codes` | `community_memberships`（この行の `community_id`） | 可。**未所属者は不可**（参加はコードを渡す関数） | 可 | 不可（再発行は差し替え） | 可 |
 | `tournaments` | `community_memberships`（この行の `community_id`） | 可 | 可 | 可 | 可。試合・参加者・ルールが残っている間は FK で RESTRICT（`delete_tournament` で子から消す） |
 | `tournament_rules` | `tournaments`（`tournament_id`）→ `community_memberships`（大会の `community_id`） | 可 | 可 | 可。**試合が 1 件でも紐づいていれば不可**（trigger 等） | 可。試合が紐づいている間は RESTRICT |
-| `tournament_participants` | `tournaments`（`tournament_id`）→ `community_memberships`（大会の `community_id`） | 可 | 可。`user_id` を付けるならその人は当該麻雀グループの **現メンバー**（墓石不可）。ゲストは表示名 | 可。`user_id` を付ける／変える場合も現メンバーであること | 可。試合結果がある間は RESTRICT。修正ポイントは CASCADE |
+| `tournament_participants` | `tournaments`（`tournament_id`）→ `community_memberships`（大会の `community_id`） | 可 | 可。`user_id` を付けるならその人は当該麻雀グループの **現メンバー**（墓石不可）。ゲストは表示名 | 可（ゲスト表示名だけ） | 可。試合結果がある間は RESTRICT。修正ポイントは CASCADE |
 | `tournament_point_adjustments` | `tournament_participants` → `tournaments` → `community_memberships`（大会の `community_id`） | 可 | 可 | 可 | 可 |
 | `matches` | `tournaments`（`tournament_id`）→ `community_memberships`（大会の `community_id`） | 可 | 可 | 可 | 可（試合結果は CASCADE） |
 | `match_results` | `matches` → `tournaments` → `community_memberships`（大会の `community_id`） | 可 | 可 | 可 | 可 |
@@ -307,12 +322,26 @@ erDiagram
 
 `profiles` の SELECT (3) は、所属が切れたあとも対局の名前を出すため。
 
+### 列ごとの決まり
+
+`authenticated` が書ける列は、列の権限で限る。列の一覧の正は [`check-grants.sql`](../supabase/ci/check-grants.sql)。ここに無い変更は、所属していても失敗する。
+
+| 列 | INSERT | UPDATE | 理由 |
+|----|--------|--------|------|
+| 値（名前、点数、ポイント、コメントなど） | 可 | 可 | 業務操作 |
+| 親（行が指す先。`community_id`、`tournament_id`、`match_id`、`tournament_participant_id`、参加者の `user_id`） | 可 | **不可** | 記録は、作った場所から動かさない。親と子の大会と麻雀グループが、いつもそろう |
+| 試合の `tournament_rule_id` | 可 | 可 | 試合の編集でルールを選び直せる。複合 FK で、同じ大会のものに限る |
+| `id` | 可 | 不可 | 省けば DB が決める |
+| `created_at` / `updated_at` | **不可** | **不可** | DB が入れる（既定値と trigger）。試合の並びは `created_at` で決まる |
+| `profiles` の `avatar_url` | — | **不可** | 登録のときに Google / LINE から入る。変える機能は無い |
+| 招待コードの全列 | 可（日時を除く） | **不可** | 再発行は差し替え |
+
 ### 権限の付け方
 
 RLS とは別に、ロールごとの権限（GRANT）が要る。どのロールに何を付けているかの正は [`check-grants.sql`](../supabase/ci/check-grants.sql) の一覧。
 
 - 既定の権限は無い。表・シーケンス・関数は、作っただけでは `postgres` しか使えない。どの環境でも同じ
-- 作る migration の中で、使うロールにだけ GRANT する。一覧も同じ変更の中で直す。権限を出さないものも「権限なし」と書く
+- 作る migration の中で、使うロールにだけ GRANT する。`authenticated` の INSERT と UPDATE は、列を並べて付ける。一覧も同じ変更の中で直す。権限を出さないものも「権限なし」と書く
 - `anon` と `PUBLIC` には付けない
 - `service_role` にも自動では付かない。サーバー側で使うときだけ GRANT する
 - policy の式や、SECURITY INVOKER の関数・trigger 関数の中で呼ぶ関数は、呼び出し人の権限で動く。`authenticated` にも EXECUTE が要る
@@ -332,13 +361,16 @@ Server Action から `supabase.rpc` で呼ぶ。`authenticated` だけが実行�
 | 関数 | 戻り | 内容 |
 |------|------|------|
 | `create_community(name text, comment text 省略可)` | 麻雀グループ ID | `communities` と、自分の `community_memberships` を INSERT |
-| `join_community(code text)` | 麻雀グループ ID | 招待コードを正規化して照合し、自分の `community_memberships` を INSERT。既に所属していれば何もしない |
+| `join_community(code text)` | 麻雀グループ ID | 招待コードを正規化して照合し、自分の `community_memberships` を INSERT。既に所属していれば何もしない。除名と重なったときは、除名の確定を待ってから照合する |
+| `issue_invite_code(community_id uuid)` | なし | 所属メンバーとして、招待コードを発行する。今のコードがあれば差し替える。コード（暗号用の乱数で 10 文字）、期限（日本時間の 7 日後の正午）、発行者は関数が決める。除名と重なったときは、除名の確定を待ち、その後の所属で判定する |
+| `get_own_profile()` | 0 か 1 行 | 自分の利用中プロフィールの `id`、`display_name`、`comment`、`avatar_url`。無ければ 0 行 |
 | `leave_community(community_id uuid)` | なし | 自分のメンバーシップを DELETE。最後の 1 人なら麻雀グループごと消える |
-| `withdraw_account()` | なし | [墓石](#プロフィール-profiles)にし、すべての麻雀グループから離脱する（最後の 1 人なら麻雀グループごと消える）。`auth.users` は消さない |
+| `withdraw_account()` | なし | すべての麻雀グループから離脱し（最後の 1 人なら麻雀グループごと消える）、[墓石](#プロフィール-profiles)にする。操作ログに本人が残るよう、この順にする。`auth.users` は消さない |
 
 - 作成と参加を関数にするのは、所属で判定する RLS では、まだ所属していない人がメンバーシップを書けないため。`community_id` が分かれば INSERT できる policy も採らない。麻雀グループ ID を推測して、コードなしで参加できてしまう
-- 除名は関数にしない。所属メンバーが `community_memberships` を直接 DELETE する
-- 最後のメンバーシップが消えたら、trigger が麻雀グループごと消す。`leave_community`、`withdraw_account`、直接 DELETE のどれでも孤児を残さない
+- 除名は関数にしない。所属メンバーが `community_memberships` を直接 DELETE する。招待コードを無効にするのは trigger。同じ trigger が、麻雀グループの行をロックした後の状態で、除名する人の所属を見直す。重なった除名・離脱・退会で、もう所属していなければ断る。1 つの文で自分と相手の行を一緒に消すことも断る
+- `create_community`、`join_community`、`withdraw_account` は、先に自分の `profiles` の行をロックする。本人の操作が重なっても、退会した人の所属は残らない
+- 最後のメンバーシップが消えたら、trigger が麻雀グループごと消す。`leave_community`、`withdraw_account`、直接 DELETE のどれでも孤児を残さない。1 つの文で何人分消えても、文の終わりに 1 度だけ判定する。判定の前に麻雀グループの行をロックし、重なった離脱・除名・参加の確定を待つ
 
 **退会の流れ**
 

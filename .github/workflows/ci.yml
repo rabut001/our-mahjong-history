@@ -1,6 +1,6 @@
 # 手元では scripts/check.sh が同じ内容を実行する。片方を変えたらもう片方も直す。
 # changes job: ドキュメントだけの変更なら下の 3 つを飛ばす（判定は scripts/docs-only.sh）
-# db job: supabase start → lint / advisors / 権限 / auth.uid の静的検査 → test db → PostgREST
+# db job: supabase start → lint / advisors / 権限 / auth.uid の静的検査 → test db → PostgREST → 同時の操作
 # web job: web/ の lint / tsc / format / vitest と、据え置きの点検のテスト（Supabase は起動しない）
 # e2e job: supabase start → Playwright（docs/e2e-cases.md）
 name: CI
@@ -86,6 +86,9 @@ jobs:
 
       - name: PostgREST smoke
         run: bash supabase/ci/postgrest-smoke.sh
+
+      - name: Concurrent membership changes
+        run: bash supabase/ci/membership-concurrency.sh
 
       - name: Stop Supabase
         if: always()
